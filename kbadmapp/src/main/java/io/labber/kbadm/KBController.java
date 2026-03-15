@@ -20,10 +20,19 @@ public class KBController {
 	public void load(
 		@PathVariable("kb") String kb
 	) throws Exception {
-		System.out.println(" LOAD ");
-		// return 
 		this.kbService.loadDocuments(
 			kb
+		);
+	}
+
+	@PostMapping("/refs/{kb}")
+	public void refs(
+		@PathVariable("kb") String kb, 
+		@RequestBody Question question
+	) throws Exception {
+		this.kbService.findRefs(
+			kb, 
+			question
 		);
 	}
 
@@ -32,8 +41,7 @@ public class KBController {
 		@PathVariable("kb") String kb, 
 		@RequestBody Question question
 	) throws Exception {
-		System.out.println(" ASK ");
-		return this.kbService.askQuestion(
+		return this.kbService.runPrompt(
 			kb, 
 			question
 		);
