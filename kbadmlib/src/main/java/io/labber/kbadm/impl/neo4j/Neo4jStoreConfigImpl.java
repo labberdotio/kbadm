@@ -24,7 +24,7 @@ public class Neo4jStoreConfigImpl extends StoreConfig {
 
 	// protected String indexType = null;
 	protected String indexName = "custom-index";
-	protected String labelName = "custom-index";
+	protected String labelName = "Document";
 	protected String embeddingProperty = "embedding";
 	protected Neo4jDistanceType distanceType = Neo4jDistanceType.COSINE;
 
