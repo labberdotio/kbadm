@@ -1,0 +1,197 @@
+commit b59e11540ce3beb5d95c6182868ad93aee2c0483 (origin/app, app)
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 10:55:38 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+commit 7b6ddaaddf6d23c982897c84bb9752f26eb63498
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 10:53:39 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+commit 6cf3ea3630f14e6fa089a800635d6cde1c9a514f
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 10:53:27 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+commit fccf2509c3afccf417cdc77156b003a047076dbe
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 10:53:16 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+commit 11e3c6af9cf54e498043be935fadceb89ea11ae4
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 10:47:47 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+commit aafb070b5313c862dd4ffe6e503d80b7db5ae27b
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 10:43:28 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+commit 45fe003bcfb9616b012e366cce6e773d1a95dc6f
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 10:40:03 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+commit 3162500b6ed37b4b60df706cd832a705c46c6930
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 10:39:36 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+IS THIS NEEDED?
+commit 8dfdb2c1495c95d89a80f7503c6d2c54e2fbf867
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 7 20:02:28 2026 -0800
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+IS THIS NEEDED?
+commit a753d599b08181f0c23c5afdb1e7c9f4ad42e615
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 7 20:01:17 2026 -0800
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+---
+
+git log app2
+4: MOVE BACK
+commit 2eeba6464b4e6fd2b87d7b45f494d3f4e5dc689c (HEAD -> app2, origin/app2)
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 10:55:38 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+git log app2
+6: MOVE FORWARD
+commit 0051c6de998822f3a8af799518843295efd83086
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 20:02:39 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+git log app2
+3: MOVE BACK
+commit 7a6fe6a892f5c25ae02f41b1062594b9563f6387
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 10:53:16 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+git log app2
+5: MOVE FORWARD
+commit 4b943e22529177e89c4e9969c26b0ae8a4ba78d1
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Mar 14 20:02:24 2026 -0700
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+git log app2
+2: MOVE FORWARD
+commit 68b098b87bc13e83fcd5f56850cda7ac1a6dc5af
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Feb 7 11:44:00 2026 -0800
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 14 Feb 2026 09:56:00 PST" git commit --date "Sat 14 Feb 2026 09:56:00 PST"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 21 Feb 2026 09:56:00 PST" git commit --date "Sat 21 Feb 2026 09:56:00 PST"
+
+git log app2
+1: MOVE FORWARD
+commit cd6b8098715652d06c829a1544ffd931ed09224b
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sat Feb 7 09:56:00 2026 -0800
+
+    Adding Spring models and app beans.
+    
+    Adding Spring models and app beans to scaffold a proper bootable
+    application with separate Application and Configuration classes
+    that provide ways to configure and connect to separate sources.
+
+---
+
+commit 814577fd6b657e9e332e0db0ae71fdd5d1eb15a4
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sun Feb 15 13:57:49 2026 -0800
+
+    Testing Spring models and app beans.
+    
+    Testing Spring models and app beans.
+
+commit 224cab361323bef9646e33a2a80bff9dc58ad9ef
+Author: John Grundback <jgrundback@gmail.com>
+Date:   Sun Feb 15 13:54:59 2026 -0800
+
+    Testing Spring models and app beans.
+    
+    Testing Spring models and app beans.
