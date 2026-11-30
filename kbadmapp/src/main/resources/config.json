@@ -63,33 +63,33 @@
 	}], 
 	"knowledgebases": [{
 		"name": "postgres1", 
+		"endpoint": "ollama", 
 		"vectorstore": "postgres1", 
+		"textsplitter": "splitter", 
 		"config": {
 			"endpoint": "ollama", 
 			"model": "gpt-oss", 
-			"embedModel": "nomic-embed-text", 
-			"textsplitter": "splitter", 
-			"vectorstore": "postgres1"
+			"embeddingModel": "nomic-embed-text"
 		}
 	}, {
 		"name": "postgres2", 
+		"endpoint": "ollama", 
 		"vectorstore": "postgres2", 
+		"textsplitter": "splitter", 
 		"config": {
 			"endpoint": "ollama", 
 			"model": "gpt-oss", 
-			"embedModel": "nomic-embed-text", 
-			"textsplitter": "splitter", 
-			"vectorstore": "postgres2"
+			"embeddingModel": "nomic-embed-text"
 		}
 	}, {
 		"name": "postgres3", 
+		"endpoint": "ollama", 
 		"vectorstore": "postgres3", 
+		"textsplitter": "splitter", 
 		"config": {
 			"endpoint": "ollama", 
 			"model": "gpt-oss", 
-			"embedModel": "nomic-embed-text", 
-			"textsplitter": "splitter", 
-			"vectorstore": "postgres3"
+			"embeddingModel": "nomic-embed-text"
 		}
 	}]
 }

@@ -16,29 +16,33 @@ public class KBController {
 	public KBController() {
 	}
 
-	@PostMapping("/load/{schema}/{table}")
+	@PostMapping("/load/{kb}")
 	public void load(
-		@PathVariable("schema") String schema, 
-		@PathVariable("table") String table
-	) {
-		System.out.println(" LOAD ");
-		// return 
+		@PathVariable("kb") String kb
+	) throws Exception {
 		this.kbService.loadDocuments(
-			schema, 
-			table
+			kb
 		);
 	}
 
-	@PostMapping("/ask/{schema}/{table}")
-	public Answer ask(
-		@PathVariable("schema") String schema, 
-		@PathVariable("table") String table, 
+	@PostMapping("/refs/{kb}")
+	public void refs(
+		@PathVariable("kb") String kb, 
 		@RequestBody Question question
-	) {
-		System.out.println(" ASK ");
-		return this.kbService.askQuestion(
-			schema, 
-			table, 
+	) throws Exception {
+		this.kbService.findRefs(
+			kb, 
+			question
+		);
+	}
+
+	@PostMapping("/ask/{kb}")
+	public Answer ask(
+		@PathVariable("kb") String kb, 
+		@RequestBody Question question
+	) throws Exception {
+		return this.kbService.runPrompt(
+			kb, 
 			question
 		);
 	}
