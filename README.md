@@ -63,7 +63,8 @@ and — as the project matures — MCP endpoints.
 
 ## Configuration
 
-Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`:
+Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`
+(or `config/{profile}/config.json` — see below):
 
 | Section | Purpose |
 | --- | --- |
@@ -108,6 +109,33 @@ curl -X POST http://localhost:8080/ask/postgres1 \
 ```
 
 `common.sh` holds environment/host/port variables used by the test scripts.
+
+## Deployment (AWS Lightsail)
+
+The app deploys as an executable war (built with `spring-boot-maven-plugin`
+`data=@{maven.war.plugin.war.embeddedclassifier}` so the runnable jar sits next
+to the thin war) on an Ubuntu 24.04 Lightsail instance running nginx +
+php-fpm + MySQL alongside the site.
+
+- Config: `kbadmapp/src/main/resources/config/production/config.json` is
+  packaged into the war and loaded when `KBADM_PROFILE=production` is set; it
+  uses `localhost` for Ollama and PostgreSQL.
+- nginx: PHP site on port 80; the Spring Boot app on `127.0.0.1:8081` is
+  exposed under `http://<host>:8080/llm/` via a second server block
+  (`/etc/nginx/snippets/kbadm-proxy.conf`, port 8080, `proxy_pass` to 8081).
+- systemd: `/etc/systemd/system/kbadm.service` runs
+  `java -jar /opt/kbadm/kbadmapp.war` with `KBADM_PROFILE=production`.
+- Secrets: `kbadm.env` (0600, `EnvironmentFile`) holds `PGVECTOR_DB_PASSWORD`
+  and `INTERVALDATA_DB_PASSWORD`; the packaged config references them via
+  `${env.PGVECTOR_DB_PASSWORD}`.
+- Ollama on the instance must serve `127.0.0.1` (`OLLAMA_HOST=127.0.0.1`);
+  the package default binds 127.0.0.1 only.
+- First deploy runs `CREATE EXTENSION IF NOT EXISTS vector` on the
+  `intervaldata` database as the superuser (the kbadm user owns the database
+  but is not a superuser).
+- The instance profile needs the `lightsail:DownloadDefaultKey` managed policy
+  attached (console: instance → Security → SSH keys → Manage) to fetch the
+  SSH key with `aws lightsail get-instance-access-details`.
 
 ## Project status
 

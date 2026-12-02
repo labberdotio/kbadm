@@ -1,0 +1,90 @@
+{
+	"endpoints" : [
+		{
+			"name" : "kbase",
+			"url" : "http://127.0.0.1:11434",
+			"chatModel" : "gpt-oss:120b",
+			"embeddingModel" : "nomic-embed-text:latest"
+		},
+		{
+			"name" : "endpoint1",
+			"url" : "http://127.0.0.1:11434",
+			"chatModel" : "gpt-oss",
+			"embeddingModel" : "nomic-embed-text"
+		}
+	],
+	"datasources" : [
+		{
+			"name" : "pgvector_db",
+			"url" : "jdbc:postgresql://localhost:5432/pgvector_db",
+			"username" : "kbadm",
+			"password" : "${env.PGVECTOR_DB_PASSWORD}",
+			"driverClassName" : "org.postgresql.Driver"
+		},
+		{
+			"name" : "intervaldata",
+			"url" : "jdbc:postgresql://localhost:5432/intervaldata",
+			"username" : "kbadm",
+			"password" : "${env.INTERVALDATA_DB_PASSWORD}",
+			"driverClassName" : "org.postgresql.Driver"
+		}
+	],
+	"textsplitters" : [
+		{
+			"name" : "textsplitter1",
+			"chunks" : 1200,
+			"minChunksSize1" : 500,
+			"minChunksSize2" : 200,
+			"minChunksSize3" : 50,
+			"keepSeparator" : true
+		}
+	],
+	"vectorstores" : [
+		{
+			"name" : "pgvector1",
+			"type" : "pgvector",
+			"datasource" : "pgvector_db",
+			"dimensions" : 768,
+			"schemaName" : "kbtwo",
+			"tableName" : "vector_store",
+			"indexType" : "HNSW",
+			"distanceType" : "COSINE"
+		},
+		{
+			"name" : "intervaldata",
+			"type" : "pgvector",
+			"datasource" : "intervaldata",
+			"dimensions" : 768,
+			"schemaName" : "intervaldata",
+			"tableName" : "vector_store",
+			"indexType" : "HNSW",
+			"distanceType" : "COSINE"
+		}
+	],
+	"knowledgebases" : [
+		{
+			"name" : "kbzero",
+			"endpoint" : "kbase",
+			"vectorstore" : "pgvector1",
+			"textsplitter" : "textsplitter1"
+		},
+		{
+			"name" : "kbone",
+			"endpoint" : "kbase",
+			"vectorstore" : "pgvector1",
+			"textsplitter" : "textsplitter1"
+		},
+		{
+			"name" : "kbtwo",
+			"endpoint" : "kbase",
+			"vectorstore" : "pgvector1",
+			"textsplitter" : "textsplitter1"
+		},
+		{
+			"name" : "intervaldata",
+			"endpoint" : "kbase",
+			"vectorstore" : "intervaldata",
+			"textsplitter" : "textsplitter1"
+		}
+	]
+}
