@@ -107,6 +107,9 @@ When you change one backend's config shape, mirror it in both `pgvector` and
 
 ## Before committing
 
+- Follow the **50/70 rule** for git commit messages: a subject line of at
+  most 50 characters (imperative mood, no trailing period), a blank line,
+  then a body wrapped at 70 characters explaining what and why.
 - `mvn -q install -DskipTests` in `kbadmlib`, then `mvn -q package
   -DskipTests` in `kbadmapp`, must both succeed.
 - Keep README sections in sync if you add endpoints, config keys, or backends.
