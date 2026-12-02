@@ -63,7 +63,8 @@ and — as the project matures — MCP endpoints.
 
 ## Configuration
 
-Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`:
+Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`
+(or `config/{profile}/config.json` — see below):
 
 | Section | Purpose |
 | --- | --- |
