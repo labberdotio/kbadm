@@ -1,3 +1,121 @@
-# KB Admin
-KB Admin
+# KB Admin (kbadm)
 
+An adapter/conduit layer that turns **any database into an LLM knowledge base** by
+adding and managing vector tables inside *existing* databases — no separate
+vector database to migrate to. Point kbadm at a PostgreSQL (pgvector) or Neo4j
+instance, define a knowledge base in `config.json`, and the instance gains a
+vector store you can query through REST APIs, Spring AI Advisors (RAG),
+and — as the project matures — MCP endpoints.
+
+## What it does
+
+- **Vector tables in place.** Vector storage is provisioned *inside* your
+  existing databases (a pgvector table in a PostgreSQL schema, a labeled index
+  in Neo4j), alongside your traditional tables.
+- **Many knowledge bases, many databases.** One config file defines any number
+  of knowledge bases, each mapping a chat/embedding endpoint to a vector store
+  in a datasource. Multiple KBs can live side by side in one server (e.g. as
+  separate schemas).
+- **Multiple ingestion paths.** Documents are read with the Spring AI Tika
+  reader (PDF and other formats), split with a configurable text splitter,
+  embedded, and written to the vector store. The plan is to also derive vectors
+  from other sources — including rows of existing traditional SQL tables —
+  via upload APIs and the document synchronizer.
+- **Consumption surfaces.** Spring AI `VectorStore` and `QuestionAnswerAdvisor`
+  instances per KB, REST endpoints for load/search/ask, and a streaming
+  (SSE) chat endpoint compatible with MUI X Chat.
+
+## Architecture
+
+```
+                      config.json
+        (endpoints · datasources · splitter · vectorstores · KBs)
+                            │
+                       ConfigLoader
+                            │
+        ConfigLoader per backend (PgVector / Neo4j)
+                            │  builds ChatClient · EmbeddingModel · VectorStore
+                            ▼
+      IDriver ──── binds a Store to Spring AI ChatClient + VectorStore
+        │
+        ├── store/          IStore / IStoreConfig / IStoreMetadata / IStoreAdmin
+        ├── model/          Document · Chunk · DocumentChunk · Metadata
+        ├── validator/      DocumentValidator · DocumentRepairer
+        │                   (document ↔ chunk ↔ vector-row consistency)
+        └── synchronize/    DocumentSynchronizer (ingest & keep in sync)
+```
+
+- **`kbadmlib`** (`io.labber:kbadmlib`, jar) — the core library: configuration
+  model, store/driver abstractions, document model and row mappers, the
+  validator/repairer, the synchronizer, and backend implementations:
+  - `impl/pgvector` — creates and manages the schema, the vector table
+    (`id uuid, content text, metadata json, embedding vector(n)`), and an
+    HNSW/cosine index via `PgVectorStore`.
+  - `impl/neo4j` — the same contract against a Neo4j vector index.
+- **`kbadmapp`** (`io.labber:kbadmapp`, Spring Boot war) — the web application:
+  - `KBController` — `POST /load/{kb}` (load documents into a KB),
+    `POST /refs/{kb}` (similarity search), `POST /ask/{kb}` (RAG question
+    answering via `QuestionAnswerAdvisor`).
+  - `chat/ChatController` + `ChatService` — `POST /api/chat/stream` streaming
+    chat over SSE (JSON or form-encoded), wired with an advisor stack:
+    re-reading, chat memory, question-answering against the vector store,
+    suggestion generation, and logging.
+
+## Configuration
+
+Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`:
+
+| Section | Purpose |
+| --- | --- |
+| `endpoints` | LLM endpoints (e.g. Ollama URL, chat model, embedding model) |
+| `datasources` | JDBC connections to existing databases |
+| `textsplitters` | Chunking options (chunk size, minimums, keep separator) |
+| `vectorstores` | Where vectors live: datasource + schema/table, index type, distance type, dimensions |
+| `knowledgebases` | A named KB binding an endpoint + vectorstore + splitter |
+
+Adding a knowledge base is then just: add a `vectorstores` entry (its own
+schema in an existing database), a `knowledgebases` entry referencing it, and
+call the API with that KB name. Datasource credentials and Spring AI defaults
+also live in `application.properties`.
+
+## Getting started
+
+Requirements: Java 17, Maven, an Ollama server (default: `gpt-oss` chat +
+`nomic-embed-text` embeddings), and PostgreSQL with `pgvector` and/or Neo4j
+with a vector index.
+
+There is no root POM; install the library first, then run the app:
+
+```sh
+cd kbadmlib && mvn install
+cd ../kbadmapp && mvn spring-boot:run
+```
+
+```sh
+# Load documents into a KB
+curl -X POST http://localhost:8080/load/postgres1
+
+# Similarity search
+curl -X POST http://localhost:8080/refs/postgres1 \
+  -H 'Content-Type: application/json' -d '{"question": "how do I ..."}'
+
+# Ask the knowledge base (RAG)
+curl -X POST http://localhost:8080/ask/postgres1 \
+  -H 'Content-Type: application/json' -d '{"question": "how do I ..."}'
+
+# Streaming chat (SSE)
+./testchat.sh
+```
+
+`common.sh` holds environment/host/port variables used by the test scripts.
+
+## Project status
+
+Actively under early development. The pgvector and Neo4j backends, the config
+system, and the chat/ask APIs work; document upload APIs, SQL-table-derived
+vectorization, and MCP endpoints are on the roadmap, and some values (Neo4j
+host, document paths) are still hardcoded. Expect rough edges.
+
+## License
+
+BSD 2-Clause — see [LICENSE](LICENSE).

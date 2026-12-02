@@ -1,0 +1,114 @@
+# AGENTS.md
+
+Guidance for AI coding agents working in this repository.
+
+## What this project is
+
+`kbadm` (KB Admin) is an adapter/conduit that exposes existing databases as
+LLM knowledge bases by adding and managing vector tables inside them
+(PostgreSQL + pgvector, Neo4j vector index). Consumption happens through REST
+APIs and Spring AI (`VectorStore`, `ChatClient`, RAG advisors); MCP endpoints,
+document-upload APIs, and deriving vectors from existing SQL tables are planned.
+See `README.md` for the full overview.
+
+## Repository layout
+
+- `kbadmlib/` — core library (`io.labber:kbadmlib`, jar). Package root
+  `io.labber.kbadm`:
+  - `config/` — `Config`, `EndpointConfig`, `DatasourceConfig`,
+    `TextsplitterConfig`, `VectorstoreConfig`, `KnowledgebaseConfig`,
+    `ConfigLoader` (loads `config.json` from the classpath with Gson).
+  - `driver/` — `IDriver`/`Driver`: binds a store to a Spring AI `ChatClient`
+    and `VectorStore`, plus document/chunk queries.
+  - `store/` — `IStore`, `IStoreConfig`, `IStoreMetadata`, `IStoreAdmin`
+    abstractions (several are still empty placeholders).
+  - `model/` — `Document`, `Chunk`, `DocumentChunk`, `Metadata`, request/
+    response and status types, plus JDBC row mappers.
+  - `validator/` — `DocumentValidator`/`DocumentRepairer`: reconcile document,
+    chunk, and vector-row state.
+  - `synchronize/` — `DocumentSynchronizer`: ingestion/sync pipeline.
+  - `impl/pgvector/` and `impl/neo4j/` — backend implementations
+    (`*ConfigLoader` assembles datasource + chat/embedding models + vector
+    store + driver for one named KB).
+- `kbadmapp/` — Spring Boot web app (`io.labber:kbadmapp`, war) built on the
+  lib: `KBController` (`/load/{kb}`, `/refs/{kb}`, `/ask/{kb}`),
+  `chat/ChatController` (`POST /api/chat/stream`, SSE), `ChatService`
+  (advisor stack), `Application`, Spring config classes.
+- Root scripts: `common.sh` (env vars for hosts/ports used by test scripts),
+  `testchat.sh` (smoke-test the streaming chat endpoint).
+
+## Building and running
+
+There is **no root/aggregator POM**. Each module declares
+`spring-boot-starter-parent` directly, and `kbadmapp` depends on the installed
+`kbadmlib` artifact. Build order matters:
+
+```sh
+cd kbadmlib && mvn install      # must come first
+cd ../kbadmapp && mvn spring-boot:run
+# or package the war: mvn package
+```
+
+- Java 17 (`maven.compiler.source/target` 17), Spring Boot 4.1.0,
+  Spring AI 2.0.0 (one advisor dependency is pinned to 1.1.8).
+- Tests in `kbadmlib/src/test` are **integration tests against live
+  infrastructure** (Postgres/pgvector, Neo4j, Ollama) — they will fail without
+  those services and credentials. Don't assume `mvn test` passing or failing
+  reflects code correctness in a sandbox; prefer compiling
+  (`mvn -q compile` / `install -DskipTests`) and note when tests were skipped.
+
+## Configuration model
+
+`kbadmapp/src/main/resources/config.json` is the heart of the system: named
+`endpoints` (Ollama URL/models), `datasources` (JDBC), `textsplitters`,
+`vectorstores` (schema/table, index type, distance type, dimensions), and
+`knowledgebases` binding endpoint + vectorstore + splitter under a KB name.
+Controllers take the KB name as a path variable; `ConfigLoader` loads the
+file and a backend-specific `*ConfigLoader` constructs everything per request.
+Spring AI / datasource defaults also live in `application.properties`.
+When you change one backend's config shape, mirror it in both `pgvector` and
+`neo4j` loaders and in both main and test `config.json`.
+
+## Code conventions
+
+- Tabs for indentation; the existing style puts a space inside control-flow
+  parens: `if( cond ) {`, and method parameters one-per-line with trailing
+  commas in builder chains. Match surrounding formatting.
+- Classes carry the BSD header `// Copyright (c) <years>, John Grundback` —
+  keep it on new files and extend the year range when modifying.
+- Javadoc stubs (`/** ... */` with `@param`/`@return`) are used liberally even
+  when terse; keep new code consistent.
+- Backend-neutral abstractions live in the `store`/`driver`/`config` packages;
+  vendor-specific code goes under `impl/<backend>`. New vector backends should
+  follow the `impl/pgvector` pattern: `*StoreConfigImpl`, `*StoreImpl`,
+  `*StoreMetadataImpl`, `*DriverImpl`, `*ConfigLoader`.
+- Errors are signalled with `KBException` in the lib layer.
+
+## Gotchas and current state
+
+- Large amounts of commented-out code are deliberate work-in-progress
+  (backend swaps, experiment tracking). Do not delete it casually; it usually
+  marks the alternative implementation being toggled.
+- Some values are hardcoded and should not be treated as configurable yet:
+  Neo4j host/credentials in `ChatService`, document paths in `KBService`,
+  embedding dimensions in a few places, and the `uuid` column type in
+  `PgVectorStoreDriverImpl`.
+- Schema initialization is intentionally disabled on vector stores
+  (`initializeSchema(false)`); DDL lives in the driver implementations.
+- SQL in the pgvector driver is string-concatenated with naive quote
+  escaping — fine to note, but avoid adding new concatenated SQL; prefer
+  prepared statements.
+- `StoreAdmin`/`IStoreAdmin` are empty placeholders reserved for future admin
+  operations; don't assume they're dead code to remove.
+- The git history ("Adding Chat Advisors...", "Integrating ... Neo4j ...")
+  reflects rapid iteration; when unsure why something looks odd, check `git
+  log`/`git blame` before refactoring.
+- The `comp/` directory is a stray build-output artifact tree; leave it alone.
+
+## Before committing
+
+- `mvn -q install -DskipTests` in `kbadmlib`, then `mvn -q package
+  -DskipTests` in `kbadmapp`, must both succeed.
+- Keep README sections in sync if you add endpoints, config keys, or backends.
+- Never commit real credentials — the tracked config files currently contain
+  only empty/local-dev placeholders; keep it that way.
