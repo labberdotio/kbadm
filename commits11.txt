@@ -1,0 +1,83 @@
+
+
+
+john@Johns-MacBook-Pro-13-M2-3.local ~/Documents/development/kbadm>~/bin/git-commit-same-date 19045ea6e3f82fc10af75f5851605075a4c3a51e
+Author date: 2026-07-05T12:19:55+02:00
+Commit date: 2026-07-05T12:19:55+02:00
+Use date: 2026-07-05T12:19:55+02:00
+LC_ALL: en_US.UTF-8
+TZ: America/Los_Angeles
+GIT_COMMITTER_DATE: 2026-07-05T12:19:55+02:00
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-05T12:19:55+02:00" git commit --date "2026-07-05T12:19:55+02:00"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-05T12:19:55+02:00" git commit --date "2026-07-05T12:19:55+02:00"
+
+
+john@Johns-MacBook-Pro-13-M2-3.local ~/Documents/development/kbadm>~/bin/git-commit-date sat 19045ea6e3f82fc10af75f5851605075a4c3a51e
+Author date: 2026-07-05T12:19:55+02:00
+Commit date: 2026-07-05T12:19:55+02:00
+Warning: Ignoring 6 extraneous characters in date string (+02:00)
+Warning: Ignoring 3 extraneous characters in date string (PDT)
+Warning: Ignoring 3 extraneous characters in date string (PDT)
+Warning: Ignoring 3 extraneous characters in date string (PDT)
+Use date: Sat 11 Jul 2026 12:19:55 PDT
+LC_ALL: en_US.UTF-8
+TZ: America/Los_Angeles
+GIT_COMMITTER_DATE: Sat 11 Jul 2026 12:19:55 PDT
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 11 Jul 2026 12:19:55 PDT" git commit --date "Sat 11 Jul 2026 12:19:55 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 11 Jul 2026 12:19:55 PDT" git commit --date "Sat 11 Jul 2026 12:19:55 PDT"
+
+
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-05T12:19:55+02:00" git commit --date "2026-07-05T12:19:55+02:00"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-11T12:19:55+02:00" git commit --date "2026-07-11T12:19:55+02:00"
+
+
+
+-rw-r--r--@  1 john  staff   1557 juli  6 23:21:11 2026 ReReadingAdvisor.java
+-rw-r--r--@  1 john  staff   2068 juli  6 23:40:26 2026 SimpleLoggerAdvisor.java
+-rw-r--r--@  1 john  staff   2468 juli  6 23:26:49 2026 SuggestionGeneratingAdvisor.java
+-rw-r--r--@  1 john  staff   1686 juli  6 23:35:39 2026 SuggestionGeneratingAdvisor2.java
+
+-rw-r--r--@ 1 john  staff  1412 juli  6 20:25:15 2026 kbadmapp/src/main/java/io/labber/kbadm/chat/ChatMemoryRepository.java
+
+-rw-r--r--@ 1 john  staff  17490 juli  7 22:28:56 2026 kbadmapp/src/main/java/io/labber/kbadm/chat/Neo4jVectorStore.java
+
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-11T18:21:11+02:00" git commit --date "2026-07-11T18:21:11+02:00"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-11T18:40:26+02:00" git commit --date "2026-07-11T18:40:26+02:00"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-11T18:26:49+02:00" git commit --date "2026-07-11T18:26:49+02:00"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-11T18:35:39+02:00" git commit --date "2026-07-11T18:35:39+02:00"
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-11T20:25:15+02:00" git commit --date "2026-07-11T20:25:15+02:00"
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-11T22:28:56+02:00" git commit --date "2026-07-11T22:28:56+02:00"
+
+
+
+Adding Chat Advisors to help with tasks.
+
+Adding Chat Advisors to help with improving reasoning and help with 
+generating followup suggestions, and logging.
+
+
+---
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:13:43 PDT" git commit --date "Sat 25 Jul 2026 09:13:43 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:13:43+02:00" git commit --date "2026-07-25T09:13:43+02:00"
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:14:35 PDT" git commit --date "Sat 25 Jul 2026 09:14:35 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:14:35+02:00" git commit --date "2026-07-25T09:14:35+02:00"
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:15:34 PDT" git commit --date "Sat 25 Jul 2026 09:15:34 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:15:34+02:00" git commit --date "2026-07-25T09:15:34+02:00"
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:18:30 PDT" git commit --date "Sat 25 Jul 2026 09:18:30 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:18:30+02:00" git commit --date "2026-07-25T09:18:30+02:00"
+
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:21:22 PDT" git commit --date "Sat 25 Jul 2026 09:21:22 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:21:22+02:00" git commit --date "2026-07-25T09:21:22+02:00"
+
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:22:08 PDT" git commit --date "Sat 25 Jul 2026 09:22:08 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:22:08+02:00" git commit --date "2026-07-25T09:22:08+02:00"

@@ -1,0 +1,63 @@
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:22:08 PDT" git commit --date "Sat 25 Jul 2026 09:22:08 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:22:08+02:00" git commit --date "2026-07-25T09:22:08+02:00"
+
+john@Johns-MacBook-Pro-13-M2-3.local ~/Documents/development/kbadm>~/bin/git-commit-date sat 290de4229a4c8de283ac251ebb78fe68f957ed8c
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:22:08 PDT" git commit --date "Sat 25 Jul 2026 09:22:08 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:22:08 PDT" git commit --date "Sat 25 Jul 2026 09:22:08 PDT"
+
+john@Johns-MacBook-Pro-13-M2-3.local ~/Documents/development/kbadm>~/bin/git-commit-date sat 439290dd8b21fb35ae1ba63797d8d3d05bdbda93
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:23:55 PDT" git commit --date "Sat 25 Jul 2026 09:23:55 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:23:55 PDT" git commit --date "Sat 25 Jul 2026 09:23:55 PDT"
+
+
+---
+
+
+439290dd8b21fb35ae1ba63797d8d3d05bdbda93
+e443bba9187f0341467fd2443aea8577b490564e
+d1c4c86f461f36b3639fe7f688085319d7d03f4c
+e5ac36cc091e3520081b7354db659965d116557c
+
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:22:08 PDT" git commit --date "Sat 25 Jul 2026 09:22:08 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:22:08+02:00" git commit --date "2026-07-25T09:22:08+02:00"
+
+
+---
+
+
+Keep refs
+
+
+Keep track of model bean references.
+
+Keep track of model bean references.
+
+
+john@Johns-MacBook-Pro-13-M2-3.local ~/Documents/development/kbadm>~/bin/git-commit-date sat 439290dd8b21fb35ae1ba63797d8d3d05bdbda93
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:23:55 PDT" git commit --date "Sat 25 Jul 2026 09:23:55 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:23:55 PDT" git commit --date "Sat 25 Jul 2026 09:23:55 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:23:55+02:00" git commit --date "2026-07-25T09:23:55+02:00"
+
+
+
+john@Johns-MacBook-Pro-13-M2-3.local ~/Documents/development/kbadm>~/bin/git-commit-date sat e443bba9187f0341467fd2443aea8577b490564e
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:24:57 PDT" git commit --date "Sat 25 Jul 2026 09:24:57 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:24:57 PDT" git commit --date "Sat 25 Jul 2026 09:24:57 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:24:57+02:00" git commit --date "2026-07-25T09:24:57+02:00"
+
+
+
+john@Johns-MacBook-Pro-13-M2-3.local ~/Documents/development/kbadm>~/bin/git-commit-date sat d1c4c86f461f36b3639fe7f688085319d7d03f4c
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:25:40 PDT" git commit --date "Sat 25 Jul 2026 09:25:40 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:25:40 PDT" git commit --date "Sat 25 Jul 2026 09:25:40 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:25:40+02:00" git commit --date "2026-07-25T09:25:40+02:00"
+
+
+
+john@Johns-MacBook-Pro-13-M2-3.local ~/Documents/development/kbadm>~/bin/git-commit-date sat e5ac36cc091e3520081b7354db659965d116557c
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:26:15 PDT" git commit --date "Sat 25 Jul 2026 09:26:15 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="Sat 25 Jul 2026 09:26:15 PDT" git commit --date "Sat 25 Jul 2026 09:26:15 PDT"
+LC_ALL=en_US.UTF-8 TZ=America/Los_Angeles GIT_COMMITTER_DATE="2026-07-25T09:26:15+02:00" git commit --date "2026-07-25T09:26:15+02:00"
+
+
+
