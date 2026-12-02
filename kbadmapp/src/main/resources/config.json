@@ -3,7 +3,7 @@
 		"name": "ollama", 
 		"type": "ollama", 
 		"config": {
-			"url": "http://localhost:11434", 
+			"url": "http://10.88.88.180:11434", 
 			"model": "gpt-oss", 
 			"models": ["gpt-oss"], 
 			"embeddingModel": "nomic-embed-text", 
@@ -11,13 +11,13 @@
 		}
 	}], 
 	"datasources": [{
-		"name": "postgres", 
+		"name": "pgsql01", 
 		"type": "postgresql", 
 		"config": {
 			"driver": "org.postgresql.Driver", 
-			"url": "jdbc:postgresql://localhost:5432/", 
-			"username": "", 
-			"password": ""
+			"url": "jdbc:postgresql://10.88.88.197:5432/pgvector_db", 
+			"username": "postgres", 
+			"password": "postgres"
 		}
 	}], 
 	"textsplitters": [{
@@ -31,40 +31,40 @@
 		}
 	}], 
 	"vectorstores": [{
-		"name": "postgres1", 
-		"datasource": "postgres", 
+		"name": "kbzero", 
+		"datasource": "pgsql01", 
 		"config": {
 			"indexType": "HNSW", 
 			"distanceType": "COSINE_DISTANCE", 
 			"dimensions": 768, 
-			"schemaName": "postgres1", 
+			"schemaName": "public", 
 			"vectorTableName": "vector_store"
 		}
 	}, {
-		"name": "postgres2", 
-		"datasource": "postgres", 
+		"name": "kbone", 
+		"datasource": "pgsql01", 
 		"config": {
 			"indexType": "HNSW", 
 			"distanceType": "COSINE_DISTANCE", 
 			"dimensions": 768, 
-			"schemaName": "postgres2", 
+			"schemaName": "kbone", 
 			"vectorTableName": "vector_store"
 		}
 	}, {
-		"name": "postgres3", 
-		"datasource": "postgres", 
+		"name": "kbtwo", 
+		"datasource": "pgsql01", 
 		"config": {
 			"indexType": "HNSW", 
 			"distanceType": "COSINE_DISTANCE", 
 			"dimensions": 768, 
-			"schemaName": "postgres3", 
+			"schemaName": "kbtwo", 
 			"vectorTableName": "vector_store"
 		}
 	}], 
 	"knowledgebases": [{
-		"name": "postgres1", 
+		"name": "kbzero", 
 		"endpoint": "ollama", 
-		"vectorstore": "postgres1", 
+		"vectorstore": "kbzero", 
 		"textsplitter": "splitter", 
 		"config": {
 			"endpoint": "ollama", 
@@ -72,9 +72,9 @@
 			"embeddingModel": "nomic-embed-text"
 		}
 	}, {
-		"name": "postgres2", 
+		"name": "kbone", 
 		"endpoint": "ollama", 
-		"vectorstore": "postgres2", 
+		"vectorstore": "kbone", 
 		"textsplitter": "splitter", 
 		"config": {
 			"endpoint": "ollama", 
@@ -82,9 +82,9 @@
 			"embeddingModel": "nomic-embed-text"
 		}
 	}, {
-		"name": "postgres3", 
+		"name": "kbtwo", 
 		"endpoint": "ollama", 
-		"vectorstore": "postgres3", 
+		"vectorstore": "kbtwo", 
 		"textsplitter": "splitter", 
 		"config": {
 			"endpoint": "ollama", 
