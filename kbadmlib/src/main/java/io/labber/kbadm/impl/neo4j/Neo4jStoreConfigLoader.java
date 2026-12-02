@@ -134,7 +134,7 @@ public class Neo4jStoreConfigLoader {
 		KnowledgebaseConfig knowledgebase
 	) throws KBException {
 
-		this.databaseName = null;
+		this.databaseName = "neo4j";
 
 		// this.indexType = null;
 		this.indexName = "custom-index";
@@ -144,9 +144,9 @@ public class Neo4jStoreConfigLoader {
 
 		this.dimensions = Integer.parseInt(vectorstore.getConfig().get("dimensions").toString());
 
-		// this.neo4jDriver = GraphDatabase.driver("neo4j://localhost:7687",
-		this.neo4jDriver = GraphDatabase.driver("neo4j://localhost:7687",
-            AuthTokens.basic("", ""));
+		// this.neo4jDriver = GraphDatabase.driver("neo4j://10.88.88.194:7687",
+		this.neo4jDriver = GraphDatabase.driver("neo4j://10.88.88.195:7687",
+            AuthTokens.basic("neo4j", "neo4j"));
 
 		this.ollamaApi = OllamaApi.builder().baseUrl(
 			endpoint.getConfig().get("url").toString()
