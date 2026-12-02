@@ -19,6 +19,15 @@
 			"username": "postgres", 
 			"password": "postgres"
 		}
+	}, {
+		"name": "intervaldata", 
+		"type": "postgresql", 
+		"config": {
+			"driver": "org.postgresql.Driver", 
+			"url": "jdbc:postgresql://10.88.88.197:5432/intervaldata", 
+			"username": "postgres", 
+			"password": "postgres"
+		}
 	}], 
 	"textsplitters": [{
 		"name": "splitter", 
@@ -60,6 +69,16 @@
 			"schemaName": "kbtwo", 
 			"vectorTableName": "vector_store"
 		}
+	}, {
+		"name": "intervaldata", 
+		"datasource": "intervaldata", 
+		"config": {
+			"indexType": "HNSW", 
+			"distanceType": "COSINE_DISTANCE", 
+			"dimensions": 768, 
+			"schemaName": "intervaldata", 
+			"vectorTableName": "vector_store"
+		}
 	}], 
 	"knowledgebases": [{
 		"name": "kbzero", 
@@ -85,6 +104,16 @@
 		"name": "kbtwo", 
 		"endpoint": "ollama", 
 		"vectorstore": "kbtwo", 
+		"textsplitter": "splitter", 
+		"config": {
+			"endpoint": "ollama", 
+			"model": "gpt-oss", 
+			"embeddingModel": "nomic-embed-text"
+		}
+	}, {
+		"name": "intervaldata", 
+		"endpoint": "ollama", 
+		"vectorstore": "intervaldata", 
 		"textsplitter": "splitter", 
 		"config": {
 			"endpoint": "ollama", 

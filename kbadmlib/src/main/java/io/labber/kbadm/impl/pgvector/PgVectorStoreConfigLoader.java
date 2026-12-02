@@ -208,9 +208,9 @@ public class PgVectorStoreConfigLoader {
 		Map<String, Object> properties = new HashMap<String, Object>();
 		properties.put("name", "");
 
-		properties.put("dimensions", 768);
-		properties.put("schemaName", "kbtwo");
-		properties.put("vectorTableName", "vector_store");
+		properties.put("dimensions", this.dimensions);
+		properties.put("schemaName", this.schemaName);
+		properties.put("vectorTableName", this.vectorTableName);
 		properties.put("initializeSchema", false);
 		properties.put("recreateSchema", false);
 
