@@ -83,7 +83,9 @@ The vector-store backend used to build KB drivers is selected in
 `application.properties` via `kbadm.store.driver` (`pgvector` | `neo4j`,
 default `pgvector`); `ApplicationConfig` wires the matching
 `StoreDriverBuilder` bean, which the services autowire to create their
-drivers.
+drivers. The knowledge base served by the streaming chat endpoint
+(`/api/chat/stream`) is set the same way via `kbadm.chat.kb` (default
+`intervaldata`; e.g. `kbone` holds the FreeBSD Handbook test documents).
 
 ## Getting started
 

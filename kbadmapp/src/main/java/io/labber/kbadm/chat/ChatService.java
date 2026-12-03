@@ -14,6 +14,7 @@ import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 
@@ -54,7 +55,10 @@ public class ChatService {
 	protected ConfigLoader configLoader = null;
 
 	// protected String kb = "kbzero";
-	protected String kb = "intervaldata";
+	// protected String kb = "intervaldata";
+
+	@Value("${kbadm.chat.kb:intervaldata}")
+	protected String kb;
 
 	/**
 	 * 
@@ -434,7 +438,7 @@ public class ChatService {
 			.user(userMessage -> userMessage.text(prompt))
 			.stream()
 			.chatResponse()
-			// .filter(response -> response.getResult() != null)
+			.filter(response -> response.getResult() != null)
 			// .map(response -> response.getResult().getOutput().getText())
 			// .filter(text -> text != null && !text.isEmpty())
 			// .filter(text -> !text.isEmpty())
