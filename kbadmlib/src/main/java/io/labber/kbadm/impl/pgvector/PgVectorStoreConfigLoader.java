@@ -45,6 +45,7 @@ import io.labber.kbadm.config.VectorstoreConfig;
  * @author john
  *
  */
+@Deprecated
 public class PgVectorStoreConfigLoader {
 
 	String schemaName;
