@@ -12,12 +12,19 @@ import java.util.Map;
 import javax.sql.DataSource;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.document.MetadataMode;
 import org.springframework.ai.embedding.EmbeddingModel;
-import org.springframework.ai.ollama.OllamaChatModel;
-import org.springframework.ai.ollama.OllamaEmbeddingModel;
-import org.springframework.ai.ollama.api.OllamaApi;
-import org.springframework.ai.ollama.api.OllamaChatOptions;
-import org.springframework.ai.ollama.api.OllamaEmbeddingOptions;
+import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.OpenAiEmbeddingModel;
+import org.springframework.ai.openai.OpenAiEmbeddingOptions;
+// import org.springframework.ai.model.SimpleApiKey;
+// import org.springframework.ai.openai.api.OpenAiApi;
+// import org.springframework.ai.ollama.OllamaChatModel;
+// import org.springframework.ai.ollama.OllamaEmbeddingModel;
+// import org.springframework.ai.ollama.api.OllamaApi;
+// import org.springframework.ai.ollama.api.OllamaChatOptions;
+// import org.springframework.ai.ollama.api.OllamaEmbeddingOptions;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore.PgDistanceType;
@@ -54,7 +61,8 @@ public class PgVectorStoreConfigLoader {
 	DataSource dataSource = null;
 	JdbcTemplate jdbcTemplate = null;
 
-	OllamaApi ollamaApi = null;
+	// OllamaApi ollamaApi = null;
+	// OpenAiApi openAiApi = null;
 	ChatClient chatClient = null;
 	VectorStore vectorStore = null;
 
@@ -155,15 +163,30 @@ public class PgVectorStoreConfigLoader {
 		this.dataSource = dataSourceBuilder.build();
 		this.jdbcTemplate =  new JdbcTemplate(this.dataSource);
 
-		this.ollamaApi = OllamaApi.builder().baseUrl(
-			endpoint.getConfig().get("url").toString()
-		).build();
+		// this.ollamaApi = OllamaApi.builder().baseUrl(
+		// 	endpoint.getConfig().get("url").toString()
+		// ).build();
 
-		OllamaChatModel chatModel = OllamaChatModel.builder().ollamaApi(
-			this.ollamaApi
-		// ).defaultOptions(
-		).options(
-			OllamaChatOptions.builder().model(
+		// this.openAiApi = OpenAiApi.builder().baseUrl(
+		// 	endpoint.getConfig().get("url").toString()
+		// ).build();
+
+		// OllamaChatModel chatModel = OllamaChatModel.builder().ollamaApi(
+		// 	this.ollamaApi
+		// // ).defaultOptions(
+		// ).options(
+		// 	OllamaChatOptions.builder().model(
+		// 		// endpoint.getConfig().get("model").toString()
+		// 		knowledgebase.getConfig().get("model").toString()
+		// 	).build()
+		// ).build();
+
+		OpenAiChatModel chatModel = OpenAiChatModel.builder().options(
+			OpenAiChatOptions.builder().baseUrl(
+				endpoint.getConfig().get("url").toString()
+			).apiKey(
+				"sk-none"
+			).model(
 				// endpoint.getConfig().get("model").toString()
 				knowledgebase.getConfig().get("model").toString()
 			).build()
@@ -173,11 +196,24 @@ public class PgVectorStoreConfigLoader {
 			chatModel
 		).build();
 
-		this.embeddingModel = OllamaEmbeddingModel.builder().ollamaApi(
-			this.ollamaApi
-		// ).defaultOptions(
+		// this.embeddingModel = OllamaEmbeddingModel.builder().ollamaApi(
+		// 	this.ollamaApi
+		// // ).defaultOptions(
+		// ).options(
+		// 	OllamaEmbeddingOptions.builder().model(
+		// 		// endpoint.getConfig().get("embeddingModel").toString()
+		// 		knowledgebase.getConfig().get("embeddingModel").toString()
+		// 	).build()
+		// ).build();
+
+		this.embeddingModel = OpenAiEmbeddingModel.builder().metadataMode(
+			MetadataMode.EMBED
 		).options(
-			OllamaEmbeddingOptions.builder().model(
+			OpenAiEmbeddingOptions.builder().baseUrl(
+				endpoint.getConfig().get("url").toString()
+			).apiKey(
+				"sk-none"
+			).model(
 				// endpoint.getConfig().get("embeddingModel").toString()
 				knowledgebase.getConfig().get("embeddingModel").toString()
 			).build()
@@ -237,7 +273,7 @@ public class PgVectorStoreConfigLoader {
 		// this.dataSource.close();
 		this.dataSource = null;
 
-		this.ollamaApi = null;
+		// this.ollamaApi = null;
 		this.chatClient = null;
 		this.embeddingModel = null;
 		this.vectorStore = null;
