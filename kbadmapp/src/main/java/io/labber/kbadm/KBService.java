@@ -15,8 +15,8 @@ import org.springframework.stereotype.Service;
 
 import io.labber.kbadm.config.Config;
 import io.labber.kbadm.config.ConfigLoader;
-// import io.labber.kbadm.impl.neo4j.Neo4jStoreConfigLoader;
-import io.labber.kbadm.impl.pgvector.PgVectorStoreConfigLoader;
+import io.labber.kbadm.driver.IDriver;
+import io.labber.kbadm.store.StoreDriverBuilder;
 
 @Service
 public class KBService {
@@ -33,6 +33,9 @@ public class KBService {
 	// private Resource documentResource;
 
 	@Autowired
+	protected StoreDriverBuilder storeDriverBuilder;
+
+	@Autowired
 	protected ConfigLoader configLoader;
 
 	public Answer findRefs(
@@ -41,22 +44,17 @@ public class KBService {
 	) throws Exception {
 
 		Config config = null;
-		PgVectorStoreConfigLoader loader = null;
-		// Neo4jStoreConfigLoader loader = null;
 
 		try {
 
 			config = configLoader.loadConfig();
 
-			loader = new PgVectorStoreConfigLoader(
-			// loader = new Neo4jStoreConfigLoader(
-				kb, 
-				config
-			);
-	
 			// vectorStore.
 			// SearchRequest.builder().query(question.question()).build();
-			List<Document> relevantDocuments = loader.driver().vectorStore().similaritySearch(
+			List<Document> relevantDocuments = storeDriverBuilder.getDriver(
+				kb, 
+				config
+			).vectorStore().similaritySearch(
 				SearchRequest.builder().query(question.question()).build()
 			); // .withTopK(5));
 			System.out.println(relevantDocuments);
@@ -69,9 +67,7 @@ public class KBService {
 		} catch( Exception e ) {
 			throw e;
 		} finally {
-			if( loader != null ) {
-				loader.close();
-			}
+			// 
 		}
 
 	}
@@ -89,22 +85,23 @@ public class KBService {
 	) throws Exception {
 
 		Config config = null;
-		PgVectorStoreConfigLoader loader = null;
-		// Neo4jStoreConfigLoader loader = null;
 
 		try {
 
 			config = configLoader.loadConfig();
 
-			loader = new PgVectorStoreConfigLoader(
-			// loader = new Neo4jStoreConfigLoader(
+			IDriver driver = storeDriverBuilder.getDriver(
 				kb, 
 				config
 			);
 
-			ChatResponse response = loader.driver().chatClient().prompt()
-				.advisors(QuestionAnswerAdvisor.builder(loader.driver().vectorStore()).build())
-				.user(question.question()).call().chatResponse();
+			ChatResponse response = driver.chatClient().prompt()
+				.advisors(QuestionAnswerAdvisor.builder(
+					driver.vectorStore()).build()
+				)
+				.user(
+					question.question()
+				).call().chatResponse();
 
 			if( response != null ) {
 				String answer = response.getResult().getOutput().getText();
@@ -116,9 +113,7 @@ public class KBService {
 		} catch( Exception e ) {
 			throw e;
 		} finally {
-			if( loader != null ) {
-				loader.close();
-			}
+			// 
 		}
 
 	}
@@ -133,18 +128,12 @@ public class KBService {
 	) throws Exception {
 
 		Config config = null;
-		PgVectorStoreConfigLoader loader = null;
-		// Neo4jStoreConfigLoader loader = null;
 
 		try {
 
 			config = configLoader.loadConfig();
 
-			loader = new PgVectorStoreConfigLoader(
-			// loader = new Neo4jStoreConfigLoader(
-				kb, 
-				config
-			);
+			
 
 			String[] books = {
 				"Computing/FreeBSD/FreeBSD 12.2 Handbook.pdf", 
@@ -170,7 +159,10 @@ public class KBService {
 					// TokenTextSplitter textSplitter = new TokenTextSplitter();
 					List<Document> splitDocuments = textSplitter.apply(documents);
 
-					loader.driver().vectorStore().add(splitDocuments);
+					storeDriverBuilder.getDriver(
+						kb, 
+						config
+					).vectorStore().add(splitDocuments);
 
 				}
 			}
@@ -178,9 +170,7 @@ public class KBService {
 		} catch( Exception e ) {
 			throw e;
 		} finally {
-			if( loader != null ) {
-				loader.close();
-			}
+			// 
 		}
 
 	}
