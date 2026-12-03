@@ -86,6 +86,9 @@ default `pgvector`); `ApplicationConfig` wires the matching
 drivers. The knowledge base served by the streaming chat endpoint
 (`/api/chat/stream`) is set the same way via `kbadm.chat.kb` (default
 `intervaldata`; e.g. `kbone` holds the FreeBSD Handbook test documents).
+The request timeout of the OpenAI-compatible chat/embedding clients is set
+via `kbadm.openai.timeout` (default `600s`); it caps one request end to end,
+so streamed generations from slow reasoning models must complete within it.
 
 ## Getting started
 

@@ -6,6 +6,7 @@
 
 package io.labber.kbadm.impl.pgvector;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -47,6 +48,27 @@ import io.labber.kbadm.store.StoreDriverBuilder;
  *
  */
 public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
+
+	/**
+	 * Request timeout applied to the OpenAI-compatible chat and embedding
+	 * model options; used as the connect, read, write and overall per-call
+	 * timeout of every model request.
+	 */
+	private Duration timeout = Duration.ofSeconds(600);
+
+	/**
+	 * Sets the request timeout applied to the OpenAI-compatible chat and
+	 * embedding model options built with this builder. The timeout is used
+	 * as the connect, read, write and overall per-call timeout of every
+	 * model request, so a streamed generation must complete within it.
+	 * 
+	 * @param timeout the timeout duration
+	 */
+	public void setTimeout(
+		Duration timeout
+	) {
+		this.timeout = timeout;
+	}
 
 	/**
 	 * 
@@ -190,6 +212,8 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 			).model(
 				// endpoint.getConfig().get("model").toString()
 				knowledgebase.getConfig().get("model").toString()
+			).timeout(
+				timeout
 			).build()
 		).build();
 
@@ -217,6 +241,8 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 			).model(
 				// endpoint.getConfig().get("embeddingModel").toString()
 				knowledgebase.getConfig().get("embeddingModel").toString()
+			).timeout(
+				timeout
 			).build()
 		).build();
 
