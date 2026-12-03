@@ -6,6 +6,8 @@
 
 package io.labber.kbadm.chat;
 
+import java.util.List;
+
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
@@ -37,10 +39,6 @@ public class ChatService {
 	public static final int KB_ADVISOR_ORDER = 3;
 	public static final int SUGG_ADVISOR_ORDER = 99;
 	public static final int LOG_ADVISOR_ORDER = 100;
-
-	protected boolean started = false;
-	protected boolean thinking = false;
-	protected boolean texting = false;
 
 	protected ChatClient chatClient = null;
 	protected VectorStore vectorStore = null;
@@ -224,14 +222,107 @@ public class ChatService {
 	}
 
 	/**
+	 * Streaming state machine state for a single chat request. The chat
+	 * service is a singleton, so the flags must not be held as instance
+	 * state where they would be shared across concurrent requests.
+	 * 
+	 * @author john
+	 *
+	 */
+	protected static class StreamState {
+
+		protected boolean started = false;
+		protected boolean thinking = false;
+		protected boolean texting = false;
+		protected boolean finished = false;
+
+	}
+
+	/**
+	 * Extract the reasoning/thinking content of a streaming response.
+	 * The Ollama models expose it under the "thinking" metadata key,
+	 * while the OpenAI compatible models (llama.cpp) expose it under
+	 * "reasoningContent" on the message metadata. Note that the Spring
+	 * AI 2.0.0 OpenAI streaming merger drops the delta additional
+	 * properties, so llama.cpp reasoning deltas arrive empty and no
+	 * reasoning events can be emitted for that backend.
 	 * 
 	 * @param response
+	 * @return the reasoning content, null if the chunk has none
+	 */
+	public String reasoning(ChatResponse response) {
+		Object thinking = response.getResult().getMetadata().get("thinking");
+		if( thinking == null ) {
+			thinking = response.getResult().getOutput().getMetadata().get("thinking");
+		}
+		if( thinking == null ) {
+			thinking = response.getResult().getMetadata().get("reasoningContent");
+		}
+		if( thinking == null ) {
+			thinking = response.getResult().getOutput().getMetadata().get("reasoningContent");
+		}
+		if( thinking == null ) {
+			return null;
+		}
+		String value = thinking.toString();
+		return value.isEmpty() ? null : value;
+	}
+
+	/**
+	 * Build the terminal text-end and finish events, emitted exactly
+	 * once per request. Backends that report a done flag (Ollama) fire
+	 * these from the done chunk, all other backends (llama.cpp) from
+	 * the stream completion.
+	 * 
+	 * @param state
+	 * @return the terminal events, empty if already emitted
+	 */
+	public List<ServerSentEvent<ChatTypeResponse>> finishEvents(StreamState state) {
+		if( state.finished == true ) {
+			return List.of();
+		}
+		state.finished = true;
+		return List.of(
+			ServerSentEvent.<ChatTypeResponse>builder()
+				.id("message")
+				.event("text-end")
+				.data(
+					new ChatTypeResponse(
+						"message", 
+						"text-1", 
+						"text-end", 
+						null
+					)
+				)
+				.build(), 
+			ServerSentEvent.<ChatTypeResponse>builder()
+				.id("message")
+				.event("finish")
+				.data(
+					new ChatTypeResponse(
+						"message", 
+						"text-1", 
+						"finish", 
+						null
+					)
+				)
+				.build()
+		);
+	}
+
+	/**
+	 * 
+	 * @param response
+	 * @param state
 	 * @return
 	 */
-	public Flux<ServerSentEvent<ChatTypeResponse>> flatMap(ChatResponse response) {
+	public Flux<ServerSentEvent<ChatTypeResponse>> flatMap(
+		ChatResponse response, 
+		StreamState state
+	) {
 
-		if( this.started == false ) {
-			this.started = true;
+		if( state.started == false ) {
+			state.started = true;
 			return Flux.just(
 				ServerSentEvent.<ChatTypeResponse>builder()
 				.id("message")
@@ -248,10 +339,12 @@ public class ChatService {
 			);
 		}
 
-		if( response.getResult().getMetadata().containsKey("thinking")) {
+		String reasoning = this.reasoning(response);
 
-			if( this.thinking == false ) {
-				this.thinking = true;
+		if( reasoning != null && reasoning.isEmpty() == false ) {
+
+			if( state.thinking == false ) {
+				state.thinking = true;
 				return Flux.just(
 					ServerSentEvent.<ChatTypeResponse>builder()
 						.id("message")
@@ -261,8 +354,7 @@ public class ChatService {
 								"message", 
 								"reasoning-1", 
 								"reasoning-start", 
-								// response.getResult().getOutput().getText()
-								response.getResult().getMetadata().get("thinking").toString()
+								reasoning
 							)
 						)
 						.build(), 
@@ -274,8 +366,7 @@ public class ChatService {
 								"message", 
 								"reasoning-1", 
 								"reasoning-delta", 
-								// response.getResult().getOutput().getText()
-								response.getResult().getMetadata().get("thinking").toString()
+								reasoning
 							)
 						)
 						.build()
@@ -290,8 +381,7 @@ public class ChatService {
 								"message", 
 								"reasoning-1", 
 								"reasoning-delta", 
-								// response.getResult().getOutput().getText()
-								response.getResult().getMetadata().get("thinking").toString()
+								reasoning
 							)
 						)
 						.build()
@@ -304,56 +394,26 @@ public class ChatService {
 			if( Boolean.parseBoolean(
 				response.getMetadata().get("done").toString()
 			)) {
-				this.started = false;
-				this.thinking = false;
-				this.texting = false;
-				return Flux.just(
-					ServerSentEvent.<ChatTypeResponse>builder()
-						.id("message")
-						.event("text-end")
-						.data(
-							new ChatTypeResponse(
-								"message", 
-								"text-1", 
-								"text-end", 
-								response.getResult().getOutput().getText()
-							)
-						)
-						.build(), 
-					ServerSentEvent.<ChatTypeResponse>builder()
-						.id("message")
-						.event("finish")
-						.data(
-							new ChatTypeResponse(
-								"message", 
-								"text-1", 
-								"finish", 
-								response.getResult().getOutput().getText()
-							)
-						)
-						.build()
+				return Flux.fromIterable(
+					this.finishEvents(state)
 				);
 			}
 		}
 
-		if( this.texting == false ) {
-			this.thinking = false;
-			this.texting = true;
-			return Flux.just(
-				ServerSentEvent.<ChatTypeResponse>builder()
-				.id("message")
-				.event("reasoning-end")
-				.data(
-					new ChatTypeResponse(
-						"message", 
-						"reasoning-1", 
-						"reasoning-end", 
-						// response.getResult().getOutput().getText()
-						// response.getResult().getMetadata().get("thinking").toString()
-						null
-					)
-				)
-				.build(), 
+		String text = response.getResult().getOutput().getText();
+
+		if( text == null || text.isEmpty() ) {
+			// role and finish-reason chunks without content; ignore them
+			// so they do not open a text section with an empty delta
+			return Flux.empty();
+		}
+
+		if( state.texting == false ) {
+			boolean wasThinking = state.thinking;
+			state.thinking = false;
+			state.texting = true;
+
+			ServerSentEvent<ChatTypeResponse> textStart =
 				ServerSentEvent.<ChatTypeResponse>builder()
 					.id("message")
 					.event("text-start")
@@ -362,10 +422,12 @@ public class ChatService {
 							"message", 
 							"text-1", 
 							"text-start", 
-							response.getResult().getOutput().getText()
+							text
 						)
 					)
-					.build(), 
+					.build();
+
+			ServerSentEvent<ChatTypeResponse> textDelta =
 				ServerSentEvent.<ChatTypeResponse>builder()
 					.id("message")
 					.event("text-delta")
@@ -374,11 +436,32 @@ public class ChatService {
 							"message", 
 							"text-1", 
 							"text-delta", 
-							response.getResult().getOutput().getText()
+							text
 						)
 					)
-					.build()
-			);
+					.build();
+
+			if( wasThinking == true ) {
+				// close the reasoning section before opening the text section
+				return Flux.just(
+					ServerSentEvent.<ChatTypeResponse>builder()
+					.id("message")
+					.event("reasoning-end")
+					.data(
+						new ChatTypeResponse(
+							"message", 
+							"reasoning-1", 
+							"reasoning-end", 
+							null
+						)
+					)
+					.build(), 
+					textStart, 
+					textDelta
+				);
+			}
+
+			return Flux.just(textStart, textDelta);
 		} else {
 			return Flux.just(
 				ServerSentEvent.<ChatTypeResponse>builder()
@@ -389,7 +472,7 @@ public class ChatService {
 							"message", 
 							"text-1", 
 							"text-delta", 
-							response.getResult().getOutput().getText()
+							text
 						)
 					)
 					.build()
@@ -418,39 +501,60 @@ public class ChatService {
 		// 	.build();
 
 		// return chatClient.prompt()
-		return this.chatClient().prompt()
-			.advisors(
-				this.vectorStoreAdvisor(), 
-				// MessageChatMemoryAdvisor.builder(
-				// 	chatMemory
-				// ) .build(), 
-				this.chatMemoryAdvisor(), 
-				new ReReadingAdvisor().withOrder(RE2_ADVISOR_ORDER), 
-				new SuggestionGeneratingAdvisor2().withOrder(SUGG_ADVISOR_ORDER), 
-				new SimpleLoggerAdvisor().withOrder(LOG_ADVISOR_ORDER)
-			)
-			.advisors(
-				a -> a.param(
-					ChatMemory.CONVERSATION_ID, 
-					"conversation1"
-				)
-			)
-			.user(userMessage -> userMessage.text(prompt))
-			.stream()
-			.chatResponse()
-			.filter(response -> response.getResult() != null)
-			// .map(response -> response.getResult().getOutput().getText())
-			// .filter(text -> text != null && !text.isEmpty())
-			// .filter(text -> !text.isEmpty())
-			// .map(text -> ServerSentEvent.<ChatChunkResponse>builder()
-			// .map(response -> ServerSentEvent.<ChatTypeResponse>builder()
-			// 	.id("message")
-			// 	.event("text-delta")
-			// 	.data(this.map(response))
-			// 	.build()
-			// );
-			.flatMap(response -> this.flatMap(response));
-			// .distinctUntilChanged();
+		// 
+		// The chat service is a singleton, so create the streaming state
+		// per request instead of as instance state, where concurrent
+		// requests would corrupt each other's event sequences.
+		// 
+		return Flux.defer(
+			() -> {
+				StreamState state = new StreamState();
+
+				return this.chatClient().prompt()
+					.advisors(
+						this.vectorStoreAdvisor(), 
+						// MessageChatMemoryAdvisor.builder(
+						// 	chatMemory
+						// ) .build(), 
+						this.chatMemoryAdvisor(), 
+						new ReReadingAdvisor().withOrder(RE2_ADVISOR_ORDER), 
+						new SuggestionGeneratingAdvisor2().withOrder(SUGG_ADVISOR_ORDER), 
+						new SimpleLoggerAdvisor().withOrder(LOG_ADVISOR_ORDER)
+					)
+					.advisors(
+						a -> a.param(
+							ChatMemory.CONVERSATION_ID, 
+							"conversation1"
+						)
+					)
+					.user(userMessage -> userMessage.text(prompt))
+					.stream()
+					.chatResponse()
+					.filter(response -> response.getResult() != null)
+					// .map(response -> response.getResult().getOutput().getText())
+					// .filter(text -> text != null && !text.isEmpty())
+					// .filter(text -> !text.isEmpty())
+					// .map(text -> ServerSentEvent.<ChatChunkResponse>builder()
+					// .map(response -> ServerSentEvent.<ChatTypeResponse>builder()
+					// 	.id("message")
+					// 	.event("text-delta")
+					// 	.data(this.map(response))
+					// 	.build()
+					// );
+					// .distinctUntilChanged();
+					.concatMap(response -> this.flatMap(response, state))
+					// 
+					// llama.cpp ends the stream with the SSE [DONE] sentinel
+					// and the OpenAI client does not surface it as metadata,
+					// so emit the terminal events on stream completion. The
+					// done flag branch in flatMap covers Ollama, which does
+					// report done; finishEvents emits at most once.
+					// 
+					.concatWith(
+						Flux.defer(() -> Flux.fromIterable(this.finishEvents(state)))
+					);
+			}
+		);
 	}
 
 }
