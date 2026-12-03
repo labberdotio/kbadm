@@ -69,7 +69,8 @@ public class ChatService {
 	// PgVectorStoreConfigLoader loader = null;
 	protected PgVectorStoreConfigLoader loader = null;
 
-	protected String kb = "kbzero";
+	// protected String kb = "kbzero";
+	protected String kb = "intervaldata";
 
 	/**
 	 * 
