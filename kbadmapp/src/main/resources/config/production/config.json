@@ -1,90 +1,128 @@
 {
-	"endpoints" : [
-		{
-			"name" : "kbase",
-			"url" : "http://127.0.0.1:11434",
-			"chatModel" : "gpt-oss:120b",
-			"embeddingModel" : "nomic-embed-text:latest"
-		},
-		{
-			"name" : "endpoint1",
-			"url" : "http://127.0.0.1:11434",
-			"chatModel" : "gpt-oss",
-			"embeddingModel" : "nomic-embed-text"
+	"endpoints": [{
+		"name": "llamacpp", 
+		"type": "openai", 
+		"config": {
+			"url": "http://127.0.0.1:11435/v1", 
+			"model": "qwen3.8-flash-next-q4-256k", 
+			"models": ["qwen3.8-flash-next-q4-256k"], 
+			"embeddingModel": "nomic-embed-text", 
+			"embeddingModels": ["nomic-embed-text"]
 		}
-	],
-	"datasources" : [
-		{
-			"name" : "pgvector_db",
-			"url" : "jdbc:postgresql://localhost:5432/pgvector_db",
-			"username" : "kbadm",
-			"password" : "${env.PGVECTOR_DB_PASSWORD}",
-			"driverClassName" : "org.postgresql.Driver"
-		},
-		{
-			"name" : "intervaldata",
-			"url" : "jdbc:postgresql://localhost:5432/intervaldata",
-			"username" : "kbadm",
-			"password" : "${env.INTERVALDATA_DB_PASSWORD}",
-			"driverClassName" : "org.postgresql.Driver"
+	}], 
+	"datasources": [{
+		"name": "pgsql01", 
+		"type": "postgresql", 
+		"config": {
+			"driver": "org.postgresql.Driver", 
+			"url": "jdbc:postgresql://127.0.0.1:5432/pgvector_db", 
+			"username": "kbadm", 
+			"password": ""
 		}
-	],
-	"textsplitters" : [
-		{
-			"name" : "textsplitter1",
-			"chunks" : 1200,
-			"minChunksSize1" : 500,
-			"minChunksSize2" : 200,
-			"minChunksSize3" : 50,
-			"keepSeparator" : true
+	}, {
+		"name": "intervaldata", 
+		"type": "postgresql", 
+		"config": {
+			"driver": "org.postgresql.Driver", 
+			"url": "jdbc:postgresql://127.0.0.1:5432/intervaldata", 
+			"username": "kbadm", 
+			"password": ""
 		}
-	],
-	"vectorstores" : [
-		{
-			"name" : "pgvector1",
-			"type" : "pgvector",
-			"datasource" : "pgvector_db",
-			"dimensions" : 768,
-			"schemaName" : "kbtwo",
-			"tableName" : "vector_store",
-			"indexType" : "HNSW",
-			"distanceType" : "COSINE"
-		},
-		{
-			"name" : "intervaldata",
-			"type" : "pgvector",
-			"datasource" : "intervaldata",
-			"dimensions" : 768,
-			"schemaName" : "intervaldata",
-			"tableName" : "vector_store",
-			"indexType" : "HNSW",
-			"distanceType" : "COSINE"
+	}], 
+	"textsplitters": [{
+		"name": "splitter", 
+		"config": {
+			"defaultChunkSize": 800, 
+			"minimumChunkSize": 350, 
+			"minimumChunkLenght": 5, 
+			"maximumNumberChunks": 10000, 
+			"keepSeparator": true
 		}
-	],
-	"knowledgebases" : [
-		{
-			"name" : "kbzero",
-			"endpoint" : "kbase",
-			"vectorstore" : "pgvector1",
-			"textsplitter" : "textsplitter1"
-		},
-		{
-			"name" : "kbone",
-			"endpoint" : "kbase",
-			"vectorstore" : "pgvector1",
-			"textsplitter" : "textsplitter1"
-		},
-		{
-			"name" : "kbtwo",
-			"endpoint" : "kbase",
-			"vectorstore" : "pgvector1",
-			"textsplitter" : "textsplitter1"
-		},
-		{
-			"name" : "intervaldata",
-			"endpoint" : "kbase",
-			"vectorstore" : "intervaldata",
-			"textsplitter" : "textsplitter1"
+	}], 
+	"vectorstores": [{
+		"name": "kbzero", 
+		"type": "pgvector", 
+		"datasource": "pgsql01", 
+		"config": {
+			"indexType": "HNSW", 
+			"distanceType": "COSINE_DISTANCE", 
+			"dimensions": 768, 
+			"schemaName": "public", 
+			"vectorTableName": "vector_store"
 		}
-	]
+	}, {
+		"name": "kbone", 
+		"type": "pgvector", 
+		"datasource": "pgsql01", 
+		"config": {
+			"indexType": "HNSW", 
+			"distanceType": "COSINE_DISTANCE", 
+			"dimensions": 768, 
+			"schemaName": "kbone", 
+			"vectorTableName": "vector_store"
+		}
+	}, {
+		"name": "kbtwo", 
+		"type": "pgvector", 
+		"datasource": "pgsql01", 
+		"config": {
+			"indexType": "HNSW", 
+			"distanceType": "COSINE_DISTANCE", 
+			"dimensions": 768, 
+			"schemaName": "kbtwo", 
+			"vectorTableName": "vector_store"
+		}
+	}, {
+		"name": "intervaldata", 
+		"type": "pgvector", 
+		"datasource": "intervaldata", 
+		"config": {
+			"indexType": "HNSW", 
+			"distanceType": "COSINE_DISTANCE", 
+			"dimensions": 768, 
+			"schemaName": "intervaldata", 
+			"vectorTableName": "vector_store"
+		}
+	}], 
+	"knowledgebases": [{
+		"name": "kbzero", 
+		"endpoint": "llamacpp", 
+		"vectorstore": "kbzero", 
+		"textsplitter": "splitter", 
+		"config": {
+			"endpoint": "llamacpp", 
+			"model": "qwen3.8-flash-next-q4-256k", 
+			"embeddingModel": "nomic-embed-text"
+		}
+	}, {
+		"name": "kbone", 
+		"endpoint": "llamacpp", 
+		"vectorstore": "kbone", 
+		"textsplitter": "splitter", 
+		"config": {
+			"endpoint": "llamacpp", 
+			"model": "qwen3.8-flash-next-q4-256k", 
+			"embeddingModel": "nomic-embed-text"
+		}
+	}, {
+		"name": "kbtwo", 
+		"endpoint": "llamacpp", 
+		"vectorstore": "kbtwo", 
+		"textsplitter": "splitter", 
+		"config": {
+			"endpoint": "llamacpp", 
+			"model": "qwen3.8-flash-next-q4-256k", 
+			"embeddingModel": "nomic-embed-text"
+		}
+	}, {
+		"name": "intervaldata", 
+		"endpoint": "llamacpp", 
+		"vectorstore": "intervaldata", 
+		"textsplitter": "splitter", 
+		"config": {
+			"endpoint": "llamacpp", 
+			"model": "qwen3.8-flash-next-q4-256k", 
+			"embeddingModel": "nomic-embed-text"
+		}
+	}]
 }

@@ -119,17 +119,20 @@ php-fpm + MySQL alongside the site.
 
 - Config: `kbadmapp/src/main/resources/config/production/config.json` is
   packaged into the war and loaded when `KBADM_PROFILE=production` is set; it
-  uses `localhost` for Ollama and PostgreSQL.
+  uses `127.0.0.1` for the llama.cpp OpenAI-compatible endpoint (`:11435/v1`)
+  and PostgreSQL.
 - nginx: PHP site on port 80; the Spring Boot app on `127.0.0.1:8081` is
   exposed under `http://<host>:8080/llm/` via a second server block
   (`/etc/nginx/snippets/kbadm-proxy.conf`, port 8080, `proxy_pass` to 8081).
 - systemd: `/etc/systemd/system/kbadm.service` runs
   `java -jar /opt/kbadm/kbadmapp.war` with `KBADM_PROFILE=production`.
-- Secrets: `kbadm.env` (0600, `EnvironmentFile`) holds `PGVECTOR_DB_PASSWORD`
-  and `INTERVALDATA_DB_PASSWORD`; the packaged config references them via
-  `${env.PGVECTOR_DB_PASSWORD}`.
-- Ollama on the instance must serve `127.0.0.1` (`OLLAMA_HOST=127.0.0.1`);
-  the package default binds 127.0.0.1 only.
+- Secrets: there is no environment-variable interpolation in `ConfigLoader`,
+  so the datasource passwords in the packaged profile config must be filled in
+  before packaging (the file in git keeps them empty); restrict read access to
+  the deployed war accordingly.
+- The embedding/chat server must expose an OpenAI-compatible API with
+  `--embeddings` enabled (llama.cpp serving `nomic-embed-text` at 768
+  dimensions and the chat model).
 - First deploy runs `CREATE EXTENSION IF NOT EXISTS vector` on the
   `intervaldata` database as the superuser (the kbadm user owns the database
   but is not a superuser).
@@ -141,8 +144,8 @@ php-fpm + MySQL alongside the site.
 
 Actively under early development. The pgvector and Neo4j backends, the config
 system, and the chat/ask APIs work; document upload APIs, SQL-table-derived
-vectorization, and MCP endpoints are on the roadmap, and some values (Neo4j
-host, document paths) are still hardcoded. Expect rough edges.
+vectorization, and MCP endpoints are on the roadmap, and some values (document
+paths) are still hardcoded. Expect rough edges.
 
 ## License
 
