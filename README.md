@@ -68,7 +68,7 @@ Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`
 
 | Section | Purpose |
 | --- | --- |
-| `endpoints` | LLM endpoints (e.g. Ollama URL, chat model, embedding model) |
+| `endpoints` | LLM endpoints (e.g. llama.cpp OpenAI-compatible URL, chat model, embedding model) |
 | `datasources` | JDBC connections to existing databases |
 | `textsplitters` | Chunking options (chunk size, minimums, keep separator) |
 | `vectorstores` | Where vectors live: datasource + schema/table, index type, distance type, dimensions |
@@ -89,7 +89,8 @@ drivers. The knowledge base served by the streaming chat endpoint
 
 ## Getting started
 
-Requirements: Java 17, Maven, an Ollama server (default: `gpt-oss` chat +
+Requirements: Java 17, Maven, an OpenAI-compatible LLM server such as
+llama.cpp's `llama-server` (default: `qwen3.8-flash-next-q4-256k` chat +
 `nomic-embed-text` embeddings), and PostgreSQL with `pgvector` and/or Neo4j
 with a vector index.
 
