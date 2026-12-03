@@ -1,6 +1,6 @@
 
 //
-// Copyright (c) 2019, 2023, 2024, 2025, John Grundback
+// Copyright (c) 2019, 2023, 2024, 2025, 2026, John Grundback
 // All rights reserved.
 //
 
@@ -8,6 +8,7 @@ package io.labber.kbadm.config;
 
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 // import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +16,7 @@ import org.springframework.lang.NonNull;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import io.labber.kbadm.impl.neo4j.Neo4jStoreDriverBuilder;
 import io.labber.kbadm.impl.pgvector.PgVectorStoreDriverBuilder;
 import io.labber.kbadm.store.StoreDriverBuilder;
 
@@ -28,9 +30,28 @@ public class ApplicationConfig {
 		return new ConfigLoader();
 	}
 
+	/**
+	 * Builds the store driver builder from the kbadm.store.driver
+	 * application property (pgvector | neo4j); defaults to pgvector
+	 * when the property is not set.
+	 * 
+	 * @param storeDriver
+	 * @return
+	 */
 	@Bean
-	StoreDriverBuilder storeDriverBuilder() {
-		return new PgVectorStoreDriverBuilder();
+	StoreDriverBuilder storeDriverBuilder(
+		@Value("${kbadm.store.driver:pgvector}") String storeDriver
+	) {
+		if( "pgvector".equalsIgnoreCase(storeDriver) ) {
+			return new PgVectorStoreDriverBuilder();
+		}
+		if( "neo4j".equalsIgnoreCase(storeDriver) ) {
+			return new Neo4jStoreDriverBuilder();
+		}
+		throw new IllegalArgumentException(
+			"Unknown kbadm.store.driver '" + storeDriver + 
+			"', expected pgvector or neo4j"
+		);
 	}
 
 //	@Bean
