@@ -50,7 +50,7 @@ cd ../kbadmapp && mvn spring-boot:run
 ```
 
 - Java 17 (`maven.compiler.source/target` 17), Spring Boot 4.1.0,
-  Spring AI 2.0.0 (one advisor dependency is pinned to 1.1.8).
+  Spring AI 2.0.3 (one advisor dependency is pinned to 1.1.8).
 - Tests in `kbadmlib/src/test` are **integration tests against live
   infrastructure** (Postgres/pgvector, Neo4j, a running LLM endpoint) —
   they will fail without

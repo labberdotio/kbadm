@@ -236,16 +236,23 @@ public class ChatService {
 		protected boolean texting = false;
 		protected boolean finished = false;
 
+		// The reasoning content already forwarded to the client. The
+		// OpenAI backend reports the reasoning accumulated over the whole
+		// stream on every chunk, so the value emitted per chunk must
+		// subtract this prefix; the Ollama backend reports raw per-chunk
+		// thinking, which is appended here instead.
+		protected String reasoningAccum = "";
+
 	}
 
 	/**
-	 * Extract the reasoning/thinking content of a streaming response.
-	 * The Ollama models expose it under the "thinking" metadata key,
-	 * while the OpenAI compatible models (llama.cpp) expose it under
-	 * "reasoningContent" on the message metadata. Note that the Spring
-	 * AI 2.0.0 OpenAI streaming merger drops the delta additional
-	 * properties, so llama.cpp reasoning deltas arrive empty and no
-	 * reasoning events can be emitted for that backend.
+	 * Extract the raw reasoning/thinking content of a streaming
+	 * response. The Ollama models expose it under the "thinking"
+	 * metadata key as per-chunk deltas, while the OpenAI compatible
+	 * models (llama.cpp, Spring AI 2.0.1+) expose it under
+	 * "reasoningContent" as the reasoning accumulated over the stream
+	 * so far. Use reasoningDelta to turn the raw value into the
+	 * fragment to emit for the current chunk.
 	 * 
 	 * @param response
 	 * @return the reasoning content, null if the chunk has none
@@ -266,6 +273,29 @@ public class ChatService {
 		}
 		String value = thinking.toString();
 		return value.isEmpty() ? null : value;
+	}
+
+	/**
+	 * Turn a raw reasoning value into the new fragment to emit for the
+	 * current chunk. An accumulated value (OpenAI backend) yields only
+	 * the tail beyond what was already sent; a value that does not
+	 * extend what was sent (Ollama raw deltas) is emitted as is.
+	 * 
+	 * @param raw
+	 * @param state
+	 * @return the new reasoning fragment, null if nothing new
+	 */
+	public String reasoningDelta(String raw, StreamState state) {
+		if( raw == null || raw.isEmpty() ) {
+			return null;
+		}
+		if( raw.startsWith(state.reasoningAccum) ) {
+			String delta = raw.substring(state.reasoningAccum.length());
+			state.reasoningAccum = raw;
+			return delta.isEmpty() ? null : delta;
+		}
+		state.reasoningAccum = state.reasoningAccum + raw;
+		return raw;
 	}
 
 	/**
@@ -339,9 +369,9 @@ public class ChatService {
 			);
 		}
 
-		String reasoning = this.reasoning(response);
+		String reasoning = this.reasoningDelta(this.reasoning(response), state);
 
-		if( reasoning != null && reasoning.isEmpty() == false ) {
+		if( reasoning != null ) {
 
 			if( state.thinking == false ) {
 				state.thinking = true;
