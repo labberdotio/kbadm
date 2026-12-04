@@ -6,6 +6,7 @@
 
 package io.labber.kbadm.chat;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.ai.chat.client.ChatClient;
@@ -14,6 +15,7 @@ import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvi
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.content.Media;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -512,6 +514,34 @@ public class ChatService {
 	}
 
 	/**
+	 * Turn the request attachments into model media: the decoded image
+	 * payloads. Non-images and corrupt payloads are dropped; their file
+	 * names still reach the model through the note the client adds to the
+	 * prompt text.
+	 * 
+	 * @param attachments
+	 * @return
+	 */
+	public static List<Media> toMedia(
+		List<ChatAttachment> attachments
+	) {
+		List<Media> media = new ArrayList<Media>();
+		if( attachments == null ) {
+			return media;
+		}
+		for( ChatAttachment attachment : attachments ) {
+			if( attachment == null || !attachment.isImage() ) {
+				continue;
+			}
+			Media m = attachment.toMedia();
+			if( m != null ) {
+				media.add(m);
+			}
+		}
+		return media;
+	}
+
+	/**
 	 * 
 	 * @param prompt
 	 * @return
@@ -519,18 +549,27 @@ public class ChatService {
 	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
 		String prompt
 	) {
+		return this.chat(prompt, null);
+	}
 
-		// // 
-		// // ChatMemoryRepository chatMemoryRepository = new InMemoryChatMemoryRepository();
-		// ChatMemoryRepository chatMemoryRepository = new ChatMemoryRepository();
+	/**
+	 * Stream the answer to a prompt with optional image attachments. Text
+	 * only prompts run the full pipeline (vector store RAG, memory, re2,
+	 * suggestions); prompts with image attachments skip the advisors that
+	 * would break the media message or force a RAG refusal on the image
+	 * question, and the images go to the vision model as message media.
+	 * 
+	 * @param prompt
+	 * @param attachments
+	 * @return
+	 */
+	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
+		String prompt, 
+		List<ChatAttachment> attachments
+	) {
 
-		// // 
-		// ChatMemory chatMemory = MessageWindowChatMemory.builder()
-		// 	.chatMemoryRepository(chatMemoryRepository)
-		// 	.maxMessages(20)
-		// 	.build();
+		final List<Media> media = toMedia(attachments);
 
-		// return chatClient.prompt()
 		// 
 		// The chat service is a singleton, so create the streaming state
 		// per request instead of as instance state, where concurrent
@@ -540,38 +579,49 @@ public class ChatService {
 			() -> {
 				StreamState state = new StreamState();
 
-				return this.chatClient().prompt()
-					.advisors(
+				ChatClient.ChatClientRequestSpec spec = this.chatClient().prompt();
+
+				if( media.isEmpty() ) {
+					spec = spec.advisors(
 						this.vectorStoreAdvisor(), 
-						// MessageChatMemoryAdvisor.builder(
-						// 	chatMemory
-						// ) .build(), 
 						this.chatMemoryAdvisor(), 
 						new ReReadingAdvisor().withOrder(RE2_ADVISOR_ORDER), 
 						new SuggestionGeneratingAdvisor2().withOrder(SUGG_ADVISOR_ORDER), 
 						new SimpleLoggerAdvisor().withOrder(LOG_ADVISOR_ORDER)
-					)
+					);
+				} else {
+					// The answer comes from the image, not the vector store,
+					// so leave out the QuestionAnswerAdvisor (its empty
+					// context otherwise forces the "context is empty"
+					// refusal). The ReReading and suggestion advisors are
+					// left out too: they rewrite the user text by rebuilding
+					// the user message, which drops the media.
+					spec = spec.advisors(
+						this.chatMemoryAdvisor(), 
+						new SimpleLoggerAdvisor().withOrder(LOG_ADVISOR_ORDER)
+					);
+				}
+
+				return spec
 					.advisors(
 						a -> a.param(
 							ChatMemory.CONVERSATION_ID, 
 							"conversation1"
 						)
 					)
-					.user(userMessage -> userMessage.text(prompt))
+					.user(
+						userMessage -> {
+							userMessage.text(prompt);
+							if( !media.isEmpty() ) {
+								userMessage.media(
+									media.toArray(new Media[media.size()])
+								);
+							}
+						}
+					)
 					.stream()
 					.chatResponse()
 					.filter(response -> response.getResult() != null)
-					// .map(response -> response.getResult().getOutput().getText())
-					// .filter(text -> text != null && !text.isEmpty())
-					// .filter(text -> !text.isEmpty())
-					// .map(text -> ServerSentEvent.<ChatChunkResponse>builder()
-					// .map(response -> ServerSentEvent.<ChatTypeResponse>builder()
-					// 	.id("message")
-					// 	.event("text-delta")
-					// 	.data(this.map(response))
-					// 	.build()
-					// );
-					// .distinctUntilChanged();
 					.concatMap(response -> this.flatMap(response, state))
 					// 
 					// llama.cpp ends the stream with the SSE [DONE] sentinel
