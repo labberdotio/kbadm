@@ -50,9 +50,10 @@ cd ../kbadmapp && mvn spring-boot:run
 ```
 
 - Java 17 (`maven.compiler.source/target` 17), Spring Boot 4.1.0,
-  Spring AI 2.0.0 (one advisor dependency is pinned to 1.1.8).
+  Spring AI 2.0.3 (one advisor dependency is pinned to 1.1.8).
 - Tests in `kbadmlib/src/test` are **integration tests against live
-  infrastructure** (Postgres/pgvector, Neo4j, Ollama) — they will fail without
+  infrastructure** (Postgres/pgvector, Neo4j, a running LLM endpoint) —
+  they will fail without
   those services and credentials. Don't assume `mvn test` passing or failing
   reflects code correctness in a sandbox; prefer compiling
   (`mvn -q compile` / `install -DskipTests`) and note when tests were skipped.
@@ -60,7 +61,8 @@ cd ../kbadmapp && mvn spring-boot:run
 ## Configuration model
 
 `kbadmapp/src/main/resources/config.json` is the heart of the system: named
-`endpoints` (Ollama URL/models), `datasources` (JDBC), `textsplitters`,
+`endpoints` (llama.cpp/OpenAI-compatible URL/models; the `ollama` type is
+also supported), `datasources` (JDBC), `textsplitters`,
 `vectorstores` (schema/table, index type, distance type, dimensions), and
 `knowledgebases` binding endpoint + vectorstore + splitter under a KB name.
 Controllers take the KB name as a path variable; `ConfigLoader` loads the

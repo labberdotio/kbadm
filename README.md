@@ -68,7 +68,7 @@ Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`
 
 | Section | Purpose |
 | --- | --- |
-| `endpoints` | LLM endpoints (e.g. Ollama URL, chat model, embedding model) |
+| `endpoints` | LLM endpoints (e.g. llama.cpp OpenAI-compatible URL, chat model, embedding model) |
 | `datasources` | JDBC connections to existing databases |
 | `textsplitters` | Chunking options (chunk size, minimums, keep separator) |
 | `vectorstores` | Where vectors live: datasource + schema/table, index type, distance type, dimensions |
@@ -79,9 +79,21 @@ schema in an existing database), a `knowledgebases` entry referencing it, and
 call the API with that KB name. Datasource credentials and Spring AI defaults
 also live in `application.properties`.
 
+The vector-store backend used to build KB drivers is selected in
+`application.properties` via `kbadm.store.driver` (`pgvector` | `neo4j`,
+default `pgvector`); `ApplicationConfig` wires the matching
+`StoreDriverBuilder` bean, which the services autowire to create their
+drivers. The knowledge base served by the streaming chat endpoint
+(`/api/chat/stream`) is set the same way via `kbadm.chat.kb` (default
+`intervaldata`; e.g. `kbone` holds the FreeBSD Handbook test documents).
+The request timeout of the OpenAI-compatible chat/embedding clients is set
+via `kbadm.openai.timeout` (default `600s`); it caps one request end to end,
+so streamed generations from slow reasoning models must complete within it.
+
 ## Getting started
 
-Requirements: Java 17, Maven, an Ollama server (default: `gpt-oss` chat +
+Requirements: Java 17, Maven, an OpenAI-compatible LLM server such as
+llama.cpp's `llama-server` (default: `qwen3.8-flash-next-q4-256k` chat +
 `nomic-embed-text` embeddings), and PostgreSQL with `pgvector` and/or Neo4j
 with a vector index.
 

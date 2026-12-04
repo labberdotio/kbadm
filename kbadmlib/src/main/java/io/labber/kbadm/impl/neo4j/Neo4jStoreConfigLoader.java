@@ -37,6 +37,7 @@ import io.labber.kbadm.config.VectorstoreConfig;
  * @author john
  *
  */
+@Deprecated
 public class Neo4jStoreConfigLoader {
 
 	String databaseName = null;

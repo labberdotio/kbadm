@@ -1,19 +1,26 @@
 
 //
-// Copyright (c) 2019, 2023, 2024, 2025, John Grundback
+// Copyright (c) 2019, 2023, 2024, 2025, 2026, John Grundback
 // All rights reserved.
 //
 
 package io.labber.kbadm.config;
 
+import java.time.Duration;
+
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 // import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.lang.NonNull;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import io.labber.kbadm.impl.neo4j.Neo4jStoreDriverBuilder;
+import io.labber.kbadm.impl.pgvector.PgVectorStoreDriverBuilder;
+import io.labber.kbadm.store.StoreDriverBuilder;
 
 @Configuration
 @EntityScan(basePackages = { "io.labber", "io.labber.app", "io.labber.kbadm" })
@@ -23,6 +30,36 @@ public class ApplicationConfig {
 	@Bean
 	ConfigLoader configLoader() {
 		return new ConfigLoader();
+	}
+
+	/**
+	 * Builds the store driver builder from the kbadm.store.driver
+	 * application property (pgvector | neo4j); defaults to pgvector
+	 * when the property is not set. The kbadm.openai.timeout property
+	 * sets the request timeout applied to the OpenAI-compatible model
+	 * clients built by the driver builder.
+	 * 
+	 * @param storeDriver
+	 * @param timeout
+	 * @return
+	 */
+	@Bean
+	StoreDriverBuilder storeDriverBuilder(
+		@Value("${kbadm.store.driver:pgvector}") String storeDriver,
+		@Value("${kbadm.openai.timeout:600s}") Duration timeout
+	) {
+		if( "pgvector".equalsIgnoreCase(storeDriver) ) {
+			PgVectorStoreDriverBuilder builder = new PgVectorStoreDriverBuilder();
+			builder.setTimeout(timeout);
+			return builder;
+		}
+		if( "neo4j".equalsIgnoreCase(storeDriver) ) {
+			return new Neo4jStoreDriverBuilder();
+		}
+		throw new IllegalArgumentException(
+			"Unknown kbadm.store.driver '" + storeDriver + 
+			"', expected pgvector or neo4j"
+		);
 	}
 
 //	@Bean

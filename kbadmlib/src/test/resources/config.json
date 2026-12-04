@@ -1,11 +1,11 @@
 {
 	"endpoints": [{
-		"name": "ollama", 
-		"type": "ollama", 
+		"name": "llamacpp", 
+		"type": "openai", 
 		"config": {
-			"url": "http://10.88.88.180:11434", 
-			"model": "gpt-oss", 
-			"models": ["gpt-oss"], 
+			"url": "http://10.88.88.180:11435/v1", 
+			"model": "qwen3.8-flash-next-q4-256k", 
+			"models": ["qwen3.8-flash-next-q4-256k"], 
 			"embeddingModel": "nomic-embed-text", 
 			"embeddingModels": ["nomic-embed-text"]
 		}
@@ -63,32 +63,32 @@
 	}], 
 	"knowledgebases": [{
 		"name": "kbzero", 
-		"endpoint": "ollama", 
+		"endpoint": "llamacpp", 
 		"vectorstore": "kbzero", 
 		"textsplitter": "splitter", 
 		"config": {
-			"endpoint": "ollama", 
-			"model": "gpt-oss", 
+			"endpoint": "llamacpp", 
+			"model": "qwen3.8-flash-next-q4-256k", 
 			"embeddingModel": "nomic-embed-text"
 		}
 	}, {
 		"name": "kbone", 
-		"endpoint": "ollama", 
+		"endpoint": "llamacpp", 
 		"vectorstore": "kbone", 
 		"textsplitter": "splitter", 
 		"config": {
-			"endpoint": "ollama", 
-			"model": "gpt-oss", 
+			"endpoint": "llamacpp", 
+			"model": "qwen3.8-flash-next-q4-256k", 
 			"embeddingModel": "nomic-embed-text"
 		}
 	}, {
 		"name": "kbtwo", 
-		"endpoint": "ollama", 
+		"endpoint": "llamacpp", 
 		"vectorstore": "kbtwo", 
 		"textsplitter": "splitter", 
 		"config": {
-			"endpoint": "ollama", 
-			"model": "gpt-oss", 
+			"endpoint": "llamacpp", 
+			"model": "qwen3.8-flash-next-q4-256k", 
 			"embeddingModel": "nomic-embed-text"
 		}
 	}]
