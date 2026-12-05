@@ -1,6 +1,6 @@
 
 // 
-// Copyright (c) 2024, 2025, John Grundback
+// Copyright (c) 2024, 2025, 2026, John Grundback
 // All rights reserved.
 // 
 
@@ -21,6 +21,7 @@ import io.labber.kbadm.driver.IDriver;
 import io.labber.kbadm.model.Chunk;
 import io.labber.kbadm.model.Document;
 import io.labber.kbadm.model.DocumentChunk;
+import io.labber.kbadm.model.Metadata;
 import io.labber.kbadm.store.IStore;
 import io.labber.kbadm.validator.DocumentValidator;
 
@@ -82,15 +83,12 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		}
 
 		String document = file.getName();
-		System.out.println(" !! ");
-		System.out.println(document);
 
-		Collection<Document> documents = this.check(document);
-		System.out.println(documents);
-
-		for( Document cdocument : documents ) {
-			System.out.println(" Chunk check for document: " + document + ": " + cdocument.getStatus().toString() + ", " + cdocument.getReason().toString());
-		}
+		// Validate the document's chunks against the vector store and
+		// register the document, with its chunk links, when it is not
+		// yet in the document store.
+		Document cdocument = this.synchronizeDocument(document);
+		System.out.println(" Chunk check for document: " + document + ": " + cdocument.getStatus().toString() + ", " + cdocument.getReason().toString());
 
 //		List<Document> documents = new TikaDocumentReader(new FileSystemResource(file)).get();
 //		for( Document largeDocument : documents ) {
@@ -167,6 +165,116 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		for( String file : files ) {
 			this.synchronize(new File(file));
 		}
+	}
+
+	/**
+	 * Synchronize a document into the store by name. The document's
+	 * chunks are expected to be embedded and stamped with the source
+	 * metadata in the vector store already; this validates them
+	 * against the document name and, when the document is not yet
+	 * registered in the document store, inserts the document row and
+	 * the document chunk links. Returns the validated document.
+	 *
+	 * @param document
+	 * @return
+	 * @throws KBException
+	 */
+	public Document synchronizeDocument(
+		String document
+	) throws KBException {
+
+		if( document == null ) {
+			throw new KBException("Document does not exist.");
+		}
+
+		IDriver driver = this.getDriver();
+
+		Collection<Chunk> chunks = driver.getChunks(document);
+
+		String documentId = null;
+		if( (chunks != null) && (chunks.size() > 0) ) {
+			documentId = new Metadata(chunks.iterator().next()).getParentDocumentId();
+		}
+
+		Document cdocument = new DocumentValidator(
+			new Document().withName(document).withDescription(document).withId(documentId), 
+			(chunks != null) ? chunks : new ArrayList<Chunk>()
+		).validate();
+
+		// Register the document and link its chunks when the document
+		// is not yet in the document store.
+		Collection<Document> documents = driver.getDocuments(document);
+		if( (documents != null) && (documents.size() > 0) ) {
+			System.out.println(" Document " + document + " already exists, skip insert");
+		} else {
+			if( (chunks == null) || (chunks.size() == 0) ) {
+				// Nothing to link; the document stays unregistered
+				// until its chunks are embedded.
+				System.out.println(" Document " + document + " is empty, skip insert");
+				return cdocument;
+			}
+			System.out.println(" Document " + document + " does not exist, inserting");
+			this.insertDocument(cdocument, chunks);
+		}
+
+		return cdocument;
+	}
+
+	/**
+	 * Insert the document row and its document chunk link rows into
+	 * the store.
+	 *
+	 * @param document
+	 * @param chunks
+	 * @throws KBException
+	 */
+	public void insertDocument(
+		Document document, 
+		Collection<Chunk> chunks
+	) throws KBException {
+
+		if( document == null ) {
+			throw new KBException("Document is invalid, skip insert");
+		}
+
+		if( document.getName() == null ) {
+			throw new KBException("Document is invalid, skip insert");
+		}
+
+		if( document.getId() == null ) {
+			throw new KBException("Document is invalid, skip insert");
+		}
+
+		if( chunks == null ) {
+			throw new KBException("Document is empty, skip insert");
+		}
+
+		if( chunks.size() == 0 ) {
+			throw new KBException("Document is empty, skip insert");
+		}
+
+		IDriver driver = this.getDriver();
+
+		driver.insertDocument(document);
+
+		for( Chunk chunk : chunks ) {
+
+			if( chunk == null ) {
+				throw new KBException("Document chunk is invalid, skip insert");
+			}
+
+			if( chunk.getId() == null ) {
+				throw new KBException("Document chunk is invalid, skip insert");
+			}
+
+			driver.insertDocumentChunk(
+				new DocumentChunk()
+					.withDocumentId(document.getId())
+					.withVectorId(chunk.getId())
+			);
+
+		}
+
 	}
 
 	/**
