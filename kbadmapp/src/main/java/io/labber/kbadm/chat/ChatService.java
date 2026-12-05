@@ -8,6 +8,7 @@ package io.labber.kbadm.chat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -17,6 +18,7 @@ import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.content.Media;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.codec.ServerSentEvent;
@@ -53,6 +55,7 @@ public class ChatService {
 
 	protected QuestionAnswerAdvisor vectorStoreAdvisor = null;
 	protected MessageChatMemoryAdvisor chatMemoryAdvisor = null;
+	protected JdbcChatMemoryRepository chatMemoryRepository = null;
 
 	@Autowired
 	protected StoreDriverBuilder storeDriverBuilder;
@@ -166,6 +169,48 @@ public class ChatService {
 	}
 
 	/**
+	 * The JDBC-backed chat memory repository over the chat
+	 * knowledge base's datasource, so conversations persist across
+	 * requests and restarts and a chat resumed by its UUID rebuilds
+	 * its context from the database. Null on backends without a
+	 * JDBC datasource.
+	 *
+	 * @return
+	 */
+	public JdbcChatMemoryRepository chatMemoryRepository(
+		
+	) {
+
+		if( this.chatMemoryRepository != null ) {
+			return this.chatMemoryRepository;
+		}
+
+		try {
+
+			Config config = configLoader.loadConfig();
+
+			JdbcTemplate jdbcTemplate = storeDriverBuilder.getDriver(
+				kb, 
+				config
+			).jdbcTemplate();
+
+			if( jdbcTemplate != null ) {
+				this.chatMemoryRepository = new JdbcChatMemoryRepository(
+					jdbcTemplate
+				);
+			}
+
+			return this.chatMemoryRepository;
+
+		} catch( Exception e ) {
+			// 
+		}
+
+		return null;
+
+	}
+
+	/**
 	 * 
 	 * @return
 	 */
@@ -177,9 +222,15 @@ public class ChatService {
 			return this.chatMemoryAdvisor;
 		}
 
+		// The SQL backends persist the conversation history in the
+		// chat_message table; backends without a JDBC datasource
+		// keep the in-memory store.
 		// 
 		// ChatMemoryRepository chatMemoryRepository = new InMemoryChatMemoryRepository();
-		ChatMemoryRepository chatMemoryRepository = new ChatMemoryRepository();
+		org.springframework.ai.chat.memory.ChatMemoryRepository chatMemoryRepository = this.chatMemoryRepository();
+		if( chatMemoryRepository == null ) {
+			chatMemoryRepository = new ChatMemoryRepository();
+		}
 
 		// 
 		ChatMemory chatMemory = MessageWindowChatMemory.builder()
@@ -250,6 +301,119 @@ public class ChatService {
 		// subtract this prefix; the Ollama backend reports raw per-chunk
 		// thinking, which is appended here instead.
 		protected String reasoningAccum = "";
+
+		// The full assistant reasoning and answer accumulated over the
+		// stream, for the stored chat history record: a cumulative
+		// backend replaces the reasoning, a delta backend appends.
+		protected StringBuilder reasoningAll = new StringBuilder();
+		protected StringBuilder textAll = new StringBuilder();
+
+	}
+
+	/**
+	 * Accumulate one streaming response into the state's full
+	 * reasoning and answer record: the reasoning follows the same
+	 * cumulative-or-delta rule as the emitted fragments, and the
+	 * answer text accumulates the per-chunk deltas.
+	 *
+	 * @param response
+	 * @param state
+	 */
+	public void accumulate(
+		ChatResponse response, 
+		StreamState state
+	) {
+
+		if( (response == null) || (response.getResult() == null) ) {
+			return;
+		}
+
+		String reasoning = this.reasoning(response);
+
+		if( reasoning != null ) {
+			String current = state.reasoningAll.toString();
+			if( reasoning.startsWith(current) ) {
+				// A cumulative backend: the value covers the whole
+				// reasoning so far; replace instead of appending.
+				state.reasoningAll = new StringBuilder(reasoning);
+			} else {
+				state.reasoningAll.append(reasoning);
+			}
+		}
+
+		String text = response.getResult().getOutput().getText();
+
+		if( (text != null) && (!text.isEmpty()) ) {
+			state.textAll.append(text);
+		}
+
+	}
+
+	/**
+	 * Resolve the conversation id of a chat request: a client-supplied
+	 * UUID resumes that chat, anything else starts a new chat with a
+	 * freshly generated UUID, the same way documents get one.
+	 *
+	 * @param chatId the client-supplied chat id, possibly null
+	 * @return the conversation id to use
+	 */
+	protected String resolveChatId(
+		String chatId
+	) {
+
+		if( StringUtils.hasText(chatId) ) {
+			try {
+				UUID.fromString(chatId);
+				return chatId;
+			} catch( IllegalArgumentException e ) {
+				// Not a UUID; start a new chat instead.
+			}
+		}
+
+		return UUID.randomUUID().toString();
+
+	}
+
+	/**
+	 * Store the finished exchange in the chat history: the user prompt
+	 * and the assistant answer with its reasoning. Failures are logged
+	 * and never break the chat.
+	 *
+	 * @param conversationId the chat UUID
+	 * @param prompt the user prompt
+	 * @param state the accumulated stream state
+	 */
+	protected void saveChatHistory(
+		String conversationId, 
+		String prompt, 
+		StreamState state
+	) {
+
+		JdbcChatMemoryRepository repository = this.chatMemoryRepository();
+
+		if( repository == null ) {
+			return;
+		}
+
+		try {
+
+			repository.append(
+				conversationId, 
+				"user", 
+				prompt, 
+				null
+			);
+
+			repository.append(
+				conversationId, 
+				"assistant", 
+				state.textAll.toString(), 
+				(state.reasoningAll.length() > 0) ? state.reasoningAll.toString() : null
+			);
+
+		} catch( Exception e ) {
+			System.out.println(" Failed to save chat history: " + e.getMessage());
+		}
 
 	}
 
@@ -583,12 +747,32 @@ public class ChatService {
 		List<ChatAttachment> attachments, 
 		boolean saveToKb
 	) {
+		return this.chat(prompt, attachments, saveToKb, null);
+	}
+
+	/**
+	 * Stream the answer to a prompt in a chat identified by its
+	 * conversation id, saving the image attachments into the
+	 * knowledge base when the request asks for it (saveToKb).
+	 * 
+	 * @param prompt
+	 * @param attachments
+	 * @param saveToKb
+	 * @param chatId the chat UUID to continue, null to start a new chat
+	 * @return
+	 */
+	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
+		String prompt, 
+		List<ChatAttachment> attachments, 
+		boolean saveToKb, 
+		String chatId
+	) {
 
 		if( saveToKb ) {
 			this.saveAttachments(attachments);
 		}
 
-		return this.chat(prompt, attachments);
+		return this.chat(prompt, attachments, chatId);
 
 	}
 
@@ -744,6 +928,33 @@ public class ChatService {
 		String prompt, 
 		List<ChatAttachment> attachments
 	) {
+		return this.chat(prompt, attachments, null);
+	}
+
+	/**
+	 * Stream the answer to a prompt in a chat identified by its
+	 * conversation id, with optional image attachments. A null or
+	 * invalid chatId starts a new chat with a freshly generated
+	 * UUID, which the first event reports to the client so the chat
+	 * window can keep it and resume the chat later. The chat memory
+	 * advisor builds the prompt context from the conversation's
+	 * stored history, and the finished exchange, reasoning included,
+	 * is stored in the chat history when the stream ends.
+	 * 
+	 * @param prompt
+	 * @param attachments
+	 * @param chatId the chat UUID to continue, null to start a new chat
+	 * @return
+	 */
+	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
+		String prompt, 
+		List<ChatAttachment> attachments, 
+		String chatId
+	) {
+
+		// A client-supplied UUID resumes that chat; anything else
+		// starts a new one.
+		final String conversation = this.resolveChatId(chatId);
 
 		final List<Media> media = toMedia(attachments);
 
@@ -755,6 +966,22 @@ public class ChatService {
 		return Flux.defer(
 			() -> {
 				StreamState state = new StreamState();
+
+				// Tell the client which chat this stream belongs to,
+				// so a new chat window can keep the id and resume it.
+				ServerSentEvent<ChatTypeResponse> chatIdEvent =
+					ServerSentEvent.<ChatTypeResponse>builder()
+					.id("chat")
+					.event("chat-id")
+					.data(
+						new ChatTypeResponse(
+							"chat", 
+							"chat-1", 
+							"chat-id", 
+							conversation
+						)
+					)
+					.build();
 
 				ChatClient.ChatClientRequestSpec spec = this.chatClient().prompt();
 
@@ -779,11 +1006,11 @@ public class ChatService {
 					);
 				}
 
-				return spec
+				Flux<ServerSentEvent<ChatTypeResponse>> stream = spec
 					.advisors(
 						a -> a.param(
 							ChatMemory.CONVERSATION_ID, 
-							"conversation1"
+							conversation
 						)
 					)
 					.user(
@@ -798,6 +1025,9 @@ public class ChatService {
 					)
 					.stream()
 					.chatResponse()
+					// Record the full reasoning and answer for the
+					// stored chat history as the chunks arrive.
+					.doOnNext(response -> this.accumulate(response, state))
 					.filter(response -> response.getResult() != null)
 					.concatMap(response -> this.flatMap(response, state))
 					// 
@@ -809,7 +1039,14 @@ public class ChatService {
 					// 
 					.concatWith(
 						Flux.defer(() -> Flux.fromIterable(this.finishEvents(state)))
+					)
+					// Store the finished exchange, whatever ended the
+					// stream: completion, error, or client disconnect.
+					.doFinally(
+						signal -> this.saveChatHistory(conversation, prompt, state)
 					);
+
+				return Flux.just(chatIdEvent).concatWith(stream);
 			}
 		);
 	}

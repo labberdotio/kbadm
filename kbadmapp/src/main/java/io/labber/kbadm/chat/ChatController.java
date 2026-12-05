@@ -53,7 +53,8 @@ public class ChatController {
 		return chatService.chat(
 			request.getPrompt(), 
 			request.getAttachments(), 
-			request.isSaveToKb()
+			request.isSaveToKb(), 
+			request.getChatId()
 		);
 	}
 
