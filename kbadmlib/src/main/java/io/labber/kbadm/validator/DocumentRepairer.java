@@ -166,12 +166,28 @@ public class DocumentRepairer implements IDocumentRepairer {
 
 			if( this.documentChunks.size() != chunk_count ) {
 
+				// The document chunk links are broken; rebuild the
+				// link set from the chunks so the repaired
+				// document can be re-registered with a complete
+				// set of links.
 				Collection<DocumentChunk> newDocumentChunks = new ArrayList<DocumentChunk>();
 
 				Iterator<Chunk> listiter2 = this.chunks.iterator();
-				while( listiter.hasNext() ) {
-					
+				while( listiter2.hasNext() ) {
+
+					Chunk chunk = listiter2.next();
+
+					Metadata metadata = new Metadata(chunk);
+
+					newDocumentChunks.add(
+						new DocumentChunk()
+							.withDocumentId(this.document.getId())
+							.withVectorId(chunk.getId())
+					);
+
 				}
+
+				this.documentChunks = newDocumentChunks;
 
 				return new RepairStatus(Status.COMPLETE, "Repaired", true);
 
