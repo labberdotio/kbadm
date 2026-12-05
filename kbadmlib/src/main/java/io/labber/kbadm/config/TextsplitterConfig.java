@@ -40,4 +40,54 @@ public class TextsplitterConfig {
 		this.config = config;
 	}
 
+	/**
+	 * Read an integer value from the splitter configuration, falling
+	 * back to the given default when the key is missing or invalid.
+	 *
+	 * @param key
+	 * @param fallback
+	 * @return
+	 */
+	public int getIntValue(
+		String key, 
+		int fallback
+	) {
+
+		Object value = (this.config != null) ? this.config.get(key) : null;
+
+		if( value != null ) {
+			try {
+				return Integer.parseInt(value.toString());
+			} catch( NumberFormatException e ) {
+				// Fall through to the default.
+			}
+		}
+
+		return fallback;
+
+	}
+
+	/**
+	 * Read a boolean value from the splitter configuration, falling
+	 * back to the given default when the key is missing.
+	 *
+	 * @param key
+	 * @param fallback
+	 * @return
+	 */
+	public boolean getBooleanValue(
+		String key, 
+		boolean fallback
+	) {
+
+		Object value = (this.config != null) ? this.config.get(key) : null;
+
+		if( value != null ) {
+			return Boolean.parseBoolean(value.toString());
+		}
+
+		return fallback;
+
+	}
+
 }

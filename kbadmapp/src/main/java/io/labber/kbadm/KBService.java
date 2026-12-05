@@ -3,7 +3,6 @@ package io.labber.kbadm;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -147,6 +146,9 @@ public class KBService {
 			kb, 
 			knowledgebase
 		);
+		if( textsplitter == null ) {
+			textsplitter = new TextsplitterConfig();
+		}
 
 		IDriver driver = storeDriverBuilder.getDriver(
 			kb, 
@@ -156,11 +158,11 @@ public class KBService {
 		DocumentSynchronizer synchronizer = new DocumentSynchronizer(
 			driver.getStore(), 
 			driver, 
-			this.readInt(textsplitter, "defaultChunkSize", 0), 
-			this.readInt(textsplitter, "minimumChunkSize", 0), 
-			this.readInt(textsplitter, "minimumChunkLenght", 0), 
-			this.readInt(textsplitter, "maximumNumberChunks", 0), 
-			this.readBoolean(textsplitter, "keepSeparator", true)
+			textsplitter.getIntValue("defaultChunkSize", 0), 
+			textsplitter.getIntValue("minimumChunkSize", 0), 
+			textsplitter.getIntValue("minimumChunkLenght", 0), 
+			textsplitter.getIntValue("maximumNumberChunks", 0), 
+			textsplitter.getBooleanValue("keepSeparator", true)
 		);
 
 		List<io.labber.kbadm.model.Document> documents = new ArrayList<io.labber.kbadm.model.Document>();
@@ -174,64 +176,6 @@ public class KBService {
 		}
 
 		return documents;
-
-	}
-
-	/**
-	 * Read an integer value from a textsplitter configuration, falling
-	 * back to the given default when the key is missing or invalid.
-	 *
-	 * @param textsplitter
-	 * @param key
-	 * @param fallback
-	 * @return
-	 */
-	protected int readInt(
-		TextsplitterConfig textsplitter, 
-		String key, 
-		int fallback
-	) {
-
-		Map<String, Object> config = (textsplitter != null) ? textsplitter.getConfig() : null;
-		if( config != null ) {
-			Object value = config.get(key);
-			if( value != null ) {
-				try {
-					return Integer.parseInt(value.toString());
-				} catch( NumberFormatException e ) {
-					// Fall through to the default.
-				}
-			}
-		}
-
-		return fallback;
-
-	}
-
-	/**
-	 * Read a boolean value from a textsplitter configuration, falling
-	 * back to the given default when the key is missing.
-	 *
-	 * @param textsplitter
-	 * @param key
-	 * @param fallback
-	 * @return
-	 */
-	protected boolean readBoolean(
-		TextsplitterConfig textsplitter, 
-		String key, 
-		boolean fallback
-	) {
-
-		Map<String, Object> config = (textsplitter != null) ? textsplitter.getConfig() : null;
-		if( config != null ) {
-			Object value = config.get(key);
-			if( value != null ) {
-				return Boolean.parseBoolean(value.toString());
-			}
-		}
-
-		return fallback;
 
 	}
 
