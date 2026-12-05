@@ -1,8 +1,7 @@
-
-// 
-// Copyright (c) 2024, 2025, John Grundback
+//
+// Copyright (c) 2024, 2025, 2026, John Grundback
 // All rights reserved.
-// 
+//
 
 package io.labber.jdbc;
 
@@ -16,33 +15,54 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.UUID;
 
 import javax.sql.DataSource;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementCreator;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 import org.springframework.test.context.support.AnnotationConfigContextLoader;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+
 import io.labber.kbadm.model.Document;
+import io.labber.kbadm.model.Status;
 import io.labber.kbadm.model.rowmapper.DocumentRowMapper;
+import io.labber.test.TestKnowledgeBase;
+import io.labber.test.TestKnowledgeBaseTest;
 
 /**
- * 
+ * Integration test for reading documents from the document store
+ * through JDBC and the DocumentRowMapper.
+ *
+ * The test runs against a dedicated "testkb_jdbctest5" schema on the
+ * pgsql02 test database, created fresh for every test and destroyed
+ * afterwards; nothing outside the schema is touched. It seeds synthetic
+ * document rows and asserts the read paths see them.
+ *
  * @author john
  *
  */
 @RunWith(SpringJUnit4ClassRunner.class)
 @ContextConfiguration(loader = AnnotationConfigContextLoader.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 // public class JdbcTest5 extends TestCase {
-public class JdbcTest5 {
+public class JdbcTest5 extends TestKnowledgeBaseTest {
+
+	/**
+	 * The dedicated test schema; created before each test and destroyed
+	 * afterwards, together with every table inside it.
+	 */
+	public static final String TEST_SCHEMA = "testkb_jdbctest5";
 
 	@Configuration
 	static class ContextConfiguration {
@@ -52,13 +72,10 @@ public class JdbcTest5 {
 		@Bean
 		public DataSource dataSource() {
 
-			DataSourceBuilder dataSourceBuilder = DataSourceBuilder.create();
-			dataSourceBuilder.driverClassName("org.postgresql.Driver");
-			dataSourceBuilder.url("jdbc:postgresql://10.88.88.197:5432/pgvector_db");
-			dataSourceBuilder.username("postgres");
-			dataSourceBuilder.password("postgres");
+			// Pin every connection to the test schema; the test SQL uses
+			// unqualified table names.
+			return TestKnowledgeBase.createPinnedDataSource(TEST_SCHEMA);
 
-			return dataSourceBuilder.build();
 		}
 
 		@Bean
@@ -75,6 +92,11 @@ public class JdbcTest5 {
 
 	@Autowired
 	JdbcTemplate jdbcTemplate;
+
+	@Override
+	public String getTestSchemaName() {
+		return TEST_SCHEMA;
+	}
 
 	/**
 	 * Create the test case
@@ -212,6 +234,32 @@ public class JdbcTest5 {
 		return list;
 	}
 
+	/**
+	 * Insert a synthetic document store row.
+	 *
+	 * @param documentName
+	 */
+	public String insertTestDocumentRow(
+		String documentName
+	) {
+
+		String documentId = UUID.randomUUID().toString();
+
+		this.jdbcTemplate.update(
+			"INSERT INTO document_store(id, name, description, chunks, total, status, reason) VALUES(?, ?, ?, ?, ?, ?, ?)", 
+			UUID.fromString(documentId), 
+			documentName, 
+			documentName, 
+			1, 
+			1, 
+			Status.COMPLETE.getStatus(), 
+			"1 of 1 chunks linked"
+		);
+
+		return documentId;
+
+	}
+
 	// @Test
 	public void testSimple() throws SQLException {
 
@@ -261,17 +309,53 @@ public class JdbcTest5 {
 
 	}
 
+	/**
+	 * A seeded document row is readable through the raw map conversion.
+	 *
+	 * @throws SQLException
+	 */
 	@Test
 	public void testSimple4() throws SQLException {
 
-		Collection<Document> list = this.runDocumentStatement("SELECT * FROM document_store WHERE name = 'FreeBSD 12.2 Handbook.pdf' LIMIT 100;");
-		Iterator<Document> listiter = list.iterator();
-		while(listiter.hasNext()) {
-			Document document = listiter.next();
-			System.out.println(document);
-			System.out.println(document.getId());
-			System.out.println(document.getName());
-		}
+		String documentName = "JdbcTest5 Document.txt";
+
+		this.insertTestDocumentRow(documentName);
+
+		Collection<Map<String, Object>> rsdata = this.runStatement(
+			"SELECT * FROM document_store WHERE name = '" + documentName + "';"
+		);
+
+		assertNotNull(rsdata);
+		assertEquals(1, rsdata.size());
+
+	}
+
+	/**
+	 * A seeded document row is readable through the DocumentRowMapper
+	 * and its lifecycle fields round-trip.
+	 *
+	 * @throws SQLException
+	 */
+	@Test
+	public void testSimple5() throws SQLException {
+
+		String documentName = "JdbcTest5 Mapped Document.txt";
+
+		String documentId = this.insertTestDocumentRow(documentName);
+
+		Collection<Document> list = this.runDocumentStatement(
+			"SELECT * FROM document_store WHERE name = '" + documentName + "';"
+		);
+
+		assertNotNull(list);
+		assertEquals(1, list.size());
+
+		Document document = list.iterator().next();
+		assertEquals(documentId, document.getId());
+		assertEquals(documentName, document.getName());
+		assertEquals(Status.COMPLETE.getStatus(), document.getStatus());
+		assertEquals(1, document.getChunks());
+		assertEquals(1, document.getTotal());
 
 	}
 

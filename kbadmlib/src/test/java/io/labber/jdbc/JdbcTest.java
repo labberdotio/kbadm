@@ -1,8 +1,7 @@
-
-// 
-// Copyright (c) 2024, 2025, John Grundback
+//
+// Copyright (c) 2024, 2025, 2026, John Grundback
 // All rights reserved.
-// 
+//
 
 package io.labber.jdbc;
 
@@ -22,27 +21,47 @@ import javax.sql.DataSource;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementCreator;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 import org.springframework.test.context.support.AnnotationConfigContextLoader;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
 import io.labber.kbadm.model.Chunk;
 import io.labber.kbadm.model.rowmapper.ChunkRowMapper;
+import io.labber.test.TestKnowledgeBase;
+import io.labber.test.TestKnowledgeBaseTest;
 
 /**
- * 
+ * Integration test for reading chunks from the vector store through
+ * JDBC and the ChunkRowMapper.
+ *
+ * The test runs against a dedicated "testkb_jdbctest" schema on the
+ * pgsql02 test database, created fresh for every test and destroyed
+ * afterwards; nothing outside the schema is touched. It seeds synthetic
+ * chunks with stamped metadata and asserts the read paths see them.
+ *
  * @author john
  *
  */
 @RunWith(SpringJUnit4ClassRunner.class)
 @ContextConfiguration(loader = AnnotationConfigContextLoader.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 // public class JdbcTest extends TestCase {
-public class JdbcTest {
+public class JdbcTest extends TestKnowledgeBaseTest {
+
+	/**
+	 * The dedicated test schema; created before each test and destroyed
+	 * afterwards, together with every table inside it.
+	 */
+	public static final String TEST_SCHEMA = "testkb_jdbctest";
 
 	@Configuration
 	static class ContextConfiguration {
@@ -52,13 +71,10 @@ public class JdbcTest {
 		@Bean
 		public DataSource dataSource() {
 
-			DataSourceBuilder dataSourceBuilder = DataSourceBuilder.create();
-			dataSourceBuilder.driverClassName("org.postgresql.Driver");
-			dataSourceBuilder.url("jdbc:postgresql://10.88.88.197:5432/pgvector_db");
-			dataSourceBuilder.username("postgres");
-			dataSourceBuilder.password("postgres");
+			// Pin every connection to the test schema; the test SQL uses
+			// unqualified table names.
+			return TestKnowledgeBase.createPinnedDataSource(TEST_SCHEMA);
 
-			return dataSourceBuilder.build();
 		}
 
 		@Bean
@@ -75,6 +91,11 @@ public class JdbcTest {
 
 	@Autowired
 	JdbcTemplate jdbcTemplate;
+
+	@Override
+	public String getTestSchemaName() {
+		return TEST_SCHEMA;
+	}
 
 	/**
 	 * Create the test case
@@ -263,19 +284,66 @@ public class JdbcTest {
 
 	}
 
+	/**
+	 * The seeded chunks are readable through the raw map conversion.
+	 *
+	 * @throws SQLException
+	 */
 	@Test
 	public void testSimple4() throws SQLException {
 
-		// Collection<Chunk> list = this.runChunkStatement("SELECT * FROM vector_store WHERE (metadata->'source')::jsonb ? 'FreeBSD 12.2 Handbook.pdf';");
-		Collection<Chunk> list = this.runChunkStatement("SELECT * FROM vector_store WHERE metadata->>'source' = 'FreeBSD 12.2 Handbook.pdf' LIMIT 100;");
-		Iterator<Chunk> listiter = list.iterator();
-		while(listiter.hasNext()) {
-			Chunk chunk = listiter.next();
-			System.out.println(chunk);
-			System.out.println(chunk.getId());
-			System.out.println(chunk.getMetadata());
-			System.out.println(chunk.getEmbedding());
-			System.out.println(chunk.getContent());
+		String documentName = "JdbcTest Document.txt";
+		int chunkCount = 3;
+
+		TestKnowledgeBase.insertTestDocument(
+			this.jdbcTemplate, 
+			documentName, 
+			chunkCount
+		);
+
+		Collection<Map<String, Object>> rsdata = this.runStatement(
+			"SELECT * FROM vector_store WHERE metadata->>'source' = '" + documentName + "';"
+		);
+
+		assertNotNull(rsdata);
+		assertEquals(chunkCount, rsdata.size());
+
+	}
+
+	/**
+	 * The seeded chunks are readable through the ChunkRowMapper and the
+	 * stamped metadata round-trips.
+	 *
+	 * @throws SQLException
+	 */
+	@Test
+	public void testSimple5() throws SQLException {
+
+		String documentName = "JdbcTest Mapped Document.txt";
+		int chunkCount = 4;
+
+		TestKnowledgeBase.insertTestDocument(
+			this.jdbcTemplate, 
+			documentName, 
+			chunkCount
+		);
+
+		Collection<Chunk> list = this.runChunkStatement(
+			"SELECT * FROM vector_store WHERE metadata->>'source' = '" + documentName + "';"
+		);
+
+		assertNotNull(list);
+		assertEquals(chunkCount, list.size());
+
+		for( Chunk chunk : list ) {
+
+			assertNotNull(chunk.getId());
+			assertNotNull(chunk.getMetadata());
+			assertNotNull(chunk.getEmbedding());
+			assertNotNull(chunk.getContent());
+
+			assertTrue(chunk.getMetadata().contains("\"source\": \"" + documentName + "\""));
+
 		}
 
 	}
