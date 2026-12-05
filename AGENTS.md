@@ -106,18 +106,19 @@ A working reference library lives in `kbzero` on `pgsql02` (`pgvector_db`,
 `public` schema; reach it via `ssh lab` + `psql -h pgsql02.localdomain -U
 postgres -d pgvector_db`) — inspect it before changing document/chunk models.
 
-**Current state:** the lib-side write path exists —
+**Current state:** the write path is wired end to end —
 `DocumentSynchronizer.ingestDocument()` extracts (Tika), splits
 (`TokenTextSplitter`), stamps chunk metadata, and embeds via the driver's
 `VectorStore`, and `synchronize(File)` then registers the
 `document_store` row and `document_chunk` links through
-`synchronizeDocument()`. What is still missing: nothing in the app calls it
-yet — `KBService.loadDocuments` still bypasses all of it with a naive
-`vectorStore().add()`, the chat scan path does not save anything to the KB,
-and re-uploads of a registered document skip instead of attempting repair
-via `DocumentRepairer`. When building upload/save features, route them
-through `DocumentSynchronizer` rather than adding another path that skips
-the three-table lifecycle. The reference write path also lives in
+`synchronizeDocument()`. The app routes `POST /load/{kb}` (JSON body: a
+list of document file paths) through `KBService.loadDocuments()`, which
+builds the synchronizer from the KB's `textsplitter` config. What is still
+missing: the chat scan path does not save anything to the KB, and
+re-uploads of a registered document skip instead of attempting repair via
+`DocumentRepairer`. When building upload/save features, route them through
+`DocumentSynchronizer` rather than adding another path that skips the
+three-table lifecycle. The reference write path also lives in
 `kbadmlib/src/test/java/io/labber/jdbc/JdbcTest4.java` and the end-to-end
 ingest tests in `SynchronizerTest` (clean `testkb_*` namespaces).
 
@@ -127,9 +128,8 @@ ingest tests in `SynchronizerTest` (clean `testkb_*` namespaces).
   (backend swaps, experiment tracking). Do not delete it casually; it usually
   marks the alternative implementation being toggled.
 - Some values are hardcoded and should not be treated as configurable yet:
-  Neo4j host/credentials in `ChatService`, document paths in `KBService`,
-  embedding dimensions in a few places, and the `uuid` column type in
-  `PgVectorStoreDriverImpl`.
+  Neo4j host/credentials in `ChatService`, embedding dimensions in a few
+  places, and the `uuid` column type in `PgVectorStoreDriverImpl`.
 - Schema initialization is intentionally disabled on vector stores
   (`initializeSchema(false)`); DDL lives in the driver implementations.
 - SQL in the pgvector driver is string-concatenated with naive quote
