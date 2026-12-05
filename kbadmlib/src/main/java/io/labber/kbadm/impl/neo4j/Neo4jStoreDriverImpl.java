@@ -251,6 +251,28 @@ public class Neo4jStoreDriverImpl extends Driver {
 
 	/**
 	 * 
+	 * @param document
+	 * @throws KBException
+	 */
+	public void insertDocument(
+		Document document
+	) throws KBException {
+		// TODO
+	}
+
+	/**
+	 * 
+	 * @param documentChunk
+	 * @throws KBException
+	 */
+	public void insertDocumentChunk(
+		DocumentChunk documentChunk
+	) throws KBException {
+		// TODO
+	}
+
+	/**
+	 * 
 	 * @param neo4jDriver
 	 * @param embeddingModel
 	 * @return

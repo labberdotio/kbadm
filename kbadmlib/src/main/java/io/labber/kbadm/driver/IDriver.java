@@ -85,6 +85,29 @@ public interface IDriver {
 	) throws KBException;
 
 	/**
+	 * Insert a document row into the document store. The document is
+	 * expected to carry an id (UUID), a name, and the validator's
+	 * status/reason verdict.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void insertDocument(
+		Document document
+	) throws KBException;
+
+	/**
+	 * Insert one document chunk link row, linking a document to one of
+	 * its vector chunks.
+	 *
+	 * @param documentChunk
+	 * @throws KBException
+	 */
+	public void insertDocumentChunk(
+		DocumentChunk documentChunk
+	) throws KBException;
+
+	/**
 	 * 
 	 * @return
 	 * @throws KBException
