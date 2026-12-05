@@ -10,6 +10,7 @@ import java.util.Collection;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import io.labber.kbadm.KBException;
 import io.labber.kbadm.model.Chunk;
@@ -154,6 +155,16 @@ public interface IDriver {
 	 */
 	public VectorStore vectorStore(
 	) throws KBException;
+
+	/**
+	 * The JDBC template over the store's datasource, for the SQL
+	 * lifecycle tables and adjacent SQL-backed state (like the chat
+	 * history). Null on backends without a JDBC datasource.
+	 *
+	 * @return
+	 */
+	public JdbcTemplate jdbcTemplate(
+	);
 
 	/**
 	 * 
