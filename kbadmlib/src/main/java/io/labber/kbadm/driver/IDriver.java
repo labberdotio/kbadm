@@ -108,6 +108,37 @@ public interface IDriver {
 	) throws KBException;
 
 	/**
+	 * Delete the document row from the document store.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void deleteDocument(
+		Document document
+	) throws KBException;
+
+	/**
+	 * Delete the document chunk link rows of a document.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void deleteDocumentChunks(
+		Document document
+	) throws KBException;
+
+	/**
+	 * Delete the vector chunk rows stamped with the given source
+	 * document name.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void deleteChunks(
+		String document
+	) throws KBException;
+
+	/**
 	 * 
 	 * @return
 	 * @throws KBException
