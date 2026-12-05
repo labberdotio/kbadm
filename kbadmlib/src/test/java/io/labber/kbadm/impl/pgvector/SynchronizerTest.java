@@ -412,4 +412,89 @@ public class SynchronizerTest extends TestKnowledgeBaseTest {
 
 	}
 
+	/**
+	 * SynchronizeText runs the same lifecycle for text that comes
+	 * from outside a file, like a scan transcription: the text is
+	 * split, embedded with stamped metadata, and the document is
+	 * registered Complete with one link per chunk. A second call
+	 * with different text re-ingests nothing.
+	 *
+	 * @throws Exception
+	 */
+	@Test
+	public void testSynchronizeText() throws Exception {
+
+		String documentName = "SynchronizerTest Transcribed Scan.txt";
+
+		StringBuilder text = new StringBuilder();
+		for( int i = 0; i < 30; i++ ) {
+			text.append("Transcribed line ").append(i)
+				.append(" carries a little more text to split on. ");
+		}
+
+		DocumentSynchronizer synchronizer = this.getSmallChunkSynchronizer();
+
+		synchronizer.synchronizeText(documentName, text.toString());
+
+		PgVectorStoreDriverImpl driver = this.getDriver();
+
+		// The document is registered exactly once, Complete.
+		Collection<Document> documents = driver.getDocuments(documentName);
+		assertEquals(1, documents.size());
+
+		Document stored = documents.iterator().next();
+		assertEquals(Status.COMPLETE.getStatus(), stored.getStatus());
+		assertTrue(stored.getChunks() > 0);
+
+		// Every embedded chunk carries the lifecycle metadata and
+		// is linked to the registered document.
+		Collection<io.labber.kbadm.model.Chunk> chunks = driver.getChunks(documentName);
+		assertEquals(stored.getChunks(), chunks.size());
+
+		for( io.labber.kbadm.model.Chunk chunk : chunks ) {
+			io.labber.kbadm.model.Metadata metadata = new io.labber.kbadm.model.Metadata(chunk);
+			assertEquals(documentName, metadata.getSource());
+			assertEquals(stored.getId(), metadata.getParentDocumentId());
+		}
+
+		Collection<DocumentChunk> links = driver.getDocumentChunks(stored);
+		assertEquals(chunks.size(), links.size());
+
+		// The second call skips the ingest because the document is
+		// registered, so the chunk set is unchanged.
+		synchronizer.synchronizeText(documentName, "Completely different text.");
+
+		Collection<io.labber.kbadm.model.Chunk> chunksAfter = driver.getChunks(documentName);
+		assertEquals(chunks.size(), chunksAfter.size());
+
+		documents = driver.getDocuments(documentName);
+		assertEquals(1, documents.size());
+
+	}
+
+	/**
+	 * Synchronizing empty text leaves the vector store, the document
+	 * store, and the chunk links empty.
+	 *
+	 * @throws Exception
+	 */
+	@Test
+	public void testSynchronizeTextWithoutText() throws Exception {
+
+		String documentName = "SynchronizerTest Empty Transcription.txt";
+
+		DocumentSynchronizer synchronizer = this.getSynchronizer();
+
+		synchronizer.synchronizeText(documentName, "   ");
+
+		PgVectorStoreDriverImpl driver = this.getDriver();
+
+		Collection<io.labber.kbadm.model.Chunk> chunks = driver.getChunks(documentName);
+		assertTrue((chunks == null) || (chunks.isEmpty()));
+
+		Collection<Document> documents = driver.getDocuments(documentName);
+		assertTrue((documents == null) || (documents.isEmpty()));
+
+	}
+
 }
