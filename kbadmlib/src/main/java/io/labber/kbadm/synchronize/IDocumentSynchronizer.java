@@ -35,11 +35,17 @@ public interface IDocumentSynchronizer {
 	) throws KBException;
 
 	/**
-	 * 
+	 * Synchronize a document into the store from a file: ingest the
+	 * file into the vector store when the document is not yet
+	 * registered, then validate its chunks and register the document
+	 * row with its chunk links. Returns the validated document with
+	 * its status/reason verdict.
+	 *
 	 * @param file
+	 * @return
 	 * @throws KBException
 	 */
-	public void synchronize(
+	public Document synchronize(
 		File file
 	) throws KBException;
 

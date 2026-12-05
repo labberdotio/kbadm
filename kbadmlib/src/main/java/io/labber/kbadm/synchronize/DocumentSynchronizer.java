@@ -90,11 +90,17 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	}
 
 	/**
-	 * 
+	 * Synchronize a document into the store from a file: ingest the
+	 * file into the vector store when the document is not yet
+	 * registered, then validate its chunks and register the document
+	 * row with its chunk links. Returns the validated document with
+	 * its status/reason verdict.
+	 *
 	 * @param file
+	 * @return
 	 * @throws KBException
 	 */
-	public void synchronize(
+	public Document synchronize(
 		File file
 	) throws KBException {
 
@@ -130,28 +136,7 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		Document cdocument = this.synchronizeDocument(document);
 		System.out.println(" Chunk check for document: " + document + ": " + cdocument.getStatus().toString() + ", " + cdocument.getReason().toString());
 
-//		List<Document> documents = new TikaDocumentReader(new FileSystemResource(file)).get();
-//		for( Document largeDocument : documents ) {
-//			TokenTextSplitter textSplitter = new TokenTextSplitter();
-//			if( this.chunkSize > 0 ) {
-//				// TokenTextSplitter
-//				textSplitter = new TokenTextSplitter(
-//					this.chunkSize,
-//					this.minChunkSizeChars,
-//					this.minChunkLengthToEmbed,
-//					this.maxNumChunks,
-//					this.keepSeparator
-//				);
-//			}
-//			// else {
-//			// TokenTextSplitter textSplitter = new TokenTextSplitter();
-//			// }
-//			this.driver.vectorStore().accept(
-//				textSplitter.split(
-//					largeDocument
-//				)
-//			);
-//		}
+		return cdocument;
 
 	}
 
