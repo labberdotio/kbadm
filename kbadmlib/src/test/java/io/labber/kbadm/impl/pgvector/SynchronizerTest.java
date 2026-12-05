@@ -332,9 +332,11 @@ public class SynchronizerTest extends TestKnowledgeBaseTest {
 	}
 
 	/**
-	 * Synchronizing an already registered file must not re-ingest it:
-	 * the vector rows, the document store row, and the chunk links all
-	 * stay as they are.
+	 * Synchronizing an already registered file with unchanged content
+	 * must leave it alone: the reconcile step compares the fresh
+	 * content with the stored chunks and finds them identical, so the
+	 * vector rows, the document store row, and the chunk links all
+	 * stay exactly as they are.
 	 *
 	 * @throws Exception
 	 */
@@ -355,12 +357,25 @@ public class SynchronizerTest extends TestKnowledgeBaseTest {
 			Collection<io.labber.kbadm.model.Chunk> chunks = driver.getChunks(documentName);
 			assertTrue(chunks.size() > 0);
 
-			// The second run skips the ingest because the document is
-			// registered, so the chunk set is unchanged.
+			java.util.Set<String> idsBefore = new java.util.HashSet<String>();
+			for( io.labber.kbadm.model.Chunk chunk : chunks ) {
+				idsBefore.add(chunk.getId());
+			}
+
+			// The second run reconciles against the file, finds the
+			// stored chunks identical to the fresh content, and
+			// leaves the document alone.
 			synchronizer.synchronize(file);
 
 			Collection<io.labber.kbadm.model.Chunk> chunksAfter = driver.getChunks(documentName);
 			assertEquals(chunks.size(), chunksAfter.size());
+
+			// Not just the same count: the very same chunk rows.
+			java.util.Set<String> idsAfter = new java.util.HashSet<String>();
+			for( io.labber.kbadm.model.Chunk chunk : chunksAfter ) {
+				idsAfter.add(chunk.getId());
+			}
+			assertEquals(idsBefore, idsAfter);
 
 			Collection<Document> documents = driver.getDocuments(documentName);
 			assertEquals(1, documents.size());
@@ -369,6 +384,149 @@ public class SynchronizerTest extends TestKnowledgeBaseTest {
 				documents.iterator().next()
 			);
 			assertEquals(chunks.size(), links.size());
+
+		} finally {
+			Files.deleteIfExists(file.toPath());
+		}
+
+	}
+
+	/**
+	 * Synchronizing an already registered file whose content changed
+	 * re-ingests it: the stale chunk rows are dropped, the fresh
+	 * content is split, embedded, and registered again, and the
+	 * document ends up Complete with one link per new chunk.
+	 *
+	 * @throws Exception
+	 */
+	@Test
+	public void testSynchronizeFileChanged() throws Exception {
+
+		String documentName = "SynchronizerTest Changed Document.txt";
+
+		File file = this.writeTestDocument(documentName);
+		try {
+
+			DocumentSynchronizer synchronizer = this.getSmallChunkSynchronizer();
+
+			synchronizer.synchronize(file);
+
+			PgVectorStoreDriverImpl driver = this.getDriver();
+
+			Collection<io.labber.kbadm.model.Chunk> chunks = driver.getChunks(documentName);
+			assertTrue(chunks.size() > 0);
+
+			// Overwrite the file with different content and
+			// re-synchronize: the reconcile step sees the fresh
+			// content does not match the stored chunks and
+			// re-ingests the document.
+			Files.writeString(
+				file.toPath(), 
+				"Entirely new content for the changed document, written after the first synchronization ran against the original file content.", 
+				StandardCharsets.UTF_8
+			);
+
+			Document document = synchronizer.synchronize(file);
+			assertEquals(Status.COMPLETE.getStatus(), document.getStatus());
+
+			Collection<io.labber.kbadm.model.Chunk> chunksAfter = driver.getChunks(documentName);
+			assertTrue(chunksAfter.size() > 0);
+
+			// Every stored chunk carries the lifecycle metadata of
+			// the re-ingested document.
+			Collection<Document> documents = driver.getDocuments(documentName);
+			assertEquals(1, documents.size());
+
+			Document stored = documents.iterator().next();
+			assertEquals(Status.COMPLETE.getStatus(), stored.getStatus());
+			assertEquals(chunksAfter.size(), stored.getChunks());
+
+			for( io.labber.kbadm.model.Chunk chunk : chunksAfter ) {
+				io.labber.kbadm.model.Metadata metadata = new io.labber.kbadm.model.Metadata(chunk);
+				assertEquals(documentName, metadata.getSource());
+				assertEquals(stored.getId(), metadata.getParentDocumentId());
+			}
+
+			Collection<DocumentChunk> links = driver.getDocumentChunks(stored);
+			assertEquals(chunksAfter.size(), links.size());
+
+		} finally {
+			Files.deleteIfExists(file.toPath());
+		}
+
+	}
+
+	/**
+	 * A registered document whose chunk links were lost is repaired
+	 * on re-upload: the chunks are intact, so the reconcile step
+	 * drops only the document row and re-registers it with a fresh
+	 * set of links, keeping the same chunk rows.
+	 *
+	 * @throws Exception
+	 */
+	@Test
+	public void testRepairBrokenLinks() throws Exception {
+
+		String documentName = "SynchronizerTest Broken Links Document.txt";
+
+		File file = this.writeTestDocument(documentName);
+		try {
+
+			DocumentSynchronizer synchronizer = this.getSmallChunkSynchronizer();
+
+			synchronizer.synchronize(file);
+
+			PgVectorStoreDriverImpl driver = this.getDriver();
+
+			Collection<Document> documents = driver.getDocuments(documentName);
+			assertEquals(1, documents.size());
+
+			Document stored = documents.iterator().next();
+			String documentId = stored.getId();
+
+			Collection<io.labber.kbadm.model.Chunk> chunks = driver.getChunks(documentName);
+			assertTrue(chunks.size() > 0);
+
+			java.util.Set<String> idsBefore = new java.util.HashSet<String>();
+			for( io.labber.kbadm.model.Chunk chunk : chunks ) {
+				idsBefore.add(chunk.getId());
+			}
+
+			// Break the document: delete the chunk links behind the
+			// document's back.
+			this.jdbcTemplate.update(
+				"DELETE FROM document_chunk WHERE document_id = ?", 
+				java.util.UUID.fromString(documentId)
+			);
+
+			// Re-synchronize the same file: the validator flags the
+			// missing links, the repairer says the chunks are intact,
+			// and the reconcile step re-registers the document from
+			// the stored chunks.
+			Document document = synchronizer.synchronize(file);
+			assertEquals(Status.COMPLETE.getStatus(), document.getStatus());
+
+			documents = driver.getDocuments(documentName);
+			assertEquals(1, documents.size());
+
+			stored = documents.iterator().next();
+
+			// The document row was rebuilt from the chunk metadata,
+			// so it kept its identity.
+			assertEquals(documentId, stored.getId());
+
+			Collection<DocumentChunk> links = driver.getDocumentChunks(stored);
+			assertEquals(chunks.size(), links.size());
+
+			// The chunks themselves were never touched.
+			Collection<io.labber.kbadm.model.Chunk> chunksAfter = driver.getChunks(documentName);
+			assertEquals(chunks.size(), chunksAfter.size());
+
+			java.util.Set<String> idsAfter = new java.util.HashSet<String>();
+			for( io.labber.kbadm.model.Chunk chunk : chunksAfter ) {
+				idsAfter.add(chunk.getId());
+			}
+			assertEquals(idsBefore, idsAfter);
 
 		} finally {
 			Files.deleteIfExists(file.toPath());
@@ -417,7 +575,7 @@ public class SynchronizerTest extends TestKnowledgeBaseTest {
 	 * from outside a file, like a scan transcription: the text is
 	 * split, embedded with stamped metadata, and the document is
 	 * registered Complete with one link per chunk. A second call
-	 * with different text re-ingests nothing.
+	 * with the same text leaves the document alone.
 	 *
 	 * @throws Exception
 	 */
@@ -460,15 +618,74 @@ public class SynchronizerTest extends TestKnowledgeBaseTest {
 		Collection<DocumentChunk> links = driver.getDocumentChunks(stored);
 		assertEquals(chunks.size(), links.size());
 
-		// The second call skips the ingest because the document is
-		// registered, so the chunk set is unchanged.
-		synchronizer.synchronizeText(documentName, "Completely different text.");
+		// The second call reconciles against the same text, finds
+		// the stored chunks identical, and leaves the document
+		// alone.
+		synchronizer.synchronizeText(documentName, text.toString());
 
 		Collection<io.labber.kbadm.model.Chunk> chunksAfter = driver.getChunks(documentName);
 		assertEquals(chunks.size(), chunksAfter.size());
 
 		documents = driver.getDocuments(documentName);
 		assertEquals(1, documents.size());
+
+	}
+
+	/**
+	 * SynchronizeText against a registered document with different
+	 * text re-ingests it: the stale chunks are dropped and the new
+	 * text is split, embedded, and registered again, like a
+	 * re-scanned document with corrected transcription.
+	 *
+	 * @throws Exception
+	 */
+	@Test
+	public void testSynchronizeTextChanged() throws Exception {
+
+		String documentName = "SynchronizerTest Corrected Scan.txt";
+
+		DocumentSynchronizer synchronizer = this.getSmallChunkSynchronizer();
+
+		StringBuilder text = new StringBuilder();
+		for( int i = 0; i < 30; i++ ) {
+			text.append("Transcribed line ").append(i)
+				.append(" carries a little more text to split on. ");
+		}
+
+		synchronizer.synchronizeText(documentName, text.toString());
+
+		PgVectorStoreDriverImpl driver = this.getDriver();
+
+		Collection<io.labber.kbadm.model.Chunk> chunks = driver.getChunks(documentName);
+		assertTrue(chunks.size() > 0);
+
+		// Re-synchronize with a corrected, shorter transcription:
+		// the stale chunks are dropped and replaced.
+		Document document = synchronizer.synchronizeText(
+			documentName, 
+			"Corrected transcription of the scan, replacing the original one."
+		);
+		assertEquals(Status.COMPLETE.getStatus(), document.getStatus());
+
+		Collection<io.labber.kbadm.model.Chunk> chunksAfter = driver.getChunks(documentName);
+		assertTrue(chunksAfter.size() > 0);
+		assertTrue(chunksAfter.size() < chunks.size());
+
+		Collection<Document> documents = driver.getDocuments(documentName);
+		assertEquals(1, documents.size());
+
+		Document stored = documents.iterator().next();
+		assertEquals(Status.COMPLETE.getStatus(), stored.getStatus());
+		assertEquals(chunksAfter.size(), stored.getChunks());
+
+		for( io.labber.kbadm.model.Chunk chunk : chunksAfter ) {
+			io.labber.kbadm.model.Metadata metadata = new io.labber.kbadm.model.Metadata(chunk);
+			assertEquals(documentName, metadata.getSource());
+			assertEquals(stored.getId(), metadata.getParentDocumentId());
+		}
+
+		Collection<DocumentChunk> links = driver.getDocumentChunks(stored);
+		assertEquals(chunksAfter.size(), links.size());
 
 	}
 

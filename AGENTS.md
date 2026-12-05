@@ -117,9 +117,13 @@ lifecycle for text that never came from a file. The app routes
 `KBService.loadDocuments()`, which builds the synchronizer from the KB's
 `textsplitter` config; the chat scan path saves via `ChatService` when the
 request sets `"saveToKb": true` (a dedicated vision-model transcription
-per image, then `synchronizeText`). What is still missing: re-uploads of a
-registered document skip instead of attempting repair via
-`DocumentRepairer`. When building upload/save features, route them through
+per image, then `synchronizeText`). Re-uploads of a registered document are
+reconciled (`DocumentSynchronizer.reconcileDocument()`): the validator and
+`DocumentRepairer` judge the stored state and the fresh content is compared
+with the stored chunks — identical data is left alone, broken links are
+repaired by re-registration, and changed or broken chunk sets are dropped and
+re-ingested (via the driver `deleteDocument`/`deleteDocumentChunks`/
+`deleteChunks`). When building upload/save features, route them through
 `DocumentSynchronizer` rather than adding another path that skips the
 three-table lifecycle. The reference write path also lives in
 `kbadmlib/src/test/java/io/labber/jdbc/JdbcTest4.java` and the end-to-end
