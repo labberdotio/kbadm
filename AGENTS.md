@@ -111,11 +111,14 @@ postgres -d pgvector_db`) — inspect it before changing document/chunk models.
 (`TokenTextSplitter`), stamps chunk metadata, and embeds via the driver's
 `VectorStore`, and `synchronize(File)` then registers the
 `document_store` row and `document_chunk` links through
-`synchronizeDocument()`. The app routes `POST /load/{kb}` (JSON body: a
-list of document file paths) through `KBService.loadDocuments()`, which
-builds the synchronizer from the KB's `textsplitter` config. What is still
-missing: the chat scan path does not save anything to the KB, and
-re-uploads of a registered document skip instead of attempting repair via
+`synchronizeDocument()`, and `synchronizeText(name, text)` runs the same
+lifecycle for text that never came from a file. The app routes
+`POST /load/{kb}` (JSON body: a list of document file paths) through
+`KBService.loadDocuments()`, which builds the synchronizer from the KB's
+`textsplitter` config; the chat scan path saves via `ChatService` when the
+request sets `"saveToKb": true` (a dedicated vision-model transcription
+per image, then `synchronizeText`). What is still missing: re-uploads of a
+registered document skip instead of attempting repair via
 `DocumentRepairer`. When building upload/save features, route them through
 `DocumentSynchronizer` rather than adding another path that skips the
 three-table lifecycle. The reference write path also lives in

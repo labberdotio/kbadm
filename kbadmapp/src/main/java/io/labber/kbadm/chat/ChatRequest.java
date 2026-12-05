@@ -19,6 +19,8 @@ public class ChatRequest {
 
 	private List<ChatAttachment> attachments;
 
+	private boolean saveToKb;
+
 	/**
 	 * 
 	 * @return
@@ -55,6 +57,29 @@ public class ChatRequest {
 		List<ChatAttachment> attachments
 	) {
 		this.attachments = attachments;
+	}
+
+	/**
+	 * Save the image attachments into the knowledge base as
+	 * documents: each image is transcribed by the vision model and
+	 * the transcription goes through the full document lifecycle.
+	 * Off by default, so casual image questions do not accumulate in
+	 * the KB.
+	 * 
+	 * @return
+	 */
+	public boolean isSaveToKb() {
+		return saveToKb;
+	}
+
+	/**
+	 * 
+	 * @param saveToKb
+	 */
+	public void setSaveToKb(
+		boolean saveToKb
+	) {
+		this.saveToKb = saveToKb;
 	}
 
 	/**

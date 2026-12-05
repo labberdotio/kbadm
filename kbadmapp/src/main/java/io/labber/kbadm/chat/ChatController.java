@@ -50,7 +50,11 @@ public class ChatController {
 	public Flux<ServerSentEvent<ChatTypeResponse>> jsonChat(
 		@RequestBody ChatRequest request
 	) {
-		return chatService.chat(request.getPrompt(), request.getAttachments());
+		return chatService.chat(
+			request.getPrompt(), 
+			request.getAttachments(), 
+			request.isSaveToKb()
+		);
 	}
 
 	/**
