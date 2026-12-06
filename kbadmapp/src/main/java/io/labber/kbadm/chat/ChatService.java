@@ -50,6 +50,12 @@ public class ChatService {
 	protected boolean thinking = false;
 	protected boolean texting = false;
 
+	protected ChatClient chatClient = null;
+	protected VectorStore vectorStore = null;
+
+	protected QuestionAnswerAdvisor vectorStoreAdvisor = null;
+	protected MessageChatMemoryAdvisor chatMemoryAdvisor = null;
+
 	/**
 	 * 
 	 * @param url
@@ -59,6 +65,10 @@ public class ChatService {
 	public ChatClient chatClient(
 		String url, String model
 	) {
+
+		if( this.chatClient != null ) {
+			return this.chatClient;
+		}
 
 		OllamaApi ollamaApi = OllamaApi.builder().baseUrl(
 			url
@@ -77,6 +87,8 @@ public class ChatService {
 			chatModel
 		).build();
 
+		this.chatClient = chatClient;
+
 		return chatClient;
 	}
 
@@ -89,6 +101,10 @@ public class ChatService {
 	public VectorStore vectorStore (
 		String url, String model
 	) {
+
+		if( this.vectorStore != null ) {
+			return this.vectorStore;
+		}
 
 		String databaseName = "neo4j";
 
@@ -140,6 +156,8 @@ public class ChatService {
 			new TokenCountBatchingStrategy()
 		).build();
 
+		this.vectorStore = vectorStore;
+
 		return vectorStore;
 	}
 
@@ -153,6 +171,10 @@ public class ChatService {
 		String url, String model
 	) {
 
+		if( this.vectorStoreAdvisor != null ) {
+			return this.vectorStoreAdvisor;
+		}
+
 		QuestionAnswerAdvisor vectorStoreAdvisor = QuestionAnswerAdvisor.builder(
 			this.vectorStore(
 				url, 
@@ -161,6 +183,8 @@ public class ChatService {
 		)
 		.order(KB_ADVISOR_ORDER)
 		.build();
+
+		this.vectorStoreAdvisor = vectorStoreAdvisor;
 
 		return vectorStoreAdvisor;
 	}
@@ -172,6 +196,10 @@ public class ChatService {
 	public MessageChatMemoryAdvisor chatMemoryAdvisor(
 		
 	) {
+
+		if( this.chatMemoryAdvisor != null ) {
+			return this.chatMemoryAdvisor;
+		}
 
 		// 
 		// ChatMemoryRepository chatMemoryRepository = new InMemoryChatMemoryRepository();
@@ -188,6 +216,8 @@ public class ChatService {
 		)
 		.order(MEM_ADVISOR_ORDER)
 		.build();
+
+		this.chatMemoryAdvisor = chatMemoryAdvisor;
 
 		return chatMemoryAdvisor;
 	}
