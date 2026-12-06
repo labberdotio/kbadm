@@ -6,9 +6,11 @@
 
 package io.labber.kbadm.chat;
 
-import org.neo4j.driver.AuthTokens;
-import org.neo4j.driver.Driver;
-import org.neo4j.driver.GraphDatabase;
+// import org.neo4j.driver.AuthTokens;
+// import org.neo4j.driver.Driver;
+// import org.neo4j.driver.GraphDatabase;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
@@ -25,12 +27,17 @@ import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.ollama.api.OllamaEmbeddingOptions;
 import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.ai.vectorstore.neo4j.Neo4jVectorStore;
-import org.springframework.ai.vectorstore.neo4j.Neo4jVectorStore.Neo4jDistanceType;
+// import org.springframework.ai.vectorstore.neo4j.Neo4jVectorStore;
+// import org.springframework.ai.vectorstore.neo4j.Neo4jVectorStore.Neo4jDistanceType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 
 import reactor.core.publisher.Flux;
+
+import io.labber.kbadm.config.Config;
+import io.labber.kbadm.config.ConfigLoader;
+// import io.labber.kbadm.impl.neo4j.Neo4jStoreConfigLoader;
+import io.labber.kbadm.impl.pgvector.PgVectorStoreConfigLoader;
 
 /**
  * 
@@ -56,20 +63,41 @@ public class ChatService {
 	protected QuestionAnswerAdvisor vectorStoreAdvisor = null;
 	protected MessageChatMemoryAdvisor chatMemoryAdvisor = null;
 
+	@Autowired
+	protected ConfigLoader configLoader = null;
+
+	// PgVectorStoreConfigLoader loader = null;
+	protected PgVectorStoreConfigLoader loader = null;
+
+	protected String kb = "kbzero";
+
 	/**
 	 * 
-	 * @param url
-	 * @param model
+	 * @return
+	 * @throws Exception
+	 */
+	@PostConstruct
+	public void init() throws Exception {
+		if( this.loader == null ) {
+			Config config = configLoader.loadConfig();
+			this.loader = new PgVectorStoreConfigLoader(
+				this.kb, 
+				config
+			);
+		}
+	}
+
+	/**
+	 * 
 	 * @return
 	 */
-	public ChatClient chatClient(
-		String url, String model
-	) {
+	public ChatClient chatClient() {
 
 		if( this.chatClient != null ) {
 			return this.chatClient;
 		}
 
+		/*
 		OllamaApi ollamaApi = OllamaApi.builder().baseUrl(
 			url
 		).build();
@@ -86,6 +114,9 @@ public class ChatService {
 		ChatClient chatClient = ChatClient.builder(
 			chatModel
 		).build();
+		*/
+
+		ChatClient chatClient = this.loader.driver().chatClient();
 
 		this.chatClient = chatClient;
 
@@ -94,18 +125,15 @@ public class ChatService {
 
 	/**
 	 * 
-	 * @param url
-	 * @param model
 	 * @return
 	 */
-	public VectorStore vectorStore (
-		String url, String model
-	) {
+	public VectorStore vectorStore() {
 
 		if( this.vectorStore != null ) {
 			return this.vectorStore;
 		}
 
+		/*
 		String databaseName = "neo4j";
 
 		// String indexType = null;
@@ -137,9 +165,6 @@ public class ChatService {
 			neo4jDriver, 
 			embeddingModel
 		)
-		// .databaseName(
-		// 	this.databaseName // this.config.getDatabaseName()
-		// )
 		.distanceType(
 			distanceType // this.config.getDistanceType()
 		).embeddingDimension(
@@ -155,6 +180,9 @@ public class ChatService {
 		).batchingStrategy(
 			new TokenCountBatchingStrategy()
 		).build();
+		*/
+
+		VectorStore vectorStore = this.loader.driver().vectorStore();
 
 		this.vectorStore = vectorStore;
 
@@ -163,23 +191,16 @@ public class ChatService {
 
 	/**
 	 * 
-	 * @param url
-	 * @param model
 	 * @return
 	 */
-	public QuestionAnswerAdvisor vectorStoreAdvisor(
-		String url, String model
-	) {
+	public QuestionAnswerAdvisor vectorStoreAdvisor() {
 
 		if( this.vectorStoreAdvisor != null ) {
 			return this.vectorStoreAdvisor;
 		}
 
 		QuestionAnswerAdvisor vectorStoreAdvisor = QuestionAnswerAdvisor.builder(
-			this.vectorStore(
-				url, 
-				model
-			)
+			this.vectorStore()
 		)
 		.order(KB_ADVISOR_ORDER)
 		.build();
@@ -448,21 +469,9 @@ public class ChatService {
 		// 	.build();
 
 		// return chatClient.prompt()
-		return this.chatClient(
-			"http://10.88.88.180:11434", 
-			"gpt-oss"
-		).prompt()
+		return this.chatClient().prompt()
 			.advisors(
-				// QuestionAnswerAdvisor.builder(
-				// 	this.vectorStore(
-				// 		"http://10.88.88.180:11434", 
-				// 		"nomic-embed-text"
-				// 	)
-				// ).build(), 
-				this.vectorStoreAdvisor(
-					"http://10.88.88.180:11434", 
-					"nomic-embed-text"
-				), 
+				this.vectorStoreAdvisor(), 
 				// MessageChatMemoryAdvisor.builder(
 				// 	chatMemory
 				// ) .build(), 
