@@ -8,7 +8,7 @@ package io.labber.kbadm.driver;
 
 import java.util.Collection;
 
-import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.vectorstore.VectorStore;
 
 import io.labber.kbadm.KBException;
@@ -82,6 +82,14 @@ public interface IDriver {
 	 */
 	public Collection<DocumentChunk> getDocumentChunks(
 		Document document
+	) throws KBException;
+
+	/**
+	 * 
+	 * @return
+	 * @throws KBException
+	 */
+	public ChatClient chatClient(
 	) throws KBException;
 
 	/**
