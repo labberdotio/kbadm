@@ -99,6 +99,63 @@ const PAGES = [
 		),
 	},
 	{
+		id: 'agent',
+		label: 'Agent',
+		title: 'The Agent app',
+		body: (
+			<>
+				<p>
+					The Agent is the conversation surface, styled after the
+					OpenCode terminal: your message shows as a block with a
+					magenta edge, the answer streams in below it, and a
+					reasoning model&rsquo;s chain of thought appears as a
+					dim, collapsible block instead of mixing into the
+					answer.
+				</p>
+				<ul>
+					<li>
+						The selector picks the knowledge base the agent
+						answers from; the chat id is remembered per KB, so
+						the conversation continues with its stored history.
+					</li>
+					<li>
+						Expand a <em>thought</em> block to read the
+						model&rsquo;s reasoning before the answer.
+					</li>
+					<li>
+						Unlike the Terminal, the Agent keeps one
+						conversation per window — ask follow-ups without
+						repeating yourself.
+					</li>
+				</ul>
+			</>
+		),
+	},
+	{
+		id: 'calendar',
+		label: 'Calendar',
+		title: 'The Calendar app',
+		body: (
+			<>
+				<p>
+					The Calendar shows a knowledge base&rsquo;s documents on
+					the days they were created or modified, in a macOS-style
+					month view. Each document lands on its created day and,
+					when it differs, on its modified day.
+				</p>
+				<ul>
+					<li><strong>Double-click</strong> a document pill to open it in Notes.</li>
+					<li>Navigate months with the arrows, or jump back with <strong>Today</strong>.</li>
+					<li>
+						Blue dots mark created documents, magenta dots
+						mark modifications; days with more events than fit
+						collapse into a <em>+N more</em> line.
+					</li>
+				</ul>
+			</>
+		),
+	},
+	{
 		id: 'settings',
 		label: 'Settings',
 		title: 'Settings',
