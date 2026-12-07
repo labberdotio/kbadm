@@ -110,6 +110,31 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	public Document synchronize(
 		File file
 	) throws KBException {
+		return this.synchronize(file, null);
+	}
+
+	/**
+	 * Synchronize a document into the store from a file with an
+	 * import context: the document name, the tags derived from its
+	 * import path, the file's own created/modified timestamps, and
+	 * the optional SHA-256 content hash. A document whose content
+	 * hash is already registered, or whose name and modified time
+	 * match a Complete registration, is skipped without repair;
+	 * anything else runs the full ingest/reconcile lifecycle and the
+	 * import metadata is stamped into the document row, the tag
+	 * links, and the chunk metadata. Returns the validated document
+	 * with its status/reason verdict.
+	 *
+	 * @param file
+	 * @param context the import metadata, or null for the legacy
+	 * behavior
+	 * @return
+	 * @throws KBException
+	 */
+	public Document synchronize(
+		File file, 
+		ImportContext context
+	) throws KBException {
 
 		if( file == null ) {
 			throw new KBException("File does not exist.");
@@ -127,7 +152,17 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 			throw new KBException("File " + file.getAbsolutePath() + " is not readable.");
 		}
 
-		String document = file.getName();
+		String document = (context != null) && (context.getName() != null) ? context.getName() : file.getName();
+
+		// Content-level dedup: the very same content is already
+		// registered Complete under this or any other name.
+		if( (context != null) && (context.getSha256() != null) ) {
+			Document same = this.getDriver().findDocumentBySha256(context.getSha256());
+			if( (same != null) && Status.COMPLETE.getStatus().equals(same.getStatus()) ) {
+				System.out.println(" Document " + document + " content hash already registered, skip");
+				return same;
+			}
+		}
 
 		// Ingest the file into the vector store when the document is
 		// not yet registered in the document store; a registered
@@ -136,22 +171,66 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		// the ones that drifted.
 		Collection<Document> documents = this.getDriver().getDocuments(document);
 		if( (documents == null) || (documents.size() == 0) ) {
-			this.ingestDocument(file);
+			this.ingestDocument(file, context);
 		} else {
+			Document existing = documents.iterator().next();
+
+			// Name and modified-time dedup: the same file version is
+			// already registered Complete, so skip it without repair
+			// (the ToSort re-import case).
+			if( this.matchesComplete(existing, context) ) {
+				System.out.println(" Document " + document + " already registered at the same modified time, skip");
+				return existing;
+			}
+
 			this.reconcileDocument(
-				documents.iterator().next(), 
+				existing, 
 				null, 
-				file
+				file, 
+				context
 			);
 		}
 
 		// Validate the document's chunks against the vector store and
 		// register the document, with its chunk links, when it is not
 		// yet in the document store.
-		Document cdocument = this.synchronizeDocument(document);
+		Document cdocument = this.synchronizeDocument(document, context);
 		System.out.println(" Chunk check for document: " + document + ": " + cdocument.getStatus().toString() + ", " + cdocument.getReason().toString());
 
 		return cdocument;
+
+	}
+
+	/**
+	 * Whether a registered document matches the import context's
+	 * modified time and is Complete, the skip-without-repair rule
+	 * for re-imports of an unchanged file.
+	 *
+	 * @param document the registered document
+	 * @param context the import metadata
+	 * @return
+	 */
+	public boolean matchesComplete(
+		Document document, 
+		ImportContext context
+	) {
+
+		if( (context == null) || (context.getModified() == null) ) {
+			return false;
+		}
+
+		if( document.getModified() == null ) {
+			return false;
+		}
+
+		if( !Status.COMPLETE.getStatus().equals(document.getStatus()) ) {
+			return false;
+		}
+
+		// One second of slack absorbs sub-second timestamp rounding.
+		return Math.abs(
+			document.getModified().getTime() - context.getModified().getTime()
+		) < 1000;
 
 	}
 
@@ -222,10 +301,27 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	public void ingestDocument(
 		File file
 	) throws KBException {
+		this.ingestDocument(file, null);
+	}
+
+	/**
+	 * Ingest a file into the vector store with an import context: the
+	 * document name comes from the context when it carries one, and
+	 * the context's tags are stamped into every chunk's metadata.
+	 *
+	 * @param file
+	 * @param context the import metadata, or null for the legacy
+	 * behavior
+	 * @throws KBException
+	 */
+	public void ingestDocument(
+		File file, 
+		ImportContext context
+	) throws KBException {
 
 		String text = this.extractText(file);
 
-		String document = file.getName();
+		String document = (context != null) && (context.getName() != null) ? context.getName() : file.getName();
 
 		if( text.trim().isEmpty() ) {
 			// An empty file has no text to embed; like a document
@@ -234,7 +330,7 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 			return;
 		}
 
-		this.ingestText(document, text);
+		this.ingestText(document, text, context);
 
 	}
 
@@ -352,6 +448,26 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		String document, 
 		String text
 	) throws KBException {
+		this.ingestText(document, text, null);
+	}
+
+	/**
+	 * Ingest text into the vector store with an import context: the
+	 * context's tags are stamped into every chunk's metadata
+	 * alongside the lifecycle metadata, so retrieval can restrict
+	 * matches to the document's tags.
+	 *
+	 * @param document the document name, which doubles as the source
+	 * @param text the document text
+	 * @param context the import metadata, or null for the legacy
+	 * behavior
+	 * @throws KBException
+	 */
+	public void ingestText(
+		String document, 
+		String text, 
+		ImportContext context
+	) throws KBException {
 
 		if( document == null ) {
 			throw new KBException("Document does not exist.");
@@ -383,6 +499,9 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 			metadata.put("parent_document_id", documentId);
 			metadata.put("chunk_index", i);
 			metadata.put("total_chunks", totalChunks);
+			if( (context != null) && (context.getTags() != null) && !context.getTags().isEmpty() ) {
+				metadata.put("tags", new ArrayList<String>(context.getTags()));
+			}
 		}
 
 		// Embed the chunks through the driver's vector store.
@@ -415,6 +534,28 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		Document document, 
 		String text, 
 		File file
+	) throws KBException {
+		this.reconcileDocument(document, text, file, null);
+	}
+
+	/**
+	 * Reconcile a re-synchronized document against what is already
+	 * stored, with an import context: the re-ingest of drifted
+	 * content stamps the context's tags into the fresh chunks, so a
+	 * reconciled document keeps its tag metadata.
+	 *
+	 * @param document the registered document
+	 * @param text the fresh text, or null to extract from the file
+	 * @param file the file to re-ingest from, or null for text
+	 * @param context the import metadata, or null for the legacy
+	 * behavior
+	 * @throws KBException
+	 */
+	protected void reconcileDocument(
+		Document document, 
+		String text, 
+		File file, 
+		ImportContext context
 	) throws KBException {
 
 		IDriver driver = this.getDriver();
@@ -477,9 +618,9 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		driver.deleteDocument(document);
 
 		if( file != null ) {
-			this.ingestDocument(file);
+			this.ingestDocument(file, context);
 		} else {
-			this.ingestText(name, text);
+			this.ingestText(name, text, context);
 		}
 
 	}
@@ -602,6 +743,31 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	public Document synchronizeDocument(
 		String document
 	) throws KBException {
+		return this.synchronizeDocument(document, null);
+	}
+
+	/**
+	 * Synchronize a document into the store by name with an import
+	 * context. The document's chunks are expected to be embedded and
+	 * stamped with the source metadata in the vector store already;
+	 * this validates them against the document name and, when the
+	 * document is not yet registered in the document store, inserts
+	 * the document row and the document chunk links. The context's
+	 * timestamps, content hash, and tags are stamped into the
+	 * document row and its tag links; a document that is already
+	 * registered gets its metadata refreshed instead. Returns the
+	 * validated document.
+	 *
+	 * @param document
+	 * @param context the import metadata, or null for the legacy
+	 * behavior
+	 * @return
+	 * @throws KBException
+	 */
+	public Document synchronizeDocument(
+		String document, 
+		ImportContext context
+	) throws KBException {
 
 		if( document == null ) {
 			throw new KBException("Document does not exist.");
@@ -616,16 +782,27 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 			documentId = new Metadata(chunks.iterator().next()).getParentDocumentId();
 		}
 
-		Document cdocument = new DocumentValidator(
-			new Document().withName(document).withDescription(document).withId(documentId), 
-			(chunks != null) ? chunks : new ArrayList<Chunk>()
-		).validate();
+		Document cdocument = this.applyContext(
+			new DocumentValidator(
+				new Document().withName(document).withDescription(document).withId(documentId), 
+				(chunks != null) ? chunks : new ArrayList<Chunk>()
+			).validate(), 
+			context
+		);
 
 		// Register the document and link its chunks when the document
 		// is not yet in the document store.
 		Collection<Document> documents = driver.getDocuments(document);
 		if( (documents != null) && (documents.size() > 0) ) {
 			System.out.println(" Document " + document + " already exists, skip insert");
+			if( context != null ) {
+				// Refresh the stored row's verdict and import
+				// metadata (timestamps, hash, tags) in place.
+				driver.updateDocument(cdocument);
+				if( (cdocument.getTags() != null) && !cdocument.getTags().isEmpty() ) {
+					driver.saveTags(cdocument, cdocument.getTags());
+				}
+			}
 		} else {
 			if( (chunks == null) || (chunks.size() == 0) ) {
 				// Nothing to link; the document stays unregistered
@@ -638,6 +815,45 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		}
 
 		return cdocument;
+	}
+
+	/**
+	 * Stamp an import context's metadata onto a document: the
+	 * file's own created/modified timestamps, the content hash, and
+	 * the tags. Values the context does not carry are left as the
+	 * validator set them.
+	 *
+	 * @param document the document to stamp
+	 * @param context the import metadata, or null
+	 * @return the stamped document
+	 */
+	protected Document applyContext(
+		Document document, 
+		ImportContext context
+	) {
+
+		if( (document == null) || (context == null) ) {
+			return document;
+		}
+
+		if( context.getCreated() != null ) {
+			document.setCreated(context.getCreated());
+		}
+
+		if( context.getModified() != null ) {
+			document.setModified(context.getModified());
+		}
+
+		if( (context.getSha256() != null) && !context.getSha256().trim().isEmpty() ) {
+			document.setSha256(context.getSha256().trim().toLowerCase());
+		}
+
+		if( (context.getTags() != null) && !context.getTags().isEmpty() ) {
+			document.setTags(new ArrayList<String>(context.getTags()));
+		}
+
+		return document;
+
 	}
 
 	/**
@@ -693,6 +909,12 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 					.withVectorId(chunk.getId())
 			);
 
+		}
+
+		// Register the document's tags in the store's tag tables;
+		// documents without tags carry none.
+		if( (document.getTags() != null) && !document.getTags().isEmpty() ) {
+			driver.saveTags(document, document.getTags());
 		}
 
 	}
