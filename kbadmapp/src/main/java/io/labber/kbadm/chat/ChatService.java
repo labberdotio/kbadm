@@ -164,7 +164,7 @@ public class ChatService {
 		}
 
 		QuestionAnswerAdvisor vectorStoreAdvisor = QuestionAnswerAdvisor.builder(
-			this.vectorStore()
+			new UnwrappingVectorStore(this.vectorStore())
 		)
 		.searchRequest(
 			SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
@@ -1195,7 +1195,7 @@ public class ChatService {
 		}
 		try {
 			return QuestionAnswerAdvisor.builder(
-				this.driverFor(kb).vectorStore()
+				new UnwrappingVectorStore(this.driverFor(kb).vectorStore())
 			)
 			.searchRequest(
 				SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
