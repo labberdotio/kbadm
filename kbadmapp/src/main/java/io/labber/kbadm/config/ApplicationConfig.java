@@ -16,6 +16,7 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.lang.NonNull;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import io.labber.kbadm.impl.neo4j.Neo4jStoreDriverBuilder;
@@ -99,6 +100,14 @@ public class ApplicationConfig {
 				registry.addMapping("/load/**").allowedOrigins("*");
 				registry.addMapping("/ask/**").allowedOrigins("*");
 				registry.addMapping("/refs/**").allowedOrigins("*");
+			}
+
+			@Override
+			public void addViewControllers(@NonNull ViewControllerRegistry registry) {
+				// Spring maps welcome pages to the context root only, so
+				// forward the KBOS directory URLs to the client index.
+				registry.addViewController("/kbos").setViewName("forward:/kbos/index.html");
+				registry.addViewController("/kbos/").setViewName("forward:/kbos/index.html");
 			}
 		};
 	}
