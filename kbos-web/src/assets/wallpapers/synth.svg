@@ -1,0 +1,137 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'>
+	<defs>
+
+		<linearGradient id='ssky' x1='0' y1='0' x2='0' y2='1'>
+			<stop offset='0' stop-color='hsl(195 20% 4%)'/>
+			<stop offset='0.3' stop-color='hsl(233 32% 13%)'/>
+			<stop offset='0.68' stop-color='hsl(237 40% 22%)'/>
+			<stop offset='0.9' stop-color='hsl(237 42% 28%)'/>
+			<stop offset='1' stop-color='hsl(237 42% 31%)'/>
+		</linearGradient>
+		<linearGradient id='ssun' x1='0' y1='0' x2='0' y2='1'>
+			<stop offset='0' stop-color='hsl(323 52% 66%)'/>
+			<stop offset='0.4' stop-color='hsl(311 50% 60%)'/>
+			<stop offset='0.78' stop-color='hsl(287 58% 59%)'/>
+			<stop offset='1' stop-color='hsl(298 70% 60%)'/>
+		</linearGradient>
+		<radialGradient id='sglow' cx='0.5' cy='0.5' r='0.5'>
+			<stop offset='0' stop-color='hsl(298 78% 60%)' stop-opacity='0.5'/>
+			<stop offset='0.45' stop-color='hsl(298 78% 60%)' stop-opacity='0.16'/>
+			<stop offset='1' stop-color='hsl(298 78% 60%)' stop-opacity='0'/>
+		</radialGradient>
+		<linearGradient id='sfloor' x1='0' y1='0' x2='0' y2='1'>
+			<stop offset='0' stop-color='hsl(287 30% 10%)'/>
+			<stop offset='0.35' stop-color='hsl(232 30% 8%)'/>
+			<stop offset='1' stop-color='hsl(225 32% 6%)'/>
+		</linearGradient>
+		<linearGradient id='shaze' x1='0' y1='0' x2='0' y2='1'>
+			<stop offset='0' stop-color='hsl(298 78% 60%)' stop-opacity='0'/>
+			<stop offset='0.45' stop-color='hsl(298 78% 60%)' stop-opacity='0.5'/>
+			<stop offset='1' stop-color='hsl(298 78% 60%)' stop-opacity='0'/>
+		</linearGradient>
+		<linearGradient id='floorgrad' x1='0' y1='0' x2='0' y2='1'>
+			<stop offset='0' stop-color='#000'/>
+			<stop offset='0.06' stop-color='#fff' stop-opacity='0.18'/>
+			<stop offset='0.22' stop-color='#fff' stop-opacity='0.65'/>
+			<stop offset='1' stop-color='#fff'/>
+		</linearGradient>
+		<mask id='floorfade'>
+			<rect x='0' y='531.8' width='1600' height='508.2' fill='url(#floorgrad)'/>
+		</mask>
+		<filter id='landblur'><feGaussianBlur stdDeviation='26'/></filter>
+		<filter id='gridblur' x='-5%' y='-5%' width='110%' height='110%'>
+			<feGaussianBlur stdDeviation='4'/>
+		</filter>
+		<filter id='horizonblur' x='-5%' y='-400%' width='110%' height='900%'>
+			<feGaussianBlur stdDeviation='9'/>
+		</filter>
+		<mask id='sslatmask'>
+		<rect x='609.0' y='155.1' width='374.4' height='374.4' fill='#fff'/>
+		<rect x='609.0' y='348.8' width='374.4' height='8.7' fill='#000'/>
+		<rect x='609.0' y='372.8' width='374.4' height='15.4' fill='#000'/>
+		<rect x='609.0' y='409.5' width='374.4' height='24.9' fill='#000'/>
+		<rect x='609.0' y='465.0' width='374.4' height='45.9' fill='#000'/></mask>
+	<filter id='grain' x='0' y='0' width='100%' height='100%'>
+		<feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch' result='n'/>
+		<feColorMatrix in='n' type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.045 0'/>
+	</filter>
+	<rect width='1600' height='1000' filter='url(#grain)'/>
+	</defs>
+
+	<rect width='1600' height='526' fill='url(#ssky)'/>
+	<g fill="#fff"><circle cx='1159' cy='26'
+			r='1.0'
+			opacity='0.25'/><circle cx='976' cy='169'
+			r='0.7'
+			opacity='0.21'/><circle cx='663' cy='302'
+			r='1.2'
+			opacity='0.17'/><circle cx='715' cy='213'
+			r='0.5'
+			opacity='0.21'/><circle cx='786' cy='88'
+			r='0.5'
+			opacity='0.18'/><circle cx='904' cy='324'
+			r='1.0'
+			opacity='0.33'/><circle cx='340' cy='110'
+			r='1.1'
+			opacity='0.38'/><circle cx='1430' cy='132'
+			r='1.2'
+			opacity='0.15'/><circle cx='977' cy='33'
+			r='0.9'
+			opacity='0.29'/><circle cx='848' cy='372'
+			r='0.9'
+			opacity='0.34'/><circle cx='752' cy='320'
+			r='0.7'
+			opacity='0.32'/><circle cx='371' cy='16'
+			r='1.0'
+			opacity='0.39'/><circle cx='1535' cy='0'
+			r='1.3'
+			opacity='0.15'/><circle cx='223' cy='156'
+			r='0.9'
+			opacity='0.22'/><circle cx='1070' cy='338'
+			r='0.8'
+			opacity='0.15'/><circle cx='23' cy='359'
+			r='1.4'
+			opacity='0.31'/><circle cx='1158' cy='297'
+			r='0.6'
+			opacity='0.34'/><circle cx='691' cy='112'
+			r='1.0'
+			opacity='0.19'/><circle cx='1130' cy='15'
+			r='1.2'
+			opacity='0.19'/><circle cx='932' cy='20'
+			r='0.5'
+			opacity='0.20'/><circle cx='1092' cy='21'
+			r='0.6'
+			opacity='0.20'/><circle cx='435' cy='50'
+			r='1.0'
+			opacity='0.19'/><circle cx='763' cy='31'
+			r='1.3'
+			opacity='0.25'/><circle cx='314' cy='61'
+			r='1.1'
+			opacity='0.25'/><circle cx='873' cy='302'
+			r='0.9'
+			opacity='0.20'/></g>
+	<ellipse cx='796' cy='342' rx='537'
+		ry='444' fill='url(#sglow)'/>
+	<circle cx='796' cy='342' r='185'
+		fill='url(#ssun)' mask='url(#sslatmask)'/>
+	<rect x='0' y='518' width='1600' height='12'
+		fill='hsl(298 78% 60%)' opacity='0.55' filter='url(#horizonblur)'/>
+	<rect x='0' y='523' width='1600' height='2.2'
+		fill='hsl(298 85% 72%)' opacity='0.6'/>
+	<rect x='0' y='524' width='1600' height='476' fill='url(#sfloor)'/>
+	<rect x='0' y='524' width='1600' height='130' fill='url(#shaze)'/>
+	<ellipse cx='800' cy='606'
+		rx='320' ry='90'
+		fill='hsl(298 78% 60%)' opacity='0.22' filter='url(#landblur)'/>
+	<path d='M-80.0,473.5 C-75.0,472.1 -60.0,468.0 -50.0,465.4 C-40.0,462.7 -30.0,460.1 -20.0,457.7 C-10.0,455.3 0.0,452.9 10.0,450.9 C20.0,448.9 30.0,447.0 40.0,445.4 C50.0,443.9 60.0,442.6 70.0,441.6 C80.0,440.7 90.0,440.1 100.0,439.8 C110.0,439.5 120.0,439.6 130.0,440.1 C140.0,440.5 150.0,441.3 160.0,442.4 C170.0,443.5 180.0,444.9 190.0,446.6 C200.0,448.3 210.0,450.3 220.0,452.5 C230.0,454.6 240.0,457.1 250.0,459.6 C260.0,462.1 270.0,464.8 280.0,467.5 C290.0,470.2 300.0,473.0 310.0,475.7 C320.0,478.4 330.0,481.2 340.0,483.8 C350.0,486.5 360.0,489.1 370.0,491.6 C380.0,494.1 390.0,496.4 400.0,498.6 C410.0,500.9 420.0,502.9 430.0,504.9 C440.0,506.8 450.0,508.5 460.0,510.2 C470.0,511.8 480.0,513.2 490.0,514.5 C500.0,515.8 510.0,517.0 520.0,518.0 C530.0,519.0 540.0,519.9 550.0,520.7 C560.0,521.5 570.0,522.1 580.0,522.7 C590.0,523.3 600.0,523.7 610.0,524.1 C620.0,524.5 630.0,524.8 640.0,525.1 C650.0,525.4 660.0,525.5 670.0,525.7 C680.0,525.8 690.0,525.9 700.0,525.9 C710.0,526.0 720.0,526.0 730.0,525.9 C740.0,525.9 750.0,525.8 760.0,525.7 C770.0,525.6 780.0,525.4 790.0,525.2 C800.0,525.0 810.0,524.8 820.0,524.4 C830.0,524.1 840.0,523.8 850.0,523.3 C860.0,522.9 870.0,522.4 880.0,521.8 C890.0,521.2 900.0,520.6 910.0,519.8 C920.0,519.0 930.0,518.2 940.0,517.1 C950.0,516.1 960.0,515.0 970.0,513.7 C980.0,512.4 990.0,510.9 1000.0,509.3 C1010.0,507.7 1020.0,506.0 1030.0,504.0 C1040.0,502.1 1050.0,500.0 1060.0,497.8 C1070.0,495.6 1080.0,493.2 1090.0,490.7 C1100.0,488.2 1110.0,485.6 1120.0,482.9 C1130.0,480.3 1140.0,477.5 1150.0,474.8 C1160.0,472.2 1170.0,469.4 1180.0,466.9 C1190.0,464.4 1200.0,461.8 1210.0,459.6 C1220.0,457.4 1230.0,455.3 1240.0,453.5 C1250.0,451.8 1260.0,450.2 1270.0,449.1 C1280.0,448.0 1290.0,447.1 1300.0,446.7 C1310.0,446.3 1320.0,446.3 1330.0,446.6 C1340.0,447.0 1350.0,447.8 1360.0,448.8 C1370.0,449.9 1380.0,451.4 1390.0,453.2 C1400.0,454.9 1410.0,457.0 1420.0,459.3 C1430.0,461.5 1440.0,464.1 1450.0,466.7 C1460.0,469.3 1470.0,472.1 1480.0,474.8 C1490.0,477.6 1500.0,480.5 1510.0,483.2 C1520.0,485.9 1530.0,488.7 1540.0,491.3 C1550.0,493.9 1560.0,496.4 1570.0,498.8 C1580.0,501.1 1590.0,503.3 1600.0,505.3 C1610.0,507.3 1620.0,509.2 1630.0,510.9 C1640.0,512.5 1655.0,514.6 1660.0,515.4 L1680,546 L-80,546 Z'
+		fill='hsl(176 32% 6%)'/>
+	<g mask='url(#floorfade)'>
+		<g stroke='hsl(298 75% 64%)' fill='none' stroke-linecap='round' stroke-width='7' opacity='0.45' filter='url(#gridblur)'><path d='M800,536 L-4496,1040'/><path d='M800,536 L-3834,1040'/><path d='M800,536 L-3172,1040'/><path d='M800,536 L-2510,1040'/><path d='M800,536 L-1848,1040'/><path d='M800,536 L-1186,1040'/><path d='M800,536 L-524,1040'/><path d='M800,536 L138,1040'/><path d='M800,536 L800,1040'/><path d='M800,536 L1462,1040'/><path d='M800,536 L2124,1040'/><path d='M800,536 L2786,1040'/><path d='M800,536 L3448,1040'/><path d='M800,536 L4110,1040'/><path d='M800,536 L4772,1040'/><path d='M800,536 L5434,1040'/><path d='M800,536 L6096,1040'/><path d='M-40,567.2 L1640,567.2'/><path d='M-40,627.7 L1640,627.7'/><path d='M-40,708.0 L1640,708.0'/><path d='M-40,804.8 L1640,804.8'/><path d='M-40,915.9 L1640,915.9'/><path d='M-40,1040.0 L1640,1040.0'/></g>
+		<g stroke='hsl(298 75% 64%)' fill='none' stroke-linecap='round' stroke-width='1.9' opacity='0.95'><path d='M800,536 L-4496,1040'/><path d='M800,536 L-3834,1040'/><path d='M800,536 L-3172,1040'/><path d='M800,536 L-2510,1040'/><path d='M800,536 L-1848,1040'/><path d='M800,536 L-1186,1040'/><path d='M800,536 L-524,1040'/><path d='M800,536 L138,1040'/><path d='M800,536 L800,1040'/><path d='M800,536 L1462,1040'/><path d='M800,536 L2124,1040'/><path d='M800,536 L2786,1040'/><path d='M800,536 L3448,1040'/><path d='M800,536 L4110,1040'/><path d='M800,536 L4772,1040'/><path d='M800,536 L5434,1040'/><path d='M800,536 L6096,1040'/><path d='M-40,567.2 L1640,567.2'/><path d='M-40,627.7 L1640,627.7'/><path d='M-40,708.0 L1640,708.0'/><path d='M-40,804.8 L1640,804.8'/><path d='M-40,915.9 L1640,915.9'/><path d='M-40,1040.0 L1640,1040.0'/></g>
+	</g>
+	<radialGradient id='vig' cx='0.5' cy='0.45' r='0.85'>
+		<stop offset='0.55' stop-color='#000' stop-opacity='0'/>
+		<stop offset='1' stop-color='#000' stop-opacity='0.45'/>
+	</radialGradient>
+	<rect width='1600' height='1000' fill='url(#vig)'/>
+</svg>

@@ -1,0 +1,76 @@
+//
+// Copyright (c) 2026, John Grundback
+// All rights reserved.
+//
+
+import FilesApp from './FilesApp';
+import NotesApp from './NotesApp';
+import TerminalApp from './TerminalApp';
+import SettingsApp from './SettingsApp';
+import GuideApp from './GuideApp';
+import aurora from '../assets/wallpapers/aurora.svg';
+import horizon from '../assets/wallpapers/horizon.svg';
+import kaleido from '../assets/wallpapers/kaleido.svg';
+import cells from '../assets/wallpapers/cells.svg';
+import drift from '../assets/wallpapers/drift.svg';
+import dusk from '../assets/wallpapers/dusk.svg';
+import duskHaze from '../assets/wallpapers/dusk-haze.svg';
+import duskRidge from '../assets/wallpapers/dusk-ridge.svg';
+import synth from '../assets/wallpapers/synth.svg';
+import synthHaze from '../assets/wallpapers/synth-haze.svg';
+import synthNight from '../assets/wallpapers/synth-night.svg';
+
+// The installed applications, in dock order. Each app is a component
+// receiving the window record as `win`; `props.key` is the window
+// identity so opening the same thing twice refocuses instead of
+// stacking.
+
+export const APPS = {
+
+	files: {
+		label: 'Files',
+		icon: { glyph: '🗂', tone: 'blue' },
+		component: FilesApp,
+	},
+
+	notes: {
+		label: 'Notes',
+		icon: { glyph: '📝', tone: 'amber' },
+		component: NotesApp,
+	},
+
+	terminal: {
+		label: 'Terminal',
+		icon: { glyph: <span className="glyph-mono">❯_</span>, tone: 'slate' },
+		component: TerminalApp,
+	},
+
+	settings: {
+		label: 'Settings',
+		icon: { glyph: '⚙️', tone: 'grey' },
+		component: SettingsApp,
+	},
+
+	guide: {
+		label: 'Guide',
+		icon: { glyph: '📖', tone: 'indigo' },
+		component: GuideApp,
+	},
+
+};
+
+export const APP_ORDER = ['files', 'notes', 'terminal', 'settings', 'guide'];
+
+export const WALLPAPERS = [
+	{ id: 'aurora', label: 'Aurora', url: aurora },
+	{ id: 'horizon', label: 'Horizon', url: horizon },
+	{ id: 'kaleido', label: 'Kaleido', url: kaleido },
+	{ id: 'cells', label: 'Cells', url: cells },
+	{ id: 'drift', label: 'Drift', url: drift },
+	{ id: 'dusk', label: 'Dusk', url: dusk },
+	{ id: 'dusk-haze', label: 'Dusk Haze', url: duskHaze },
+	{ id: 'dusk-ridge', label: 'Dusk Ridge', url: duskRidge },
+	{ id: 'synth', label: 'Synthwave', url: synth },
+	{ id: 'synth-haze', label: 'Synth Haze', url: synthHaze },
+	{ id: 'synth-night', label: 'Synth Night', url: synthNight },
+];

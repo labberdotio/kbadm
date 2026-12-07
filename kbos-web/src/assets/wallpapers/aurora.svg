@@ -1,0 +1,79 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'>
+	<defs>
+		<!-- night sky: deep green up top melting into violet -->
+		<linearGradient id='sky' x1='0' y1='0' x2='0' y2='1'>
+			<stop offset='0' stop-color='#0d2b1e'/>
+			<stop offset='0.3' stop-color='#16402c'/>
+			<stop offset='0.5' stop-color='#2b2a52'/>
+			<stop offset='0.72' stop-color='#231a3e'/>
+			<stop offset='1' stop-color='#0c0916'/>
+		</linearGradient>
+		<linearGradient id='band1' x1='0' y1='0' x2='1' y2='0'>
+			<stop offset='0' stop-color='#2ea06a' stop-opacity='0'/>
+			<stop offset='0.22' stop-color='#57d98a' stop-opacity='0.75'/>
+			<stop offset='0.5' stop-color='#a5ecb8' stop-opacity='0.6'/>
+			<stop offset='0.78' stop-color='#3fbf7f' stop-opacity='0.5'/>
+			<stop offset='1' stop-color='#1c6a48' stop-opacity='0'/>
+		</linearGradient>
+		<linearGradient id='band2' x1='0' y1='0' x2='1' y2='0'>
+			<stop offset='0' stop-color='#1f7a5e' stop-opacity='0'/>
+			<stop offset='0.3' stop-color='#4fd0a0' stop-opacity='0.55'/>
+			<stop offset='0.6' stop-color='#8fe0c8' stop-opacity='0.4'/>
+			<stop offset='1' stop-color='#1a5c4a' stop-opacity='0'/>
+		</linearGradient>
+		<linearGradient id='rim' x1='0' y1='0' x2='1' y2='0'>
+			<stop offset='0' stop-color='#c96f2e' stop-opacity='0'/>
+			<stop offset='0.35' stop-color='#eb9a50' stop-opacity='0.85'/>
+			<stop offset='0.65' stop-color='#b3541e' stop-opacity='0.55'/>
+			<stop offset='1' stop-color='#8a3d12' stop-opacity='0'/>
+		</linearGradient>
+		<!-- organic wobble for the ribbons -->
+		<filter id='wobble' x='-30%' y='-30%' width='160%' height='160%'>
+			<feTurbulence type='fractalNoise' baseFrequency='0.004 0.009' numOctaves='2' seed='7' result='n'/>
+			<feDisplacementMap in='SourceGraphic' in2='n' scale='110'/>
+		</filter>
+		<filter id='soft8'><feGaussianBlur stdDeviation='8'/></filter>
+		<filter id='soft18'><feGaussianBlur stdDeviation='18'/></filter>
+		<filter id='soft45'><feGaussianBlur stdDeviation='45'/></filter>
+		<!-- dithering grain so the big gradients never band -->
+		<filter id='grain' x='0' y='0' width='100%' height='100%'>
+			<feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch' result='n'/>
+			<feColorMatrix in='n' type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0'/>
+		</filter>
+	</defs>
+
+	<rect width='1600' height='1000' fill='url(#sky)'/>
+
+	<!-- aurora ribbons: soft strokes bent by turbulence -->
+	<g filter='url(#wobble)'>
+		<path d='M-150,180 C 250,80 500,235 800,150 C 1100,65 1330,205 1750,125'
+			stroke='url(#band1)' stroke-width='130' fill='none'
+			filter='url(#soft45)' opacity='0.9'/>
+		<path d='M-150,330 C 300,245 540,365 870,285 C 1160,215 1390,335 1750,265'
+			stroke='url(#band2)' stroke-width='95' fill='none'
+			filter='url(#soft45)' opacity='0.65'/>
+		<path d='M-150,80 C 350,30 620,150 920,75 C 1220,5 1420,115 1750,55'
+			stroke='url(#band1)' stroke-width='70' fill='none'
+			filter='url(#soft45)' opacity='0.4'/>
+		<path d='M-150,450 C 320,400 600,480 950,420 C 1250,370 1450,450 1750,410'
+			stroke='url(#band2)' stroke-width='60' fill='none'
+			filter='url(#soft45)' opacity='0.25'/>
+	</g>
+
+	<!-- lavender haze where the aurora meets the mountains -->
+	<ellipse cx='800' cy='565' rx='950' ry='170' fill='#6a5a9e' opacity='0.32' filter='url(#soft45)'/>
+
+	<!-- mountain ridges, back to front, with a warm rim on the back ridge -->
+	<path d='M0,640 C 180,580 330,660 520,615 C 710,570 880,655 1080,605 C 1280,558 1430,635 1600,595 L1600,1000 L0,1000 Z'
+		fill='#33254f' filter='url(#soft8)'/>
+	<path d='M0,640 C 180,580 330,660 520,615 C 710,570 880,655 1080,605 C 1280,558 1430,635 1600,595'
+		stroke='url(#rim)' stroke-width='7' fill='none' filter='url(#soft8)' opacity='0.9'/>
+	<path d='M0,735 C 220,695 420,762 640,718 C 860,675 1050,752 1260,708 C 1420,675 1520,722 1600,702 L1600,1000 L0,1000 Z'
+		fill='#221735'/>
+	<path d='M0,735 C 220,695 420,762 640,718 C 860,675 1050,752 1260,708 C 1420,675 1520,722 1600,702'
+		stroke='url(#rim)' stroke-width='4' fill='none' filter='url(#soft18)' opacity='0.35'/>
+	<path d='M0,855 C 260,812 500,878 760,838 C 1020,798 1240,862 1600,822 L1600,1000 L0,1000 Z'
+		fill='#150e24'/>
+
+	<rect width='1600' height='1000' filter='url(#grain)'/>
+</svg>
