@@ -7,12 +7,14 @@
 package io.labber.kbadm.impl.pgvector;
 
 import java.sql.Connection;
-import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -172,7 +174,14 @@ public class PgVectorStoreDriverImpl extends Driver {
 	}
 
 	/**
-	 * 
+	 * Initialize the store's schema idempotently: the vector table
+	 * with its index, the document registry and chunk link tables of
+	 * the document lifecycle, and the normalized tag tables of the
+	 * import lifecycle. Existing tables and columns are left alone,
+	 * so running this over a knowledge base that predates the new
+	 * lifecycle columns only adds the missing pieces.
+	 *
+	 * @throws KBException
 	 */
 	public void initSchema() throws KBException {
 
@@ -198,6 +207,62 @@ public class PgVectorStoreDriverImpl extends Driver {
 					""", this.getVectorIndexName(), this.getFullyQualifiedTableName(), this.createIndexMethod(),
 					this.getDistanceType().index));
 		// }
+
+		this.jdbcTemplate().execute(String.format("""
+				CREATE TABLE IF NOT EXISTS %s (
+					id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+					name VARCHAR(255) NOT NULL,
+					description TEXT,
+					chunks INT,
+					total INT,
+					status VARCHAR(255),
+					reason TEXT,
+					sha256 CHAR(64),
+					tags TEXT,
+					created TIMESTAMPTZ,
+					modified TIMESTAMPTZ,
+					timestamp TIMESTAMPTZ
+				)
+				""", this.getDocumentStoreTableName()));
+
+		// The content hash and the tag list were added after the
+		// first document registries; older schemas only gain the
+		// columns, never new data.
+		this.jdbcTemplate().execute(String.format(
+			"ALTER TABLE %s ADD COLUMN IF NOT EXISTS sha256 CHAR(64)",
+			this.getDocumentStoreTableName()
+		));
+		this.jdbcTemplate().execute(String.format(
+			"ALTER TABLE %s ADD COLUMN IF NOT EXISTS tags TEXT",
+			this.getDocumentStoreTableName()
+		));
+		this.jdbcTemplate().execute(String.format(
+			"CREATE INDEX IF NOT EXISTS %s ON %s (sha256)",
+			this.getDocumentStoreTableName().replace(".", "_") + "_sha256_idx",
+			this.getDocumentStoreTableName()
+		));
+
+		this.jdbcTemplate().execute(String.format("""
+				CREATE TABLE IF NOT EXISTS %s (
+					document_id UUID REFERENCES %s(id) NOT NULL,
+					vector_id UUID REFERENCES %s(id) NOT NULL,
+					timestamp TIMESTAMPTZ
+				)
+				""", this.getDocumentChunkTableName(), this.getDocumentStoreTableName(), this.getFullyQualifiedTableName()));
+
+		this.jdbcTemplate().execute(String.format("""
+				CREATE TABLE IF NOT EXISTS %s (
+					name VARCHAR(255) PRIMARY KEY
+				)
+				""", this.getTagTableName()));
+
+		this.jdbcTemplate().execute(String.format("""
+				CREATE TABLE IF NOT EXISTS %s (
+					document_id UUID REFERENCES %s(id) NOT NULL,
+					tag VARCHAR(255) REFERENCES %s(name) NOT NULL,
+					PRIMARY KEY (document_id, tag)
+				)
+				""", this.getDocumentTagTableName(), this.getDocumentStoreTableName(), this.getTagTableName()));
 
 	}
 
@@ -308,6 +373,26 @@ public class PgVectorStoreDriverImpl extends Driver {
 	 */
 	public String getDocumentChunkTableName() {
 		return this.getSchemaName() + ".document_chunk";
+	}
+
+	/**
+	 * The fully qualified name of the tag table inside this store's
+	 * schema; every distinct tag is one row.
+	 * 
+	 * @return
+	 */
+	public String getTagTableName() {
+		return this.getSchemaName() + ".tags";
+	}
+
+	/**
+	 * The fully qualified name of the document tag link table inside
+	 * this store's schema, linking documents to their tags.
+	 * 
+	 * @return
+	 */
+	public String getDocumentTagTableName() {
+		return this.getSchemaName() + ".document_tag";
 	}
 
 	/**
@@ -614,6 +699,134 @@ public class PgVectorStoreDriverImpl extends Driver {
 	}
 
 	/**
+	 * Find one registered document by the SHA-256 hex digest of its
+	 * content, for content-level dedup, or null when no document
+	 * with that hash is registered. Uses a prepared statement with
+	 * a bound parameter.
+	 *
+	 * @param sha256 the content hash
+	 * @return
+	 * @throws KBException
+	 */
+	public Document findDocumentBySha256(
+		String sha256
+	) throws KBException {
+
+		if( (sha256 == null) || (sha256.trim().isEmpty()) ) {
+			return null;
+		}
+
+		String SQL_SELECT = "SELECT * FROM " + this.getDocumentStoreTableName() +
+			" WHERE sha256 = ? ORDER BY created DESC LIMIT 1";
+
+		try {
+
+			List<Document> documents = this.jdbcTemplate.query(
+				SQL_SELECT, 
+				new DocumentRowMapper(), 
+				sha256.trim().toLowerCase()
+			);
+
+			return documents.isEmpty() ? null : documents.get(0);
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
+	/**
+	 * Replace the tag links of a document: every tag is registered
+	 * in the store's tag table and linked to the document,
+	 * replacing the document's previous link set. Uses prepared
+	 * statements with bound parameters.
+	 *
+	 * @param document the registered document
+	 * @param tags the document's tags
+	 * @throws KBException
+	 */
+	public void saveTags(
+		Document document, 
+		Collection<String> tags
+	) throws KBException {
+
+		if( document == null ) {
+			throw new KBException("Document is invalid, skip tag save");
+		}
+
+		if( document.getId() == null ) {
+			throw new KBException("Document is invalid, skip tag save");
+		}
+
+		try {
+
+			UUID documentId = UUID.fromString(document.getId());
+
+			this.jdbcTemplate.update(
+				"DELETE FROM " + this.getDocumentTagTableName() + " WHERE document_id = ?", 
+				documentId
+			);
+
+			if( tags == null ) {
+				return;
+			}
+
+			for( String tag : tags ) {
+				if( (tag == null) || (tag.trim().isEmpty()) ) {
+					continue;
+				}
+				String name = tag.trim();
+				this.jdbcTemplate.update(
+					"INSERT INTO " + this.getTagTableName() + "(name) VALUES(?) ON CONFLICT (name) DO NOTHING", 
+					name
+				);
+				this.jdbcTemplate.update(
+					"INSERT INTO " + this.getDocumentTagTableName() + "(document_id, tag) VALUES(?, ?) ON CONFLICT DO NOTHING", 
+					documentId, 
+					name
+				);
+			}
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
+	/**
+	 * The tags linked to a registered document, in alphabetical
+	 * order. Uses a prepared statement with a bound parameter.
+	 *
+	 * @param document the registered document
+	 * @return
+	 * @throws KBException
+	 */
+	public Collection<String> getTags(
+		Document document
+	) throws KBException {
+
+		if( (document == null) || (document.getId() == null) ) {
+			return new ArrayList<String>();
+		}
+
+		String SQL_SELECT = "SELECT tag FROM " + this.getDocumentTagTableName() +
+			" WHERE document_id = ? ORDER BY tag";
+
+		try {
+
+			return this.jdbcTemplate.query(
+				SQL_SELECT, 
+				(rs, rowNum) -> rs.getString("tag"), 
+				UUID.fromString(document.getId())
+			);
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
+	/**
 	 * 
 	 * @param document
 	 * @return
@@ -672,8 +885,11 @@ public class PgVectorStoreDriverImpl extends Driver {
 
 	/**
 	 * Insert a document row into the document store, registering the
-	 * document with its validator verdict. Uses a prepared statement
-	 * with bound parameters.
+	 * document with its validator verdict. The document's own
+	 * created/modified timestamps (the file's birth and modification
+	 * times) and its ingest timestamp, content hash, and tags are
+	 * bound as they are; a missing timestamp falls back to the
+	 * current time. Uses a prepared statement with bound parameters.
 	 *
 	 * @param document
 	 * @throws KBException
@@ -695,11 +911,22 @@ public class PgVectorStoreDriverImpl extends Driver {
 		}
 
 		String SQL_INSERT = "INSERT INTO " + this.getDocumentStoreTableName() +
-			"(id, name, description, chunks, total, status, reason, created, modified, timestamp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+			"(id, name, description, chunks, total, status, reason, sha256, tags, created, modified, timestamp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 		try {
 
-			Date date = new Date(System.currentTimeMillis());
+			Timestamp now = new Timestamp(System.currentTimeMillis());
+
+			Timestamp created = (document.getCreated() != null) ? document.getCreated() : now;
+			Timestamp modified = (document.getModified() != null) ? document.getModified() : now;
+			Timestamp timestamp = (document.getTimestamp() != null) ? document.getTimestamp() : now;
+
+			String sha256 = (document.getSha256() != null) ? document.getSha256().trim().toLowerCase() : null;
+
+			String tags = null;
+			if( (document.getTags() != null) && !document.getTags().isEmpty() ) {
+				tags = String.join(",", document.getTags());
+			}
 
 			this.jdbcTemplate.update(
 				SQL_INSERT, 
@@ -710,9 +937,71 @@ public class PgVectorStoreDriverImpl extends Driver {
 				document.getTotal(), 
 				document.getStatus(), 
 				document.getReason(), 
-				date, 
-				date, 
-				date
+				sha256, 
+				tags, 
+				created, 
+				modified, 
+				timestamp
+			);
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
+	/**
+	 * Update an already registered document row in place: the
+	 * validator verdict and the import metadata, with the
+	 * created/modified/timestamp timestamps, the content hash, and
+	 * the tags bound only when the document carries them, so null
+	 * values leave the stored values alone. Uses a prepared
+	 * statement with bound parameters.
+	 *
+	 * @param document the document row to update
+	 * @throws KBException
+	 */
+	public void updateDocument(
+		Document document
+	) throws KBException {
+
+		if( document == null ) {
+			throw new KBException("Document is invalid, skip update");
+		}
+
+		if( document.getId() == null ) {
+			throw new KBException("Document is invalid, skip update");
+		}
+
+		String SQL_UPDATE = "UPDATE " + this.getDocumentStoreTableName() +
+			" SET description = ?, chunks = ?, total = ?, status = ?, reason = ?,"
+				+ " sha256 = COALESCE(?, sha256), tags = COALESCE(?, tags),"
+				+ " created = COALESCE(?, created), modified = COALESCE(?, modified),"
+				+ " timestamp = COALESCE(?, timestamp)"
+				+ " WHERE id = ?";
+
+		try {
+
+			String sha256 = (document.getSha256() != null) ? document.getSha256().trim().toLowerCase() : null;
+
+			String tags = null;
+			if( (document.getTags() != null) && !document.getTags().isEmpty() ) {
+				tags = String.join(",", document.getTags());
+			}
+
+			this.jdbcTemplate.update(
+				SQL_UPDATE, 
+				document.getDescription(), 
+				document.getChunks(), 
+				document.getTotal(), 
+				document.getStatus(), 
+				document.getReason(), 
+				sha256, 
+				tags, 
+				document.getCreated(), 
+				document.getModified(), 
+				document.getTimestamp(), 
+				UUID.fromString(document.getId())
 			);
 
 		} catch( Exception e ) {
@@ -754,7 +1043,7 @@ public class PgVectorStoreDriverImpl extends Driver {
 				SQL_INSERT, 
 				UUID.fromString(documentChunk.getDocumentId()), 
 				UUID.fromString(documentChunk.getVectorId()), 
-				new Date(System.currentTimeMillis())
+				new Timestamp(System.currentTimeMillis())
 			);
 
 		} catch( Exception e ) {
@@ -764,8 +1053,10 @@ public class PgVectorStoreDriverImpl extends Driver {
 	}
 
 	/**
-	 * Delete the document row from the document store. Uses a prepared
-	 * statement with a bound parameter.
+	 * Delete the document row from the document store, together
+	 * with its tag links: the document_tag table references the
+	 * document row, so its links go first. Uses prepared statements
+	 * with bound parameters.
 	 *
 	 * @param document
 	 * @throws KBException
@@ -785,6 +1076,11 @@ public class PgVectorStoreDriverImpl extends Driver {
 		String SQL_DELETE = "DELETE FROM " + this.getDocumentStoreTableName() + " WHERE id = ?";
 
 		try {
+
+			this.jdbcTemplate.update(
+				"DELETE FROM " + this.getDocumentTagTableName() + " WHERE document_id = ?", 
+				UUID.fromString(document.getId())
+			);
 
 			this.jdbcTemplate.update(
 				SQL_DELETE, 
