@@ -168,8 +168,10 @@ public class TestKnowledgeBase {
 
 	/**
 	 * Create the schema with a complete knowledge base: the vector
-	 * store, the document store, and the document chunk link table.
-	 * Drops any leftover schema from a previous run first.
+	 * store, the document store with the import lifecycle columns
+	 * (content hash and tags), the document chunk link table, and
+	 * the normalized tag tables. Drops any leftover schema from a
+	 * previous run first.
 	 *
 	 * @throws Exception
 	 */
@@ -199,6 +201,8 @@ public class TestKnowledgeBase {
 					+ " total INT,"
 					+ " status VARCHAR(255),"
 					+ " reason TEXT,"
+					+ " sha256 CHAR(64),"
+					+ " tags TEXT,"
 					+ " created TIMESTAMPTZ,"
 					+ " modified TIMESTAMPTZ,"
 					+ " timestamp TIMESTAMPTZ"
@@ -210,6 +214,20 @@ public class TestKnowledgeBase {
 					+ " document_id UUID REFERENCES " + this.schemaName + ".document_store(id) NOT NULL,"
 					+ " vector_id UUID REFERENCES " + this.schemaName + ".vector_store(id) NOT NULL,"
 					+ " timestamp TIMESTAMPTZ"
+					+ ")"
+			);
+
+			setup.execute(
+				"CREATE TABLE " + this.schemaName + ".tags ("
+					+ " name VARCHAR(255) PRIMARY KEY"
+					+ ")"
+			);
+
+			setup.execute(
+				"CREATE TABLE " + this.schemaName + ".document_tag ("
+					+ " document_id UUID REFERENCES " + this.schemaName + ".document_store(id) NOT NULL,"
+					+ " tag VARCHAR(255) REFERENCES " + this.schemaName + ".tags(name) NOT NULL,"
+					+ " PRIMARY KEY (document_id, tag)"
 					+ ")"
 			);
 		} finally {
