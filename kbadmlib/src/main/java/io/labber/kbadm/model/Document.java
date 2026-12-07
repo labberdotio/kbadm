@@ -6,7 +6,8 @@
 
 package io.labber.kbadm.model;
 
-import java.sql.Date;
+import java.sql.Timestamp;
+import java.util.List;
 
 /**
  * 
@@ -26,9 +27,18 @@ public class Document {
 	protected String status;
 	protected String reason;
 
-	protected Date created;
-	protected Date modified;
-	protected Date timestamp;
+	// The file's own timestamps: created is the file birth time and
+	// modified its last modification time; timestamp is when the
+	// document was ingested (or last verified).
+	protected Timestamp created;
+	protected Timestamp modified;
+	protected Timestamp timestamp;
+
+	// The SHA-256 hex digest of the document's content, for
+	// content-level dedup, and the document's tags, derived from
+	// its import path.
+	protected String sha256;
+	protected List<String> tags;
 
 	/**
 	 * 
@@ -146,7 +156,7 @@ public class Document {
 	 * 
 	 * @return
 	 */
-	public Date getCreated() {
+	public Timestamp getCreated() {
 		return created;
 	}
 
@@ -154,7 +164,7 @@ public class Document {
 	 * 
 	 * @param created
 	 */
-	public void setCreated(Date created) {
+	public void setCreated(Timestamp created) {
 		this.created = created;
 	}
 
@@ -162,7 +172,7 @@ public class Document {
 	 * 
 	 * @return
 	 */
-	public Date getModified() {
+	public Timestamp getModified() {
 		return modified;
 	}
 
@@ -170,7 +180,7 @@ public class Document {
 	 * 
 	 * @param modified
 	 */
-	public void setModified(Date modified) {
+	public void setModified(Timestamp modified) {
 		this.modified = modified;
 	}
 
@@ -178,7 +188,7 @@ public class Document {
 	 * 
 	 * @return
 	 */
-	public Date getTimestamp() {
+	public Timestamp getTimestamp() {
 		return timestamp;
 	}
 
@@ -186,8 +196,40 @@ public class Document {
 	 * 
 	 * @param timestamp
 	 */
-	public void setTimestamp(Date timestamp) {
+	public void setTimestamp(Timestamp timestamp) {
 		this.timestamp = timestamp;
+	}
+
+	/**
+	 * 
+	 * @return
+	 */
+	public String getSha256() {
+		return sha256;
+	}
+
+	/**
+	 * 
+	 * @param sha256
+	 */
+	public void setSha256(String sha256) {
+		this.sha256 = sha256;
+	}
+
+	/**
+	 * 
+	 * @return
+	 */
+	public List<String> getTags() {
+		return tags;
+	}
+
+	/**
+	 * 
+	 * @param tags
+	 */
+	public void setTags(List<String> tags) {
+		this.tags = tags;
 	}
 
 	/**
@@ -265,7 +307,7 @@ public class Document {
 	 * @param created
 	 * @return
 	 */
-	public Document withCreated(Date created) {
+	public Document withCreated(Timestamp created) {
 		this.created = created;
 		return this;
 	}
@@ -275,7 +317,7 @@ public class Document {
 	 * @param modified
 	 * @return
 	 */
-	public Document withModified(Date modified) {
+	public Document withModified(Timestamp modified) {
 		this.modified = modified;
 		return this;
 	}
@@ -285,8 +327,28 @@ public class Document {
 	 * @param timestamp
 	 * @return
 	 */
-	public Document withTimestamp(Date timestamp) {
+	public Document withTimestamp(Timestamp timestamp) {
 		this.timestamp = timestamp;
+		return this;
+	}
+
+	/**
+	 * 
+	 * @param sha256
+	 * @return
+	 */
+	public Document withSha256(String sha256) {
+		this.sha256 = sha256;
+		return this;
+	}
+
+	/**
+	 * 
+	 * @param tags
+	 * @return
+	 */
+	public Document withTags(List<String> tags) {
+		this.tags = tags;
 		return this;
 	}
 
