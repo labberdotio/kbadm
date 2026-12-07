@@ -7,6 +7,7 @@ import FilesApp from './FilesApp';
 import NotesApp from './NotesApp';
 import TerminalApp from './TerminalApp';
 import AgentApp from './AgentApp';
+import CalendarApp from './CalendarApp';
 import SettingsApp from './SettingsApp';
 import GuideApp from './GuideApp';
 import aurora from '../assets/wallpapers/aurora.svg';
@@ -52,6 +53,12 @@ export const APPS = {
 		component: AgentApp,
 	},
 
+	calendar: {
+		label: 'Calendar',
+		icon: { glyph: '📅', tone: 'red' },
+		component: CalendarApp,
+	},
+
 	settings: {
 		label: 'Settings',
 		icon: { glyph: '⚙️', tone: 'grey' },
@@ -66,7 +73,7 @@ export const APPS = {
 
 };
 
-export const APP_ORDER = ['files', 'notes', 'terminal', 'agent', 'settings', 'guide'];
+export const APP_ORDER = ['files', 'notes', 'terminal', 'agent', 'calendar', 'settings', 'guide'];
 
 export const WALLPAPERS = [
 	{ id: 'aurora', label: 'Aurora', url: aurora },
