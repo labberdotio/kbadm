@@ -16,6 +16,7 @@ import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import io.labber.kbadm.chat.ChatService;
 import io.labber.kbadm.config.Config;
 import io.labber.kbadm.config.ConfigLoader;
 import io.labber.kbadm.config.KnowledgebaseConfig;
@@ -103,7 +104,10 @@ public class KBService {
 
 			ChatResponse response = driver.chatClient().prompt()
 				.advisors(QuestionAnswerAdvisor.builder(
-					driver.vectorStore()).build()
+					driver.vectorStore()).searchRequest(
+						SearchRequest.builder()
+						.topK(ChatService.KB_SEARCH_TOP_K).build()
+					).build()
 				)
 				.user(
 					question.question()

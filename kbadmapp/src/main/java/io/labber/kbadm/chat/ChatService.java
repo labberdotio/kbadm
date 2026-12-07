@@ -17,6 +17,7 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.content.Media;
+import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +50,11 @@ public class ChatService {
 	public static final int KB_ADVISOR_ORDER = 3;
 	public static final int SUGG_ADVISOR_ORDER = 99;
 	public static final int LOG_ADVISOR_ORDER = 100;
+
+	// The RAG advisor retrieves more chunks than its default of 4;
+	// the extra context noticeably improves answers from larger
+	// knowledge bases.
+	public static final int KB_SEARCH_TOP_K = 8;
 
 	protected ChatClient chatClient = null;
 	protected VectorStore vectorStore = null;
@@ -159,6 +165,9 @@ public class ChatService {
 
 		QuestionAnswerAdvisor vectorStoreAdvisor = QuestionAnswerAdvisor.builder(
 			this.vectorStore()
+		)
+		.searchRequest(
+			SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
 		)
 		.order(KB_ADVISOR_ORDER)
 		.build();
@@ -1187,6 +1196,9 @@ public class ChatService {
 		try {
 			return QuestionAnswerAdvisor.builder(
 				this.driverFor(kb).vectorStore()
+			)
+			.searchRequest(
+				SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
 			)
 			.order(KB_ADVISOR_ORDER)
 			.build();
