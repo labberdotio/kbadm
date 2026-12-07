@@ -1,0 +1,1335 @@
+/*
+ * Copyright (c) 2026, John Grundback
+ * All rights reserved.
+ *
+ * KBOS - the knowledge base operating system. Dark, blurry, rounded:
+ * the shell mimics the reference desktop, the apps stay minimal.
+ */
+
+/* Ubuntu Mono, self-hosted (Copyright 2011 Canonical Ltd.,
+ * Ubuntu Font Licence 1.0 - see assets/fonts/LICENCE.txt) */
+@font-face {
+	font-family: "Ubuntu Mono";
+	src: url('../assets/fonts/UbuntuMono-Regular.ttf') format('truetype');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Ubuntu Mono";
+	src: url('../assets/fonts/UbuntuMono-Italic.ttf') format('truetype');
+	font-weight: 400;
+	font-style: italic;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Ubuntu Mono";
+	src: url('../assets/fonts/UbuntuMono-Bold.ttf') format('truetype');
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Ubuntu Mono";
+	src: url('../assets/fonts/UbuntuMono-BoldItalic.ttf') format('truetype');
+	font-weight: 700;
+	font-style: italic;
+	font-display: swap;
+}
+
+/* Ubuntu proper - the proportional companion of Ubuntu Mono, and
+ * the whole OS's default face now (same licence, same folder; the
+ * woff2 files come from the fontsource packaging of the Ubuntu
+ * font family) */
+
+@font-face {
+	font-family: "Ubuntu";
+	src: url('../assets/fonts/Ubuntu-Regular.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Ubuntu";
+	src: url('../assets/fonts/Ubuntu-RegularItalic.woff2') format('woff2');
+	font-weight: 400;
+	font-style: italic;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Ubuntu";
+	src: url('../assets/fonts/Ubuntu-Medium.woff2') format('woff2');
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Ubuntu";
+	src: url('../assets/fonts/Ubuntu-MediumItalic.woff2') format('woff2');
+	font-weight: 500;
+	font-style: italic;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Ubuntu";
+	src: url('../assets/fonts/Ubuntu-Bold.woff2') format('woff2');
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Ubuntu";
+	src: url('../assets/fonts/Ubuntu-BoldItalic.woff2') format('woff2');
+	font-weight: 700;
+	font-style: italic;
+	font-display: swap;
+}
+
+:root {
+	--accent: #a78bfa;
+	--accent-soft: rgba(167, 139, 250, 0.18);
+	--bg: #1d1d1d;
+	/* window background: the Yaru dark content grey, sampled from
+	   colors3.png (#343434 content, #2c2c2c header, #2f2f2f sidebar) */
+	--panel: #343434;
+	--panel-solid: #343434;
+	--border: rgba(255, 255, 255, 0.09);
+	--text: #ffffff;
+	--text-dim: #a3a3a3;
+	--text-faint: #6e6e6e;
+	--menubar-h: 30px;
+	--radius: 12px;
+	--font: "Ubuntu", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+	--mono: "Ubuntu Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+/* the opencode "Build" purple, sampled from the TUI screenshot;
+   ubuntu is the stock Ubuntu orange, sampled from colors3.png */
+body[data-accent="ubuntu"] { --accent: #e95420; --accent-soft: rgba(233, 84, 32, 0.18); }
+body[data-accent="magenta"] { --accent: #b300b3; --accent-soft: rgba(179, 0, 179, 0.18); }
+body[data-accent="teal"]  { --accent: #2dd4bf; --accent-soft: rgba(45, 212, 191, 0.16); }
+body[data-accent="amber"] { --accent: #fbbf24; --accent-soft: rgba(251, 191, 36, 0.16); }
+body[data-accent="rose"]  { --accent: #fb7185; --accent-soft: rgba(251, 113, 133, 0.16); }
+
+* {
+	box-sizing: border-box;
+}
+
+html, body, #root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+
+body {
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--font);
+	font-size: 14px;
+	-webkit-font-smoothing: antialiased;
+	user-select: none;
+}
+
+button {
+	font-family: inherit;
+	font-size: 14px;
+	color: inherit;
+}
+
+/* ==================================================================
+ * Wallpapers
+ * ================================================================== */
+
+.desktop,
+.boot {
+	position: fixed;
+	inset: 0;
+}
+
+/* The wallpapers are bundled SVG scenes; a plain gradient stands in
+ * until the effect has published the chosen scene's URL. */
+.desktop,
+.boot {
+	background:
+		var(--wallpaper-url, none),
+		radial-gradient(120% 80% at 20% 0%, rgba(46, 160, 110, 0.35) 0%, transparent 55%),
+		linear-gradient(180deg, #10241c 0%, #1a1430 55%, #0b0b10 100%);
+	background-size: cover;
+	background-position: center;
+	background-repeat: no-repeat;
+}
+
+/* ==================================================================
+ * Boot screen
+ * ================================================================== */
+
+.boot {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	cursor: default;
+}
+
+.boot-clock {
+	font-size: 110px;
+	font-weight: 200;
+	letter-spacing: 2px;
+	color: rgba(255, 255, 255, 0.92);
+	text-shadow: 0 2px 30px rgba(0, 0, 0, 0.4);
+}
+
+.boot-date {
+	margin-top: 6px;
+	font-size: 17px;
+	color: rgba(255, 255, 255, 0.75);
+}
+
+.boot-seed {
+	margin-top: 26px;
+	padding: 6px 14px;
+	border-radius: 999px;
+	background: rgba(0, 0, 0, 0.35);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	font-family: var(--mono);
+	font-size: 12px;
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.boot-seed-star {
+	color: var(--accent);
+	margin-right: 4px;
+}
+
+.boot-hint {
+	position: absolute;
+	bottom: 48px;
+	font-size: 13px;
+	color: rgba(255, 255, 255, 0.55);
+	animation: boot-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes boot-pulse {
+	0%, 100% { opacity: 0.45; }
+	50% { opacity: 0.9; }
+}
+
+/* ==================================================================
+ * Desktop layer: menu bar, icons, dock
+ * ================================================================== */
+
+.desktop-layer {
+	position: absolute;
+	inset: 0;
+}
+
+/* ---- menu bar ---- */
+
+.menubar {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: var(--menubar-h);
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 0 12px;
+	background: rgba(12, 12, 17, 0.72);
+	backdrop-filter: blur(18px);
+	border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+	font-size: 14px;
+	z-index: 500;
+}
+
+.menubar-logo {
+	color: var(--accent);
+	font-size: 13px;
+}
+
+.menubar-os {
+	font-weight: 700;
+	letter-spacing: 0.3px;
+}
+
+.menubar-app {
+	color: var(--text-dim);
+}
+
+.menubar-spacer {
+	flex: 1;
+}
+
+.menubar-search {
+	background: none;
+	border: none;
+	color: var(--text-dim);
+	cursor: pointer;
+	padding: 2px 4px;
+	border-radius: 6px;
+}
+
+.menubar-search:hover {
+	color: var(--text);
+	background: rgba(255, 255, 255, 0.08);
+}
+
+.menubar-pill {
+	padding: 2px 10px;
+	border-radius: 999px;
+	border: 1px solid var(--accent);
+	background: var(--accent-soft);
+	color: var(--accent);
+	font-family: var(--mono);
+	font-size: 11px;
+	max-width: 180px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.menubar-pill.demo {
+	border-color: #fbbf24;
+	color: #fbbf24;
+	background: rgba(251, 191, 36, 0.12);
+}
+
+.menubar-clock {
+	color: var(--text);
+	font-variant-numeric: tabular-nums;
+	min-width: 150px;
+	text-align: right;
+}
+
+/* ---- desktop icons ---- */
+
+.desktop-icons {
+	position: absolute;
+	top: calc(var(--menubar-h) + 14px);
+	left: 10px;
+	bottom: 110px;
+	width: 92px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	overflow-y: auto;
+	scrollbar-width: none;
+	z-index: 1;
+}
+
+.desktop-icons::-webkit-scrollbar {
+	display: none;
+}
+
+.desktop-divider {
+	height: 1px;
+	margin: 6px 8px;
+	background: rgba(255, 255, 255, 0.14);
+}
+
+.desktop-icon {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 2px;
+	border-radius: 10px;
+	cursor: default;
+}
+
+.desktop-icon:hover {
+	background: rgba(255, 255, 255, 0.07);
+}
+
+.desktop-icon-label {
+	font-size: 11px;
+	color: #fff;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+	text-align: center;
+	line-height: 1.2;
+	max-width: 88px;
+	overflow-wrap: anywhere;
+}
+
+/* ---- icon tiles ---- */
+
+.icon-tile {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	/* The glyph rides its font's baseline inside the line box; with
+	   the default line height the emoji and text glyphs sit visibly
+	   off-center in the tile. A line box of exactly 1em hugs the
+	   glyph so the flex centering centers what is actually painted. */
+	line-height: 1;
+	color: #fff;
+	border-radius: 22%;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+	flex: none;
+}
+
+.icon-desktop { width: 44px; height: 44px; font-size: 31px; }
+.icon-dock    { width: 36px; height: 36px; font-size: 25px; }
+.icon-title   { width: 16px; height: 16px; font-size: 11px; border-radius: 4px; box-shadow: none; }
+.icon-small   { width: 22px; height: 22px; font-size: 14px; }
+
+.tile-charcoal { background: linear-gradient(160deg, #3f3f42, #232326); }
+.tile-blue   { background: linear-gradient(160deg, #5aa7f0, #2f6fd0); }
+.tile-accent { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 70%, #ffffff), var(--accent)); }
+.tile-slate  { background: linear-gradient(160deg, #3a3f4d, #22252f); }
+.tile-grey   { background: linear-gradient(160deg, #9aa0ac, #6a707c); }
+.tile-indigo { background: linear-gradient(160deg, #7d8ef2, #4c5ad0); }
+.tile-drive  { background: linear-gradient(160deg, #55565c, #35363c); }
+
+/* ---- dock ---- */
+
+.dock {
+	position: absolute;
+	bottom: 12px;
+	left: 50%;
+	transform: translateX(-50%);
+	display: flex;
+	gap: 10px;
+	padding: 8px 12px;
+	border-radius: 18px;
+	background: rgba(28, 28, 36, 0.55);
+	backdrop-filter: blur(22px);
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+	z-index: 400;
+}
+
+.dock-item {
+	position: relative;
+	background: none;
+	border: none;
+	padding: 0;
+	cursor: pointer;
+	transition: transform 0.12s ease;
+}
+
+.dock-item:hover {
+	transform: translateY(-4px) scale(1.08);
+}
+
+.dock-dot {
+	position: absolute;
+	bottom: -6px;
+	left: 50%;
+	transform: translateX(-50%);
+	width: 4px;
+	height: 4px;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.85);
+}
+
+/* ---- context menu ---- */
+
+.menu-scrim {
+	position: fixed;
+	inset: 0;
+	z-index: 600;
+}
+
+.context-menu {
+	position: fixed;
+	z-index: 601;
+	min-width: 200px;
+	padding: 5px;
+	border-radius: 10px;
+	background: rgba(24, 24, 31, 0.96);
+	backdrop-filter: blur(20px);
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+	display: flex;
+	flex-direction: column;
+}
+
+.context-menu button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	background: none;
+	border: none;
+	text-align: left;
+	padding: 7px 10px;
+	border-radius: 6px;
+	font-size: 14px;
+	cursor: pointer;
+	color: var(--text);
+}
+
+.context-menu button:hover {
+	background: var(--accent-soft);
+}
+
+.context-shortcut {
+	color: var(--text-faint);
+	font-size: 11.5px;
+}
+
+.context-menu-title {
+	padding: 7px 10px 5px;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--text-dim);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 240px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+	margin-bottom: 4px;
+}
+
+/* ==================================================================
+ * Notifications
+ * ================================================================== */
+
+.notifications {
+	position: fixed;
+	top: calc(var(--menubar-h) + 10px);
+	right: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	z-index: 700;
+	max-width: 340px;
+}
+
+.notification {
+	padding: 11px 14px;
+	border-radius: 10px;
+	background: rgba(20, 20, 27, 0.94);
+	backdrop-filter: blur(18px);
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+	cursor: pointer;
+	animation: notify-in 0.25s ease;
+}
+
+@keyframes notify-in {
+	from { transform: translateX(30px); opacity: 0; }
+	to   { transform: translateX(0); opacity: 1; }
+}
+
+.notification-title {
+	font-weight: 600;
+	font-size: 13px;
+	margin-bottom: 3px;
+}
+
+.notification-body {
+	font-size: 12.5px;
+	color: var(--text-dim);
+	line-height: 1.45;
+	user-select: text;
+}
+
+/* ==================================================================
+ * Windows
+ * ================================================================== */
+
+.window {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	border-radius: var(--radius);
+	background: var(--panel);
+	backdrop-filter: blur(24px);
+	border: 1px solid var(--border);
+	box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+	overflow: hidden;
+}
+
+.window.maximized {
+	border-radius: 0;
+}
+
+.titlebar {
+	height: 38px;
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0 8px 0 12px;
+	/* macOS terminal titlebar grey, sampled from colors1/colors2 */
+	background: #2b2d2f;
+	border-bottom: 1px solid var(--border);
+	cursor: default;
+	touch-action: none;
+}
+
+.title {
+	flex: 1;
+	font-size: 12.5px;
+	font-weight: 700;
+	color: var(--text-dim);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.traffic {
+	display: flex;
+	gap: 2px;
+}
+
+.traffic-btn {
+	/* equal width/height so the rounded hover highlight is square */
+	width: 24px;
+	height: 24px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: none;
+	border: none;
+	border-radius: 6px;
+	color: var(--text-dim);
+	/* bolder, slightly larger window-control glyphs */
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.traffic-btn:hover {
+	background: rgba(255, 255, 255, 0.1);
+	color: var(--text);
+}
+
+.traffic-btn.close:hover {
+	background: #e5484d;
+	color: #fff;
+}
+
+.window-body {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.resize-handle {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: 16px;
+	height: 16px;
+	cursor: nwse-resize;
+	touch-action: none;
+}
+
+/* generic app scaffolding */
+
+.app {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.app button {
+	cursor: pointer;
+}
+
+.app button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+/* ==================================================================
+ * Files app
+ * ================================================================== */
+
+.files {
+	flex-direction: row;
+}
+
+.files-sidebar {
+	width: 190px;
+	flex: none;
+	border-right: 1px solid var(--border);
+	padding: 10px 8px;
+	overflow-y: auto;
+	background: rgba(0, 0, 0, 0.18);
+}
+
+.files-sidebar-title {
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.8px;
+	color: var(--text-faint);
+	padding: 4px 8px 8px;
+}
+
+.files-kb {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	background: none;
+	border: none;
+	border-radius: 8px;
+	padding: 7px 8px;
+	font-size: 13px;
+	color: var(--text-dim);
+	text-align: left;
+}
+
+.files-kb:hover {
+	background: rgba(255, 255, 255, 0.06);
+}
+
+.files-kb.active {
+	background: var(--accent-soft);
+	color: var(--text);
+}
+
+.files-kb-icon {
+	width: 15px;
+	height: 15px;
+	flex: none;
+}
+
+.files-kb-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.files-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.files-toolbar {
+	flex: none;
+	display: flex;
+	gap: 6px;
+	padding: 8px 10px;
+	border-bottom: 1px solid var(--border);
+}
+
+.files-toolbar button,
+.notes-toolbar button {
+	background: rgba(255, 255, 255, 0.07);
+	border: 1px solid var(--border);
+	border-radius: 7px;
+	padding: 5px 12px;
+	font-size: 14px;
+	color: var(--text);
+}
+
+.files-toolbar button:hover:not(:disabled),
+.notes-toolbar button:hover:not(:disabled) {
+	background: rgba(255, 255, 255, 0.12);
+}
+
+.files-toolbar button.primary,
+.notes-toolbar button.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: #14121a;
+	font-weight: 600;
+}
+
+.files-toolbar-spacer,
+.notes-toolbar-spacer {
+	flex: 1;
+}
+
+.files-grid {
+	flex: 1;
+	overflow-y: auto;
+	display: flex;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	gap: 10px;
+	padding: 14px;
+	user-select: none;
+}
+
+.files-doc {
+	width: 128px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 3px;
+	padding: 12px 8px 10px;
+	border-radius: 10px;
+	border: 1px solid transparent;
+	cursor: default;
+	text-align: center;
+}
+
+.files-doc:hover {
+	background: rgba(255, 255, 255, 0.05);
+}
+
+.files-doc.selected {
+	background: var(--accent-soft);
+	border-color: var(--accent);
+}
+
+.files-doc-icon {
+	font-size: 30px;
+}
+
+.files-doc-name {
+	font-size: 12px;
+	font-weight: 600;
+	max-width: 112px;
+	overflow-wrap: anywhere;
+	line-height: 1.3;
+}
+
+.files-doc-meta {
+	font-size: 10.5px;
+	color: var(--text-faint);
+}
+
+.files-doc-status {
+	font-size: 10px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	margin-top: 2px;
+}
+
+.files-doc-status.ok    { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
+.files-doc-status.warn  { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+.files-doc-status.bad   { background: rgba(229, 72, 77, 0.15); color: #f87171; }
+.files-doc-status.muted { background: rgba(255, 255, 255, 0.08); color: var(--text-faint); }
+
+.files-empty,
+.files-error {
+	width: 100%;
+	text-align: center;
+	color: var(--text-faint);
+	padding: 40px 20px;
+	font-size: 13px;
+}
+
+.files-error {
+	color: #f87171;
+}
+
+.files-footer,
+.notes-footer,
+.terminal-footer {
+	flex: none;
+	padding: 5px 12px;
+	font-size: 11px;
+	color: var(--text-faint);
+	border-top: 1px solid var(--border);
+}
+
+/* ==================================================================
+ * Notes app
+ * ================================================================== */
+
+.notes-toolbar {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-bottom: 1px solid var(--border);
+}
+
+.notes-status {
+	font-size: 11.5px;
+	padding: 2px 9px;
+	border-radius: 999px;
+}
+
+.notes-status.ok   { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
+.notes-status.warn { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+
+.notes-editor {
+	flex: 1;
+	min-height: 0;
+	resize: none;
+	border: none;
+	outline: none;
+	background: transparent;
+	color: var(--text);
+	font-family: var(--mono);
+	font-size: 15px;
+	line-height: 1.6;
+	padding: 14px 16px;
+	user-select: text;
+}
+
+.notes-loading,
+.notes-error {
+	padding: 30px;
+	text-align: center;
+	color: var(--text-faint);
+}
+
+.notes-error {
+	color: #f87171;
+}
+
+/* ==================================================================
+ * Terminal app
+ * ================================================================== */
+
+.terminal {
+	/* terminal window body and text, sampled from colors1.png */
+	background: #2a2a2a;
+	color: #ebeff6;
+	font-family: var(--mono);
+	/* Ubuntu Mono runs small at a given px size; 16px matches
+	   the user's Terminal.app setup */
+	font-size: 16px;
+}
+
+.terminal-scroll {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 12px 14px;
+	user-select: text;
+}
+
+.term-line {
+	white-space: pre-wrap;
+	line-height: 1.55;
+}
+
+.term-quote {
+	border-left: 2px solid var(--accent);
+	color: var(--text-dim);
+	padding-left: 10px;
+	margin: 4px 0;
+	white-space: pre-wrap;
+	line-height: 1.55;
+}
+
+.term-output {
+	margin: 0;
+	font-family: inherit;
+	font-size: inherit;
+	color: #ebeff6;
+	white-space: pre-wrap;
+	line-height: 1.55;
+}
+
+.term-user {
+	margin-top: 10px;
+	color: var(--text);
+}
+
+.term-prompt {
+	color: var(--accent);
+}
+
+.term-answer {
+	margin-top: 6px;
+	color: var(--text);
+}
+
+.term-answer code,
+.term-reasoning code {
+	background: rgba(255, 255, 255, 0.09);
+	padding: 0 5px;
+	border-radius: 4px;
+}
+
+.term-reasoning {
+	margin-top: 8px;
+	color: var(--text-faint);
+	font-style: italic;
+	border-left: 2px solid rgba(255, 255, 255, 0.12);
+	padding-left: 10px;
+}
+
+.term-reasoning-label {
+	font-size: 10.5px;
+	text-transform: uppercase;
+	letter-spacing: 1px;
+	font-style: normal;
+	margin-bottom: 2px;
+}
+
+.term-error {
+	color: #f87171;
+	margin-top: 6px;
+}
+
+.term-cursor {
+	display: inline-block;
+	animation: boot-pulse 1s linear infinite;
+	color: var(--accent);
+}
+
+.terminal-input-row {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border-top: 1px solid var(--border);
+}
+
+.terminal-input {
+	flex: 1;
+	min-width: 0;
+	background: none;
+	border: none;
+	outline: none;
+	color: var(--text);
+	font-family: var(--mono);
+	font-size: 16px;
+	user-select: text;
+}
+
+.terminal-kb {
+	flex: none;
+	background: rgba(255, 255, 255, 0.07);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	color: var(--text-dim);
+	font-family: var(--mono);
+	font-size: 11px;
+	padding: 3px 6px;
+	max-width: 140px;
+}
+
+/* ==================================================================
+ * Settings app
+ * ================================================================== */
+
+.settings {
+	padding: 18px 22px;
+	overflow-y: auto;
+	user-select: text;
+}
+
+.settings h2 {
+	margin: 0 0 4px;
+	font-size: 19px;
+}
+
+.settings h3 {
+	margin: 22px 0 10px;
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 1px;
+	color: var(--text-faint);
+}
+
+.settings-note {
+	margin: 0;
+	color: var(--text-dim);
+	font-size: 13px;
+}
+
+.settings-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.settings-row label {
+	color: var(--text-dim);
+	font-size: 13px;
+}
+
+.settings-row select {
+	background: rgba(255, 255, 255, 0.07);
+	border: 1px solid var(--border);
+	border-radius: 7px;
+	color: var(--text);
+	padding: 5px 8px;
+	font-family: inherit;
+}
+
+.settings-hint {
+	color: var(--text-faint);
+	font-size: 12px;
+}
+
+.settings-wallpapers {
+	display: flex;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.settings-wallpaper {
+	width: 120px;
+	height: 68px;
+	border-radius: 10px;
+	border: 2px solid transparent;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 600;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+	display: flex;
+	align-items: flex-end;
+	padding: 8px;
+	cursor: pointer;
+	background-size: cover;
+	background-position: center;
+}
+
+.settings-wallpaper.active {
+	border-color: var(--accent);
+}
+
+.settings-accents {
+	display: flex;
+	gap: 10px;
+}
+
+.settings-accent {
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	border: 2px solid transparent;
+	cursor: pointer;
+}
+
+.settings-accent.active {
+	border-color: #fff;
+}
+
+.accent-dot-ubuntu { background: #e95420; }
+.accent-dot-violet { background: #a78bfa; }
+.accent-dot-magenta { background: #b300b3; }
+.accent-dot-teal   { background: #2dd4bf; }
+.accent-dot-amber  { background: #fbbf24; }
+.accent-dot-rose   { background: #fb7185; }
+
+.settings-kbs {
+	border-collapse: collapse;
+	width: 100%;
+	font-size: 12.5px;
+}
+
+.settings-kbs th {
+	text-align: left;
+	color: var(--text-faint);
+	font-weight: 500;
+	padding: 5px 10px 5px 0;
+	border-bottom: 1px solid var(--border);
+}
+
+.settings-kbs td {
+	padding: 6px 10px 6px 0;
+	color: var(--text-dim);
+	border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+	font-family: var(--mono);
+	font-size: 11.5px;
+}
+
+.settings-kbs td:first-child {
+	color: var(--text);
+	font-family: var(--font);
+	font-size: 12.5px;
+}
+
+/* ==================================================================
+ * Guide app
+ * ================================================================== */
+
+.guide {
+	flex-direction: row;
+}
+
+.guide-sidebar {
+	width: 160px;
+	flex: none;
+	border-right: 1px solid var(--border);
+	padding: 10px 8px;
+	background: rgba(0, 0, 0, 0.18);
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.guide-page-button {
+	background: none;
+	border: none;
+	text-align: left;
+	padding: 7px 10px;
+	border-radius: 7px;
+	font-size: 14px;
+	color: var(--text-dim);
+}
+
+.guide-page-button:hover {
+	background: rgba(255, 255, 255, 0.06);
+}
+
+.guide-page-button.active {
+	background: var(--accent-soft);
+	color: var(--text);
+	font-weight: 600;
+}
+
+.guide-content {
+	flex: 1;
+	min-width: 0;
+	overflow-y: auto;
+	padding: 20px 26px;
+	line-height: 1.6;
+	user-select: text;
+}
+
+.guide-content h2 {
+	margin: 0 0 10px;
+	font-size: 21px;
+}
+
+.guide-content h4 {
+	margin: 18px 0 6px;
+}
+
+.guide-content p {
+	margin: 8px 0;
+	color: var(--text-dim);
+}
+
+.guide-content ul {
+	margin: 8px 0;
+	padding-left: 20px;
+	color: var(--text-dim);
+}
+
+.guide-content li {
+	margin: 5px 0;
+}
+
+.guide-content code {
+	background: rgba(255, 255, 255, 0.09);
+	padding: 1px 6px;
+	border-radius: 4px;
+	font-family: var(--mono);
+	font-size: 12px;
+}
+
+.guide-content kbd {
+	background: rgba(255, 255, 255, 0.1);
+	border: 1px solid rgba(255, 255, 255, 0.15);
+	border-bottom-width: 2px;
+	border-radius: 5px;
+	padding: 0 6px;
+	font-family: var(--mono);
+	font-size: 11.5px;
+}
+
+.guide-callout {
+	background: rgba(251, 191, 36, 0.07);
+	border: 1px solid rgba(251, 191, 36, 0.3);
+	border-radius: 10px;
+	padding: 12px 16px;
+	margin: 14px 0;
+	color: var(--text-dim);
+	font-size: 13px;
+}
+
+.guide-callout strong {
+	color: #fbbf24;
+}
+
+/* ==================================================================
+ * Launcher
+ * ================================================================== */
+
+.launcher-scrim {
+	position: fixed;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.35);
+	backdrop-filter: blur(6px);
+	z-index: 800;
+	display: flex;
+	justify-content: center;
+	padding-top: 16vh;
+}
+
+.launcher {
+	width: 560px;
+	max-width: calc(100vw - 40px);
+	max-height: 60vh;
+	display: flex;
+	flex-direction: column;
+	border-radius: 14px;
+	background: rgba(22, 22, 29, 0.97);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+	overflow: hidden;
+}
+
+.launcher-input {
+	flex: none;
+	background: none;
+	border: none;
+	outline: none;
+	border-bottom: 1px solid var(--border);
+	color: var(--text);
+	font-size: 16px;
+	padding: 15px 18px;
+	font-family: var(--font);
+}
+
+.launcher-input::placeholder {
+	color: var(--text-faint);
+}
+
+.launcher-list {
+	overflow-y: auto;
+	padding: 6px;
+}
+
+.launcher-empty {
+	padding: 18px;
+	text-align: center;
+	color: var(--text-faint);
+	font-size: 13px;
+}
+
+.launcher-hit {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	background: none;
+	border: none;
+	border-radius: 8px;
+	padding: 8px 10px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.launcher-hit.active {
+	background: var(--accent-soft);
+}
+
+.launcher-hit-label {
+	font-size: 13.5px;
+	font-weight: 600;
+}
+
+.launcher-hit-hint {
+	margin-left: auto;
+	font-size: 11.5px;
+	color: var(--text-faint);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	max-width: 55%;
+}

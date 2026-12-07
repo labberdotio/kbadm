@@ -1,0 +1,184 @@
+//
+// Copyright (c) 2026, John Grundback
+// All rights reserved.
+//
+
+// API client for the kbadm backend. The Spring app serves KBOS under
+// its context path (/llm/kbos/), so every call hangs off /llm; the dev
+// server proxies the same paths to a local backend on :8080.
+
+export const API_ROOT = '/llm';
+
+// A hung backend (proxy timeouts, sleeping laptops) must not wedge
+// the OS: every call gives up after a few seconds so the caller can
+// surface the failure instead of waiting forever.
+const REQUEST_TIMEOUT_MS = 6000;
+
+async function json(
+	path,
+	init
+) {
+
+	const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+	const res = await fetch(
+		API_ROOT + path,
+		init ? { ...init, signal: timeout } : { signal: timeout }
+	);
+
+	if( !res.ok ) {
+		let detail = res.statusText;
+		try {
+			const body = await res.json();
+			detail = body.message || body.error || detail;
+		} catch( e ) {
+			// non-JSON error body; keep the status text
+		}
+		throw new Error(detail);
+	}
+
+	if( res.status === 204 ) {
+		return null;
+	}
+
+	return res.json();
+
+}
+
+const enc = encodeURIComponent;
+
+export const api = {
+
+	// GET /api/kbs - the configured knowledge bases
+	listKbs: () => json('/api/kbs'),
+
+	// GET /api/kbs/{kb}/documents - registered documents, newest first
+	listDocuments: (kb) => json(`/api/kbs/${enc(kb)}/documents`),
+
+	// GET /api/kbs/{kb}/documents/{id} - document text + verdict
+	getDocument: (kb, id) => json(`/api/kbs/${enc(kb)}/documents/${enc(id)}`),
+
+	// PUT /api/kbs/{kb}/documents/{id} - save edited text through the
+	// document lifecycle
+	saveDocument: (kb, id, text) => json(
+		`/api/kbs/${enc(kb)}/documents/${enc(id)}`,
+		{
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ text }),
+		}
+	),
+
+	// DELETE /api/kbs/{kb}/documents/{id}
+	deleteDocument: (kb, id) => json(
+		`/api/kbs/${enc(kb)}/documents/${enc(id)}`,
+		{ method: 'DELETE' }
+	),
+
+};
+
+/**
+ * Pull the text delta out of a chat event payload: the server sends a
+ * ChatTypeResponse JSON ({delta, content, ...}); be lenient about raw
+ * strings and the chat-id event's plain UUID.
+ */
+export function eventText(
+	data
+) {
+
+	try {
+		const parsed = JSON.parse(data);
+		if( typeof parsed === 'object' && parsed !== null ) {
+			return parsed.delta ?? parsed.content ?? '';
+		}
+		return String(parsed);
+	} catch( e ) {
+		return data;
+	}
+
+}
+
+/**
+ * POST the streaming chat endpoint and invoke onEvent({event, data})
+ * for every SSE frame. The stream ends when the server closes it;
+ * abort via the signal to cancel a generation.
+ */
+export async function streamChat(
+	{
+		prompt,
+		kb,
+		chatId,
+		signal,
+		onEvent,
+	}
+) {
+
+	// A connect timeout for the request itself, dropped once the
+	// response headers arrive so long generations are never cut off.
+	const connect = new AbortController();
+	const connectTimer = setTimeout(
+		() => connect.abort(new Error('chat connect timeout')),
+		8000
+	);
+
+	let res;
+	try {
+		res = await fetch(
+			`${API_ROOT}/api/chat/stream`,
+			{
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Accept: 'text/event-stream',
+				},
+				body: JSON.stringify({ prompt, kb, chatId }),
+				signal: signal
+					? AbortSignal.any([connect.signal, signal])
+					: connect.signal,
+			}
+		);
+	} finally {
+		clearTimeout(connectTimer);
+	}
+
+	if( !res.ok ) {
+		throw new Error(`chat request failed: ${res.status} ${res.statusText}`);
+	}
+
+	const reader = res.body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+
+	for(;;) {
+
+		const { done, value } = await reader.read();
+		if( done ) {
+			break;
+		}
+
+		buffer += decoder.decode(value, { stream: true });
+
+		let index;
+		while( (index = buffer.indexOf('\n\n')) >= 0 ) {
+
+			const frame = buffer.slice(0, index);
+			buffer = buffer.slice(index + 2);
+
+			let event = 'message';
+			const data = [];
+			for( const line of frame.split('\n') ) {
+				if( line.startsWith('event:') ) {
+					event = line.slice(6).trim();
+				} else if( line.startsWith('data:') ) {
+					data.push(line.slice(5).trim());
+				}
+			}
+
+			if( data.length > 0 ) {
+				onEvent({ event, data: data.join('\n') });
+			}
+
+		}
+
+	}
+
+}
