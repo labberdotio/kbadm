@@ -38,6 +38,15 @@
 			"maximumNumberChunks": 10000, 
 			"keepSeparator": true
 		}
+	}, {
+		"name": "librarysplitter", 
+		"config": {
+			"defaultChunkSize": 400, 
+			"minimumChunkSize": 350, 
+			"minimumChunkLenght": 5, 
+			"maximumNumberChunks": 10000, 
+			"keepSeparator": true
+		}
 	}], 
 	"vectorstores": [{
 		"name": "kbzero", 
@@ -134,7 +143,7 @@
 		"name": "library", 
 		"endpoint": "llamacpp", 
 		"vectorstore": "library", 
-		"textsplitter": "splitter", 
+		"textsplitter": "librarysplitter", 
 		"config": {
 			"endpoint": "llamacpp", 
 			"model": "qwen4-35b-a3b-q4-256k", 
