@@ -23,6 +23,7 @@ const ACCENTS = [
 export default function SettingsApp() {
 
 	const kbs = useOS((s) => s.kbs);
+	const demo = useOS((s) => s.demo);
 	const settings = useOS((s) => s.settings);
 	const saveSettings = useOS((s) => s.saveSettings);
 
@@ -31,6 +32,7 @@ export default function SettingsApp() {
 			<h2>Settings</h2>
 			<p className="settings-note">
 				Everything is stored in this browser only.
+				{demo && ' KBOS is running in demo mode.'}
 			</p>
 
 			<h3>Session</h3>
@@ -78,6 +80,12 @@ export default function SettingsApp() {
 			</div>
 
 			<h3>Knowledge bases</h3>
+			{demo && (
+				<p className="settings-hint">
+					Demo knowledge bases — the backend list appears when the
+					kbadm app is reachable.
+				</p>
+			)}
 			<table className="settings-kbs">
 				<thead>
 					<tr>

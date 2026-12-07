@@ -36,6 +36,10 @@ export const useOS = create((set, get) => ({
 	booted: false,
 	setBooted: () => set({ booted: true }),
 
+	// true when the backend was unreachable and the demo world is live
+	demo: false,
+	setDemo: (demo) => set({ demo }),
+
 	kbs: [],
 	setKbs: (kbs) => set({ kbs }),
 

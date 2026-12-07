@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useOS } from '../store/os';
 import { api } from '../api/client';
+import { demoDocuments } from '../api/demo';
 import ContextMenu from '../components/ContextMenu';
 
 const STATUS_CLASS = {
@@ -49,6 +50,7 @@ export default function FilesApp(
 ) {
 
 	const kbs = useOS((s) => s.kbs);
+	const demo = useOS((s) => s.demo);
 	const notify = useOS((s) => s.notify);
 	const openWindow = useOS((s) => s.openWindow);
 	const patchWindow = useOS((s) => s.patchWindow);
@@ -66,7 +68,10 @@ export default function FilesApp(
 		}
 		setLoading(true);
 		setError(null);
-		api.listDocuments(kb)
+		const request = demo
+			? Promise.resolve(demoDocuments[kb] ?? [])
+			: api.listDocuments(kb);
+		request
 			.then((list) => {
 				setDocs(list ?? []);
 				patchWindow(win.id, { title: `Files — ${kb}` });
@@ -76,7 +81,7 @@ export default function FilesApp(
 				setError(e.message);
 			})
 			.finally(() => setLoading(false));
-	}, [kb, win.id, patchWindow]);
+	}, [kb, demo, win.id, patchWindow]);
 
 	useEffect(load, [load]);
 
@@ -94,8 +99,13 @@ export default function FilesApp(
 			return;
 		}
 		try {
-			await api.deleteDocument(kb, selected.id);
-			notify('Document deleted', `${selected.name} was removed from ${kb}.`);
+			if( demo ) {
+				setDocs((list) => list.filter((d) => d.id !== selected.id));
+				notify('Document deleted', `${selected.name} (demo)`);
+			} else {
+				await api.deleteDocument(kb, selected.id);
+				notify('Document deleted', `${selected.name} was removed from ${kb}.`);
+			}
 			setSelected(null);
 			load();
 		} catch( e ) {
@@ -222,6 +232,7 @@ export default function FilesApp(
 				</div>
 				<div className="files-footer">
 					{docs ? `${docs.length} items` : ''}
+					{demo ? ' · demo mode' : ''}
 				</div>
 			</div>
 

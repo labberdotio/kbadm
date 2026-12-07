@@ -11,7 +11,7 @@ export const API_ROOT = '/llm';
 
 // A hung backend (proxy timeouts, sleeping laptops) must not wedge
 // the OS: every call gives up after a few seconds so the caller can
-// surface the failure instead of waiting forever.
+// fall back to the demo world.
 const REQUEST_TIMEOUT_MS = 6000;
 
 async function json(

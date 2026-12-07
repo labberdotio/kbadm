@@ -19,6 +19,7 @@ export default function Desktop() {
 
 	const windows = useOS((s) => s.windows);
 	const kbs = useOS((s) => s.kbs);
+	const demo = useOS((s) => s.demo);
 	const settings = useOS((s) => s.settings);
 	const openWindow = useOS((s) => s.openWindow);
 	const focusWindow = useOS((s) => s.focusWindow);
@@ -157,8 +158,8 @@ export default function Desktop() {
 				>
 					⌕
 				</button>
-				<span className="menubar-pill">
-					✦ {settings.defaultKb || 'kbos'}
+				<span className={`menubar-pill ${demo ? 'demo' : ''}`}>
+					{demo ? '✦ demo' : `✦ ${settings.defaultKb || 'kbos'}`}
 				</span>
 				<Clock format="menu" />
 			</div>

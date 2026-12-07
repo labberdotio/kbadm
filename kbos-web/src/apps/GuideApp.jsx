@@ -22,7 +22,8 @@ const PAGES = [
 					kbadm Spring Boot app: <code>GET /api/kbs</code> lists the
 					 drives, <code>GET /api/kbs/&#123;kb&#125;/documents</code> lists
 					their files, and <code>POST /api/chat/stream</code> streams
-					the chat answers.
+					the chat answers. When the backend is not reachable, KBOS
+					grows a demo world so everything stays explorable.
 				</div>
 				<h4>Start here</h4>
 				<ul>

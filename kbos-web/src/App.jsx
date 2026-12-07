@@ -6,6 +6,7 @@
 import { useEffect } from 'react';
 import { useOS } from './store/os';
 import { api } from './api/client';
+import { demoKbs } from './api/demo';
 import { APPS, WALLPAPERS } from './apps/registry';
 import BootScreen from './components/BootScreen';
 import Desktop from './components/Desktop';
@@ -20,24 +21,26 @@ export default function App() {
 	const windows = useOS((s) => s.windows);
 	const settings = useOS((s) => s.settings);
 	const setKbs = useOS((s) => s.setKbs);
+	const setDemo = useOS((s) => s.setDemo);
 	const notify = useOS((s) => s.notify);
 
-	// Look for the backend once at boot; when it is not reachable
-	// the desktop still opens, with an empty knowledge base list and
-	// a notification saying what happened.
+	// Look for the backend once at boot; fall back to the demo world
+	// when it is not reachable so the desktop is always explorable.
 	useEffect(() => {
 		api.listKbs()
 			.then((kbs) => {
+				setDemo(false);
 				setKbs(kbs ?? []);
 			})
-			.catch((e) => {
-				setKbs([]);
+			.catch(() => {
+				setDemo(true);
+				setKbs(demoKbs);
 				notify(
-					'kbadm backend unreachable',
-					`No knowledge bases could be loaded: ${e.message}. Start the kbadm app and reload.`
+					'Running in demo mode',
+					'The kbadm backend is not reachable, so KBOS grew its own little world. Knowledge bases, documents and the chat are simulated.'
 				);
 			});
-	}, [setKbs, notify]);
+	}, [setKbs, setDemo, notify]);
 
 	// Wallpaper and accent follow the session settings. The wallpaper
 	// itself is a bundled SVG scene, handed to the CSS as an image.

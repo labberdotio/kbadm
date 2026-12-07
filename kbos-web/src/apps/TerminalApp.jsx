@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useOS } from '../store/os';
 import { api, streamChat, eventText } from '../api/client';
+import { demoStreamChat } from '../api/demo';
 import { APPS, APP_ORDER } from './registry';
 
 const BANNER = [
@@ -93,6 +94,7 @@ export default function TerminalApp(
 ) {
 
 	const kbs = useOS((s) => s.kbs);
+	const demo = useOS((s) => s.demo);
 	const settings = useOS((s) => s.settings);
 	const openWindow = useOS((s) => s.openWindow);
 	const closeWindow = useOS((s) => s.closeWindow);
@@ -249,13 +251,17 @@ export default function TerminalApp(
 		};
 
 		try {
-			await streamChat({
-				prompt,
-				kb: kb || undefined,
-				chatId: chatIdRef.current,
-				signal: abortRef.current.signal,
-				onEvent,
-			});
+			if( demo ) {
+				await demoStreamChat({ prompt, kb, onEvent });
+			} else {
+				await streamChat({
+					prompt,
+					kb: kb || undefined,
+					chatId: chatIdRef.current,
+					signal: abortRef.current.signal,
+					onEvent,
+				});
+			}
 		} catch( e ) {
 			if( e.name !== 'AbortError' ) {
 				append({ kind: 'error', text: `chat error: ${e.message}` });
@@ -354,6 +360,7 @@ export default function TerminalApp(
 			</div>
 			<div className="terminal-footer">
 				{chatId ? `chat ${chatId.slice(0, 8)}…` : 'new chat'}
+				{demo ? ' · demo mode' : ''}
 			</div>
 		</div>
 	);

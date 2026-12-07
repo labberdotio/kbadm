@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOS } from '../store/os';
 import { api } from '../api/client';
+import { demoDocumentText } from '../api/demo';
 
 /**
  * Notes: view and edit one document of a knowledge base. Saving goes
@@ -19,6 +20,7 @@ export default function NotesApp(
 	}
 ) {
 
+	const demo = useOS((s) => s.demo);
 	const notify = useOS((s) => s.notify);
 	const patchWindow = useOS((s) => s.patchWindow);
 
@@ -38,7 +40,10 @@ export default function NotesApp(
 			return;
 		}
 		setError(null);
-		api.getDocument(kb, id)
+		const request = demo
+			? Promise.resolve({ text: demoDocumentText(id), status: 'Complete' })
+			: api.getDocument(kb, id);
+		request
 			.then((doc) => {
 				setText(doc.text ?? '');
 				setStatus(doc.status ?? null);
@@ -46,7 +51,7 @@ export default function NotesApp(
 				patchWindow(win.id, { title: `Notes — ${doc.name ?? name}` });
 			})
 			.catch((e) => setError(e.message));
-	}, [kb, id, name, win.id, patchWindow]);
+	}, [demo, kb, id, name, win.id, patchWindow]);
 
 	useEffect(load, [load]);
 
@@ -56,7 +61,11 @@ export default function NotesApp(
 		}
 		setSaving(true);
 		try {
-			await api.saveDocument(kb, id, text);
+			if( demo ) {
+				await new Promise((r) => setTimeout(r, 300));
+			} else {
+				await api.saveDocument(kb, id, text);
+			}
 			setDirty(false);
 			setStatus('Complete');
 			notify('Document saved', `${name} was re-ingested through the document lifecycle.`);
@@ -65,7 +74,7 @@ export default function NotesApp(
 		} finally {
 			setSaving(false);
 		}
-	}, [kb, id, text, dirty, saving, name, notify]);
+	}, [demo, kb, id, text, dirty, saving, name, notify]);
 
 	// Cmd/Ctrl+S saves from inside the textarea.
 	const onKeyDown = (e) => {
@@ -134,6 +143,7 @@ export default function NotesApp(
 			<div className="notes-footer">
 				{words} words · {text.length} characters ·{' '}
 				{saving ? 'saving…' : dirty ? 'unsaved changes' : 'saved'}
+				{demo ? ' · demo mode' : ''}
 			</div>
 		</div>
 	);
