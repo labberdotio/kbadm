@@ -289,6 +289,28 @@ public class PgVectorStoreDriverImpl extends Driver {
 	}
 
 	/**
+	 * The fully qualified name of the document registry table inside
+	 * this store's schema. The lifecycle tables are schema-qualified
+	 * like the vector table so knowledge bases sharing a database each
+	 * keep their own document registrations.
+	 * 
+	 * @return
+	 */
+	public String getDocumentStoreTableName() {
+		return this.getSchemaName() + ".document_store";
+	}
+
+	/**
+	 * The fully qualified name of the document chunk link table inside
+	 * this store's schema.
+	 * 
+	 * @return
+	 */
+	public String getDocumentChunkTableName() {
+		return this.getSchemaName() + ".document_chunk";
+	}
+
+	/**
 	 * 
 	 * @return
 	 */
@@ -542,11 +564,53 @@ public class PgVectorStoreDriverImpl extends Driver {
 	) throws KBException {
 		try {
 			return this.runDocumentStatement(
-				"SELECT * FROM document_store WHERE name = '" + document.replace("'", "''") + "';"
+				"SELECT * FROM " + this.getDocumentStoreTableName() +
+					" WHERE name = '" + document.replace("'", "''") + "';"
 			);
 		} catch( SQLException e ) {
 			throw new KBException(e);
 		}
+	}
+
+	/**
+	 * List all documents registered in this store's document registry,
+	 * newest first.
+	 * 
+	 * @return
+	 * @throws KBException
+	 */
+	public Collection<Document> listDocuments() throws KBException {
+		try {
+			return this.runDocumentStatement(
+				"SELECT * FROM " + this.getDocumentStoreTableName() +
+					" ORDER BY created DESC, name ASC;"
+			);
+		} catch( SQLException e ) {
+			throw new KBException(e);
+		}
+	}
+
+	/**
+	 * Find one registered document by its UUID, or null when the id is
+	 * not registered in this store.
+	 * 
+	 * @param id the document UUID
+	 * @return
+	 * @throws KBException
+	 */
+	public Document findDocument(
+		String id
+	) throws KBException {
+		Collection<Document> documents = null;
+		try {
+			documents = this.runDocumentStatement(
+				"SELECT * FROM " + this.getDocumentStoreTableName() +
+					" WHERE id = '" + UUID.fromString(id).toString() + "';"
+			);
+		} catch( SQLException e ) {
+			throw new KBException(e);
+		}
+		return documents.isEmpty() ? null : documents.iterator().next();
 	}
 
 	/**
@@ -560,7 +624,8 @@ public class PgVectorStoreDriverImpl extends Driver {
 	) throws KBException {
 		try {
 			return this.runChunkStatement(
-				"SELECT * FROM vector_store WHERE metadata->>'source' = '" + document.replace("'", "''") + "';"
+				"SELECT * FROM " + this.getFullyQualifiedTableName() +
+					" WHERE metadata->>'source' = '" + document.replace("'", "''") + "';"
 			);
 		} catch( SQLException e ) {
 			throw new KBException(e);
@@ -578,7 +643,8 @@ public class PgVectorStoreDriverImpl extends Driver {
 	) throws KBException {
 		try {
 			return this.runChunkStatement(
-				"SELECT * FROM vector_store WHERE metadata->>'parent_document_id' = '" + document.getId().replace("'", "''") + "';"
+				"SELECT * FROM " + this.getFullyQualifiedTableName() +
+					" WHERE metadata->>'parent_document_id' = '" + document.getId().replace("'", "''") + "';"
 			);
 		} catch( SQLException e ) {
 			throw new KBException(e);
@@ -596,7 +662,8 @@ public class PgVectorStoreDriverImpl extends Driver {
 	) throws KBException {
 		try {
 			return this.runDocumentChunkStatement(
-				"SELECT * FROM document_chunk WHERE document_id = '" + document.getId().replace("'", "''") + "';"
+				"SELECT * FROM " + this.getDocumentChunkTableName() +
+					" WHERE document_id = '" + document.getId().replace("'", "''") + "';"
 			);
 		} catch( SQLException e ) {
 			throw new KBException(e);
@@ -627,7 +694,8 @@ public class PgVectorStoreDriverImpl extends Driver {
 			throw new KBException("Document is invalid, skip insert");
 		}
 
-		String SQL_INSERT = "INSERT INTO document_store(id, name, description, chunks, total, status, reason, created, modified, timestamp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+		String SQL_INSERT = "INSERT INTO " + this.getDocumentStoreTableName() +
+			"(id, name, description, chunks, total, status, reason, created, modified, timestamp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 		try {
 
@@ -677,7 +745,8 @@ public class PgVectorStoreDriverImpl extends Driver {
 			throw new KBException("Document chunk is invalid, skip insert");
 		}
 
-		String SQL_INSERT = "INSERT INTO document_chunk(document_id, vector_id, timestamp) VALUES(?, ?, ?)";
+		String SQL_INSERT = "INSERT INTO " + this.getDocumentChunkTableName() +
+			"(document_id, vector_id, timestamp) VALUES(?, ?, ?)";
 
 		try {
 
@@ -713,7 +782,7 @@ public class PgVectorStoreDriverImpl extends Driver {
 			throw new KBException("Document is invalid, skip delete");
 		}
 
-		String SQL_DELETE = "DELETE FROM document_store WHERE id = ?";
+		String SQL_DELETE = "DELETE FROM " + this.getDocumentStoreTableName() + " WHERE id = ?";
 
 		try {
 
@@ -747,7 +816,7 @@ public class PgVectorStoreDriverImpl extends Driver {
 			throw new KBException("Document is invalid, skip delete");
 		}
 
-		String SQL_DELETE = "DELETE FROM document_chunk WHERE document_id = ?";
+		String SQL_DELETE = "DELETE FROM " + this.getDocumentChunkTableName() + " WHERE document_id = ?";
 
 		try {
 
@@ -777,7 +846,8 @@ public class PgVectorStoreDriverImpl extends Driver {
 			throw new KBException("Document is invalid, skip delete");
 		}
 
-		String SQL_DELETE = "DELETE FROM vector_store WHERE metadata->>'source' = ?";
+		String SQL_DELETE = "DELETE FROM " + this.getFullyQualifiedTableName() +
+			" WHERE metadata->>'source' = ?";
 
 		try {
 

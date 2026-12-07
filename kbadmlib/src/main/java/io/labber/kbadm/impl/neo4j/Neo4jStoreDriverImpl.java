@@ -219,6 +219,31 @@ public class Neo4jStoreDriverImpl extends Driver {
 
 	/**
 	 * 
+	 * @return
+	 * @throws KBException
+	 */
+	public Collection<Document> listDocuments(
+	) throws KBException {
+		// TODO
+		Collection<Document> list = null;
+		return list;
+	}
+
+	/**
+	 * 
+	 * @param id
+	 * @return
+	 * @throws KBException
+	 */
+	public Document findDocument(
+		String id
+	) throws KBException {
+		// TODO
+		return null;
+	}
+
+	/**
+	 * 
 	 * @param document
 	 * @return
 	 * @throws KBException
