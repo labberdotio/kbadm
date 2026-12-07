@@ -27,6 +27,39 @@ public class ReReadingAdvisor implements BaseAdvisor {
 		this.re2AdviseTemplate = re2AdviseTemplate;
 	}
 
+	/**
+	 * Reverse of this advisor's augmentation: given user text that
+	 * was rendered through the re-reading template, recover the
+	 * original question. Used by the RAG vector store wrapper so
+	 * retrieval searches the plain question instead of the doubled
+	 * text, which ranks poorly.
+	 * 
+	 * @param text the augmented (or plain) user text
+	 * @return the original question when the text carries the
+	 *  re-reading duplication, otherwise the text unchanged
+	 */
+	public static String unwrap(
+		String text
+	) {
+		if( text == null ) {
+			return null;
+		}
+		String prefix = "Read the question again: ";
+		int marker = text.indexOf("\n" + prefix);
+		if( marker < 0 ) {
+			return text;
+		}
+		String question = text.substring(0, marker);
+		String rest = text.substring(marker + 1 + prefix.length());
+		// The template renders "question\nRead the question again:
+		// question"; anything else that merely contains the marker
+		// is left alone.
+		if( rest.equals(question) || rest.equals(question + "\n") ) {
+			return question;
+		}
+		return text;
+	}
+
 	@Override
 	public ChatClientRequest before(ChatClientRequest chatClientRequest, AdvisorChain advisorChain) {
 		String augmentedUserText = PromptTemplate.builder()

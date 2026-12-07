@@ -23,6 +23,8 @@ public class ChatRequest {
 
 	private String chatId;
 
+	private String kb;
+
 	/**
 	 * 
 	 * @return
@@ -105,6 +107,27 @@ public class ChatRequest {
 		String chatId
 	) {
 		this.chatId = chatId;
+	}
+
+	/**
+	 * The knowledge base the chat answers from: its vector store
+	 * and its chat memory. Null or empty falls back to the
+	 * configured default (kbadm.chat.kb).
+	 * 
+	 * @return
+	 */
+	public String getKb() {
+		return kb;
+	}
+
+	/**
+	 * 
+	 * @param kb
+	 */
+	public void setKb(
+		String kb
+	) {
+		this.kb = kb;
 	}
 
 	/**

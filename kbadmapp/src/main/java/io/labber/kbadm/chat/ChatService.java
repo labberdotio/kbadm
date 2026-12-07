@@ -382,14 +382,16 @@ public class ChatService {
 	 * @param conversationId the chat UUID
 	 * @param prompt the user prompt
 	 * @param state the accumulated stream state
+	 * @param kb the knowledge base whose chat memory stores the record
 	 */
 	protected void saveChatHistory(
 		String conversationId, 
 		String prompt, 
-		StreamState state
+		StreamState state, 
+		String kb
 	) {
 
-		JdbcChatMemoryRepository repository = this.chatMemoryRepository();
+		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(kb);
 
 		if( repository == null ) {
 			return;
@@ -767,12 +769,36 @@ public class ChatService {
 		boolean saveToKb, 
 		String chatId
 	) {
+		return this.chat(prompt, attachments, saveToKb, chatId, null);
+	}
+
+	/**
+	 * Stream the answer to a prompt in a chat identified by its
+	 * conversation id, answering from the given knowledge base. A
+	 * null or empty kb falls back to the configured default
+	 * (kbadm.chat.kb). Saves the image attachments into the
+	 * knowledge base when the request asks for it (saveToKb).
+	 * 
+	 * @param prompt
+	 * @param attachments
+	 * @param saveToKb
+	 * @param chatId the chat UUID to continue, null to start a new chat
+	 * @param kb the knowledge base to answer from, null for the default
+	 * @return
+	 */
+	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
+		String prompt, 
+		List<ChatAttachment> attachments, 
+		boolean saveToKb, 
+		String chatId, 
+		String kb
+	) {
 
 		if( saveToKb ) {
-			this.saveAttachments(attachments);
+			this.saveAttachments(attachments, kb);
 		}
 
-		return this.chat(prompt, attachments, chatId);
+		return this.chat(prompt, attachments, chatId, kb);
 
 	}
 
@@ -785,9 +811,11 @@ public class ChatService {
 	 * break the chat answer.
 	 * 
 	 * @param attachments
+	 * @param kb the knowledge base to save into, null for the default
 	 */
 	protected void saveAttachments(
-		List<ChatAttachment> attachments
+		List<ChatAttachment> attachments, 
+		String kb
 	) {
 
 		if( (attachments == null) || (attachments.isEmpty()) ) {
@@ -815,7 +843,7 @@ public class ChatService {
 					continue;
 				}
 
-				this.getSynchronizer().synchronizeText(document, text);
+				this.getSynchronizer(kb).synchronizeText(document, text);
 
 			} catch( Exception e ) {
 				System.out.println(" Failed to save scan attachment: " + e.getMessage());
@@ -876,20 +904,25 @@ public class ChatService {
 	}
 
 	/**
-	 * Build a DocumentSynchronizer for the chat knowledge base with
+	 * Build a DocumentSynchronizer for a knowledge base with
 	 * the knowledge base's textsplitter configuration, the same way
 	 * the document load path builds it.
 	 * 
+	 * @param kb the knowledge base to build for, null for the default
 	 * @return
 	 * @throws Exception
 	 */
-	protected DocumentSynchronizer getSynchronizer() throws Exception {
+	protected DocumentSynchronizer getSynchronizer(
+		String kb
+	) throws Exception {
+
+		final String targetKb = this.resolveKb(kb);
 
 		Config config = configLoader.loadConfig();
 
-		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
+		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(targetKb);
 		TextsplitterConfig textsplitter = config.getTextsplitterConfig(
-			kb, 
+			targetKb, 
 			knowledgebase
 		);
 		if( textsplitter == null ) {
@@ -897,7 +930,7 @@ public class ChatService {
 		}
 
 		IDriver driver = storeDriverBuilder.getDriver(
-			kb, 
+			targetKb, 
 			config
 		);
 
@@ -951,10 +984,40 @@ public class ChatService {
 		List<ChatAttachment> attachments, 
 		String chatId
 	) {
+		return this.chat(prompt, attachments, chatId, null);
+	}
+
+	/**
+	 * Stream the answer to a prompt in a chat identified by its
+	 * conversation id, answering from the given knowledge base, with
+	 * optional image attachments. A null or invalid chatId starts a
+	 * new chat with a freshly generated UUID, which the first event
+	 * reports to the client so the chat window can keep it and resume
+	 * the chat later. The chat memory advisor builds the prompt
+	 * context from the conversation's stored history, and the
+	 * finished exchange, reasoning included, is stored in the chat
+	 * history when the stream ends.
+	 * 
+	 * @param prompt
+	 * @param attachments
+	 * @param chatId the chat UUID to continue, null to start a new chat
+	 * @param kb the knowledge base to answer from, null for the default
+	 * @return
+	 */
+	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
+		String prompt, 
+		List<ChatAttachment> attachments, 
+		String chatId, 
+		String kb
+	) {
 
 		// A client-supplied UUID resumes that chat; anything else
 		// starts a new one.
 		final String conversation = this.resolveChatId(chatId);
+
+		// A client-supplied kb answers from that knowledge base;
+		// anything else falls back to the configured default.
+		final String targetKb = this.resolveKb(kb);
 
 		final List<Media> media = toMedia(attachments);
 
@@ -983,12 +1046,12 @@ public class ChatService {
 					)
 					.build();
 
-				ChatClient.ChatClientRequestSpec spec = this.chatClient().prompt();
+				ChatClient.ChatClientRequestSpec spec = this.chatClientFor(targetKb).prompt();
 
 				if( media.isEmpty() ) {
 					spec = spec.advisors(
-						this.vectorStoreAdvisor(), 
-						this.chatMemoryAdvisor(), 
+						this.vectorStoreAdvisorFor(targetKb), 
+						this.chatMemoryAdvisorFor(targetKb), 
 						new ReReadingAdvisor().withOrder(RE2_ADVISOR_ORDER), 
 						new SuggestionGeneratingAdvisor2().withOrder(SUGG_ADVISOR_ORDER), 
 						new SimpleLoggerAdvisor().withOrder(LOG_ADVISOR_ORDER)
@@ -1001,7 +1064,7 @@ public class ChatService {
 					// left out too: they rewrite the user text by rebuilding
 					// the user message, which drops the media.
 					spec = spec.advisors(
-						this.chatMemoryAdvisor(), 
+						this.chatMemoryAdvisorFor(targetKb), 
 						new SimpleLoggerAdvisor().withOrder(LOG_ADVISOR_ORDER)
 					);
 				}
@@ -1043,12 +1106,151 @@ public class ChatService {
 					// Store the finished exchange, whatever ended the
 					// stream: completion, error, or client disconnect.
 					.doFinally(
-						signal -> this.saveChatHistory(conversation, prompt, state)
+						signal -> this.saveChatHistory(conversation, prompt, state, targetKb)
 					);
 
 				return Flux.just(chatIdEvent).concatWith(stream);
 			}
 		);
+	}
+
+	/**
+	 * Resolve the knowledge base for a chat request: a
+	 * client-supplied kb names the knowledge base to answer from,
+	 * anything else falls back to the configured default
+	 * (kbadm.chat.kb).
+	 * 
+	 * @param kb the client-supplied knowledge base name, possibly null
+	 * @return the knowledge base name to use
+	 */
+	protected String resolveKb(
+		String kb
+	) {
+		if( StringUtils.hasText(kb) ) {
+			return kb;
+		}
+		return this.kb;
+	}
+
+	/**
+	 * Build the driver for a knowledge base from the current
+	 * configuration.
+	 * 
+	 * @param kb the knowledge base name
+	 * @return
+	 * @throws Exception
+	 */
+	protected IDriver driverFor(
+		String kb
+	) throws Exception {
+		return storeDriverBuilder.getDriver(
+			kb, 
+			configLoader.loadConfig()
+		);
+	}
+
+	/**
+	 * The chat client of a knowledge base. The configured default
+	 * keeps the cached instance; any other knowledge base is built
+	 * per request.
+	 * 
+	 * @param kb the knowledge base name
+	 * @return
+	 */
+	public ChatClient chatClientFor(
+		String kb
+	) {
+		if( this.kb.equals(kb) ) {
+			return this.chatClient();
+		}
+		try {
+			return this.driverFor(kb).chatClient();
+		} catch( Exception e ) {
+			return null;
+		}
+	}
+
+	/**
+	 * The RAG (vector store) advisor of a knowledge base. The
+	 * configured default keeps the cached instance; any other
+	 * knowledge base is built per request.
+	 * 
+	 * @param kb the knowledge base name
+	 * @return
+	 */
+	public QuestionAnswerAdvisor vectorStoreAdvisorFor(
+		String kb
+	) {
+		if( this.kb.equals(kb) ) {
+			return this.vectorStoreAdvisor();
+		}
+		try {
+			return QuestionAnswerAdvisor.builder(
+				this.driverFor(kb).vectorStore()
+			)
+			.order(KB_ADVISOR_ORDER)
+			.build();
+		} catch( Exception e ) {
+			return null;
+		}
+	}
+
+	/**
+	 * The chat memory repository of a knowledge base, over its
+	 * datasource. The configured default keeps the cached instance;
+	 * any other knowledge base is built per request.
+	 * 
+	 * @param kb the knowledge base name
+	 * @return
+	 */
+	public JdbcChatMemoryRepository chatMemoryRepositoryFor(
+		String kb
+	) {
+		if( this.kb.equals(kb) ) {
+			return this.chatMemoryRepository();
+		}
+		try {
+			JdbcTemplate jdbcTemplate = this.driverFor(kb).jdbcTemplate();
+			if( jdbcTemplate != null ) {
+				return new JdbcChatMemoryRepository(jdbcTemplate);
+			}
+			return null;
+		} catch( Exception e ) {
+			return null;
+		}
+	}
+
+	/**
+	 * The chat memory advisor of a knowledge base, backed by its
+	 * chat memory repository. The configured default keeps the
+	 * cached instance; any other knowledge base is built per
+	 * request.
+	 * 
+	 * @param kb the knowledge base name
+	 * @return
+	 */
+	public MessageChatMemoryAdvisor chatMemoryAdvisorFor(
+		String kb
+	) {
+		if( this.kb.equals(kb) ) {
+			return this.chatMemoryAdvisor();
+		}
+
+		org.springframework.ai.chat.memory.ChatMemoryRepository chatMemoryRepository = this.chatMemoryRepositoryFor(kb);
+		if( chatMemoryRepository == null ) {
+			chatMemoryRepository = new ChatMemoryRepository();
+		}
+
+		ChatMemory chatMemory = MessageWindowChatMemory.builder()
+			.chatMemoryRepository(chatMemoryRepository)
+			.maxMessages(20)
+			.build();
+
+		return MessageChatMemoryAdvisor.builder(
+			chatMemory
+		)
+		.order(MEM_ADVISOR_ORDER)
+		.build();
 	}
 
 }

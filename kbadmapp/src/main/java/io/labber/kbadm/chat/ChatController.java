@@ -51,10 +51,11 @@ public class ChatController {
 		@RequestBody ChatRequest request
 	) {
 		return chatService.chat(
-			request.getPrompt(), 
-			request.getAttachments(), 
-			request.isSaveToKb(), 
-			request.getChatId()
+			request.getPrompt(),
+			request.getAttachments(),
+			request.isSaveToKb(),
+			request.getChatId(),
+			request.getKb()
 		);
 	}
 
