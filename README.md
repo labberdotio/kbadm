@@ -92,6 +92,12 @@ small operating system, served by the Spring app at `/llm/kbos/`:
   `PUT /api/kbs/{kb}/documents/{id}` lifecycle above.
 - **Terminal** — a chat interface: anything that is not a local command is
   streamed back from `POST /api/chat/stream`, resuming the chat by its id.
+- **Agent** — the MUI X chat surface styled after the OpenCode TUI: the
+  answer streams under a collapsible reasoning block, the chat id is
+  remembered per KB, and the KB selector picks what it answers from.
+- **Calendar** — a macOS-style month view of a KB's documents on the days
+  they were created or modified; double-click a document to open it in
+  Notes.
 - **Settings** and **Guide** — session/look-and-feel and in-OS docs.
 
 When the backend is not reachable KBOS falls back to a demo world
