@@ -1,0 +1,361 @@
+//
+// Copyright (c) 2026, John Grundback
+// All rights reserved.
+//
+
+import { useEffect, useRef, useState } from 'react';
+import { useOS } from '../store/os';
+import { api, streamChat, eventText } from '../api/client';
+import { APPS, APP_ORDER } from './registry';
+
+const BANNER = [
+	'KBOS Terminal — a chat interface to your knowledge bases.',
+	'Type a question and it goes to the model; type help for commands.',
+	'',
+].join('\n');
+
+const HELP = [
+	'commands:',
+	'  help             this list',
+	'  apps             list applications',
+	'  open <app>       launch an app (files, notes, terminal, settings, guide)',
+	'  kbs              list knowledge bases',
+	'  use <kb>         send questions to <kb>',
+	'  clear            clear the screen',
+	'  date             the current date and time',
+	'  echo <text>      print text',
+	'  exit             close the terminal',
+	'',
+	'anything else is sent to the chat endpoint and streamed back.',
+].join('\n');
+
+/**
+ * Very small inline markdown for chat replies: **bold**, `code` and
+ * > blockquotes. Deliberately tiny - the terminal is a terminal.
+ */
+function renderRich(
+	text
+) {
+	const lines = text.split('\n');
+	return lines.map((line, i) => {
+		if( line.startsWith('> ') ) {
+			return (
+				<div key={i} className="term-quote">
+					{renderInline(line.slice(2))}
+				</div>
+			);
+		}
+		return (
+			<div key={i} className="term-line">
+				{renderInline(line)}
+			</div>
+		);
+	});
+}
+
+function renderInline(
+	line
+) {
+	const parts = [];
+	const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+	let last = 0;
+	let match;
+	let key = 0;
+	while( (match = regex.exec(line)) !== null ) {
+		if( match.index > last ) {
+			parts.push(line.slice(last, match.index));
+		}
+		const token = match[0];
+		if( token.startsWith('**') ) {
+			parts.push(<strong key={key++}>{token.slice(2, -2)}</strong>);
+		} else {
+			parts.push(<code key={key++}>{token.slice(1, -1)}</code>);
+		}
+		last = match.index + token.length;
+	}
+	if( last < line.length ) {
+		parts.push(line.slice(last));
+	}
+	return parts;
+}
+
+/**
+ * Terminal: the chat. Everything that is not a local command is a
+ * prompt to /api/chat/stream; the answer streams in token by token,
+ * with reasoning shown dimmed above the answer when the model emits
+ * it. The chat id is kept so the conversation resumes with its
+ * stored history.
+ */
+export default function TerminalApp(
+	{
+		win,
+	}
+) {
+
+	const kbs = useOS((s) => s.kbs);
+	const settings = useOS((s) => s.settings);
+	const openWindow = useOS((s) => s.openWindow);
+	const closeWindow = useOS((s) => s.closeWindow);
+
+	const [lines, setLines] = useState([
+		{ kind: 'output', text: BANNER },
+	]);
+	const [input, setInput] = useState('');
+	const [busy, setBusy] = useState(false);
+	// ||, not ??: an unset defaultKb is an empty string, which ??
+	// would happily keep, leaving the terminal without a knowledge
+	// base.
+	const [kb, setKb] = useState(
+		win.props.kb || settings.defaultKb || kbs[0]?.name || ''
+	);
+	const [chatId, setChatId] = useState(null);
+
+	const chatIdRef = useRef(null);
+	const abortRef = useRef(null);
+	const scrollRef = useRef(null);
+	const inputRef = useRef(null);
+
+	useEffect(() => {
+		scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+	}, [lines]);
+
+	useEffect(() => {
+		inputRef.current?.focus();
+		return () => abortRef.current?.abort();
+	}, []);
+
+	const append = (line) => setLines((l) => [...l, line]);
+
+	const runCommand = (raw) => {
+		const [cmd, ...args] = raw.trim().split(/\s+/);
+		const arg = args.join(' ');
+
+		switch( cmd.toLowerCase() ) {
+			case 'help':
+				append({ kind: 'output', text: HELP });
+				return true;
+			case 'apps':
+				append({
+					kind: 'output',
+					text: APP_ORDER.map((id) => `  ${id.padEnd(10)} ${APPS[id].label}`).join('\n'),
+				});
+				return true;
+			case 'open':
+				if( APPS[arg] ) {
+					openWindow(arg);
+					append({ kind: 'output', text: `opening ${arg}…` });
+				} else {
+					append({ kind: 'error', text: `open: unknown app '${arg}'` });
+				}
+				return true;
+			case 'kbs':
+				append({
+					kind: 'output',
+					text: kbs.length
+						? kbs.map((k) => `  ${k.name}${k.vectorstore ? `  (${k.vectorstore})` : ''}`).join('\n')
+						: '  (no knowledge bases configured)',
+				});
+				return true;
+			case 'use':
+				if( kbs.some((k) => k.name === arg) ) {
+					setKb(arg);
+					append({ kind: 'output', text: `questions now go to ${arg}` });
+				} else {
+					append({ kind: 'error', text: `use: unknown knowledge base '${arg}'` });
+				}
+				return true;
+			case 'clear':
+				setLines([]);
+				return true;
+			case 'date':
+				append({ kind: 'output', text: new Date().toString() });
+				return true;
+			case 'echo':
+				append({ kind: 'output', text: arg });
+				return true;
+			case 'exit':
+				closeWindow(win.id);
+				return true;
+			default:
+				return false;
+		}
+	};
+
+	const ask = async (prompt) => {
+
+		setBusy(true);
+		abortRef.current = new AbortController();
+
+		append({ kind: 'user', text: prompt });
+
+		const onEvent = ({ event, data }) => {
+			switch( event ) {
+				case 'chat-id':
+					chatIdRef.current = data;
+					setChatId(data);
+					break;
+				case 'start':
+					break;
+				case 'reasoning-start':
+					append({ kind: 'reasoning', text: '', streaming: true });
+					break;
+				case 'reasoning-delta': {
+					const text = eventText(data);
+					setLines((l) => {
+						const next = [...l];
+						for( let i = next.length - 1; i >= 0; i-- ) {
+							if( next[i].kind === 'reasoning' && next[i].streaming ) {
+								next[i] = { ...next[i], text: next[i].text + text };
+								break;
+							}
+						}
+						return next;
+					});
+					break;
+				}
+				case 'reasoning-end':
+					setLines((l) => l.map((line) =>
+						line.kind === 'reasoning' && line.streaming
+							? { ...line, streaming: false }
+							: line
+					));
+					break;
+				case 'text-start':
+					append({ kind: 'answer', text: '', streaming: true });
+					break;
+				case 'text-delta': {
+					const text = eventText(data);
+					setLines((l) => {
+						const next = [...l];
+						for( let i = next.length - 1; i >= 0; i-- ) {
+							if( next[i].kind === 'answer' && next[i].streaming ) {
+								next[i] = { ...next[i], text: next[i].text + text };
+								break;
+							}
+						}
+						return next;
+					});
+					break;
+				}
+				case 'text-end':
+				case 'finish':
+					setLines((l) => l.map((line) =>
+						line.streaming ? { ...line, streaming: false } : line
+					));
+					break;
+				default:
+					break;
+			}
+		};
+
+		try {
+			await streamChat({
+				prompt,
+				kb: kb || undefined,
+				chatId: chatIdRef.current,
+				signal: abortRef.current.signal,
+				onEvent,
+			});
+		} catch( e ) {
+			if( e.name !== 'AbortError' ) {
+				append({ kind: 'error', text: `chat error: ${e.message}` });
+			}
+		} finally {
+			setBusy(false);
+			setLines((l) => l.map((line) =>
+				line.streaming ? { ...line, streaming: false } : line
+			));
+			inputRef.current?.focus();
+		}
+
+	};
+
+	const submit = () => {
+		const raw = input.trim();
+		if( !raw || busy ) {
+			return;
+		}
+		setInput('');
+		if( !runCommand(raw) ) {
+			ask(raw);
+		}
+	};
+
+	const stop = () => {
+		abortRef.current?.abort();
+	};
+
+	return (
+		<div className="app terminal" onClick={() => inputRef.current?.focus()}>
+			<div className="terminal-scroll" ref={scrollRef}>
+				{lines.map((line, i) => {
+					if( line.kind === 'user' ) {
+						return (
+							<div key={i} className="term-user">
+								<span className="term-prompt">you@kbos ~ $</span> {line.text}
+							</div>
+						);
+					}
+					if( line.kind === 'reasoning' ) {
+						return (
+							<div key={i} className="term-reasoning">
+								<div className="term-reasoning-label">
+									reasoning{line.streaming ? '…' : ''}
+								</div>
+								{renderRich(line.text)}
+							</div>
+						);
+					}
+					if( line.kind === 'answer' ) {
+						return (
+							<div key={i} className="term-answer">
+								{renderRich(line.text)}
+								{line.streaming && <span className="term-cursor">▌</span>}
+							</div>
+						);
+					}
+					if( line.kind === 'error' ) {
+						return <div key={i} className="term-error">{line.text}</div>;
+					}
+					return (
+						<pre key={i} className="term-output">{line.text}</pre>
+					);
+				})}
+			</div>
+			<div className="terminal-input-row">
+				<span className="term-prompt">you@kbos ~ $</span>
+				<input
+					ref={inputRef}
+					className="terminal-input"
+					value={input}
+					placeholder={busy ? 'thinking… (Ctrl+C stops)' : 'ask anything, or help'}
+					onChange={(e) => setInput(e.target.value)}
+					onKeyDown={(e) => {
+						if( e.key === 'Enter' ) {
+							submit();
+						} else if( e.ctrlKey && e.key.toLowerCase() === 'c' && busy ) {
+							e.preventDefault();
+							stop();
+						}
+					}}
+					spellCheck={false}
+					autoFocus
+				/>
+				<select
+					className="terminal-kb"
+					value={kb}
+					onChange={(e) => setKb(e.target.value)}
+					title="Knowledge base this terminal talks to"
+				>
+					{kbs.map((k) => (
+						<option key={k.name} value={k.name}>{k.name}</option>
+					))}
+				</select>
+			</div>
+			<div className="terminal-footer">
+				{chatId ? `chat ${chatId.slice(0, 8)}…` : 'new chat'}
+			</div>
+		</div>
+	);
+
+}

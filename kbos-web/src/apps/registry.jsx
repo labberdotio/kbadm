@@ -1,0 +1,89 @@
+//
+// Copyright (c) 2026, John Grundback
+// All rights reserved.
+//
+
+import {
+	AutoStories as AutoStoriesIcon,
+	CalendarMonth as CalendarMonthIcon,
+	ChatBubble as ChatBubbleIcon,
+	Code as CodeIcon,
+	EditNote as EditNoteIcon,
+	Folder as FolderIcon,
+	Keyboard as KeyboardIcon,
+	Settings as SettingsIcon,
+	SmartToy as SmartToyIcon,
+	Terminal as TerminalIcon,
+} from '@mui/icons-material';
+
+import FilesApp from './FilesApp';
+import NotesApp from './NotesApp';
+import TerminalApp from './TerminalApp';
+import SettingsApp from './SettingsApp';
+import GuideApp from './GuideApp';
+import aurora from '../assets/wallpapers/aurora.svg';
+import horizon from '../assets/wallpapers/horizon.svg';
+import kaleido from '../assets/wallpapers/kaleido.svg';
+import cells from '../assets/wallpapers/cells.svg';
+import drift from '../assets/wallpapers/drift.svg';
+import dusk from '../assets/wallpapers/dusk.svg';
+import duskHaze from '../assets/wallpapers/dusk-haze.svg';
+import duskRidge from '../assets/wallpapers/dusk-ridge.svg';
+import synth from '../assets/wallpapers/synth.svg';
+import synthHaze from '../assets/wallpapers/synth-haze.svg';
+import synthNight from '../assets/wallpapers/synth-night.svg';
+
+// The installed applications, in dock order. Each app is a component
+// receiving the window record as `win`; `props.key` is the window
+// identity so opening the same thing twice refocuses instead of
+// stacking.
+
+export const APPS = {
+
+	files: {
+		label: 'Files',
+		icon: { glyph: <FolderIcon fontSize="inherit" />, tone: 'charcoal' },
+		component: FilesApp,
+	},
+
+	notes: {
+		label: 'Notes',
+		icon: { glyph: <EditNoteIcon fontSize="inherit" />, tone: 'charcoal' },
+		component: NotesApp,
+	},
+
+	terminal: {
+		label: 'Terminal',
+		icon: { glyph: <TerminalIcon fontSize="inherit" />, tone: 'charcoal' },
+		component: TerminalApp,
+	},
+
+	settings: {
+		label: 'Settings',
+		icon: { glyph: <SettingsIcon fontSize="inherit" />, tone: 'charcoal' },
+		component: SettingsApp,
+	},
+
+	guide: {
+		label: 'Guide',
+		icon: { glyph: <AutoStoriesIcon fontSize="inherit" />, tone: 'charcoal' },
+		component: GuideApp,
+	},
+
+};
+
+export const APP_ORDER = ['files', 'notes', 'terminal', 'settings', 'guide'];
+
+export const WALLPAPERS = [
+	{ id: 'aurora', label: 'Aurora', url: aurora },
+	{ id: 'horizon', label: 'Horizon', url: horizon },
+	{ id: 'kaleido', label: 'Kaleido', url: kaleido },
+	{ id: 'cells', label: 'Cells', url: cells },
+	{ id: 'drift', label: 'Drift', url: drift },
+	{ id: 'dusk', label: 'Dusk', url: dusk },
+	{ id: 'dusk-haze', label: 'Dusk Haze', url: duskHaze },
+	{ id: 'dusk-ridge', label: 'Dusk Ridge', url: duskRidge },
+	{ id: 'synth', label: 'Synthwave', url: synth },
+	{ id: 'synth-haze', label: 'Synth Haze', url: synthHaze },
+	{ id: 'synth-night', label: 'Synth Night', url: synthNight },
+];

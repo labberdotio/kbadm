@@ -1,0 +1,165 @@
+//
+// Copyright (c) 2026, John Grundback
+// All rights reserved.
+//
+
+import { useState } from 'react';
+
+const PAGES = [
+	{
+		id: 'welcome',
+		label: 'Welcome',
+		title: 'Welcome to KBOS',
+		body: (
+			<>
+				<p>
+					A whole knowledge-base operating system in a browser tab.
+					Knowledge bases are drives; their documents are files; the
+					Terminal is a conversation with the model behind them.
+				</p>
+				<div className="guide-callout">
+					<strong>✦ How the pieces fit.</strong> KBOS talks to the
+					kbadm Spring Boot app: <code>GET /api/kbs</code> lists the
+					 drives, <code>GET /api/kbs/&#123;kb&#125;/documents</code> lists
+					their files, and <code>POST /api/chat/stream</code> streams
+					the chat answers.
+				</div>
+				<h4>Start here</h4>
+				<ul>
+					<li>Double-click a drive icon on the desktop, or use the dock at the bottom.</li>
+					<li><kbd>Ctrl</kbd>+<kbd>Space</kbd> opens the launcher — apps and knowledge bases in one list.</li>
+					<li>Drag windows by their title bar; double-click the title bar to maximise; grab the bottom-right corner to resize.</li>
+					<li>Right-click the desktop for wallpaper and shortcuts.</li>
+				</ul>
+			</>
+		),
+	},
+	{
+		id: 'files',
+		label: 'Files',
+		title: 'The Files app',
+		body: (
+			<>
+				<p>
+					Files shows the knowledge bases as drives in the sidebar and
+					their registered documents in the grid, Finder-style. Each
+					document tile carries its validator verdict — Complete,
+					Inconsistent, Failed — straight from the document
+					lifecycle.
+				</p>
+				<ul>
+					<li><strong>Open</strong> or double-click a document to open it in Notes.</li>
+					<li><strong>Delete</strong> removes the document: its chunk links, its vector rows and its document row.</li>
+					<li><strong>Ask</strong> opens a Terminal already pointed at that knowledge base.</li>
+				</ul>
+			</>
+		),
+	},
+	{
+		id: 'notes',
+		label: 'Notes',
+		title: 'The Notes app',
+		body: (
+			<>
+				<p>
+					Notes views and edits one document at a time. The text is
+					reconstructed from the document's stored chunks, ordered by
+					chunk index.
+				</p>
+				<p>
+					Saving (<kbd>Ctrl</kbd>+<kbd>S</kbd>) goes through the full
+					document lifecycle: the backend reconciles the stored
+					chunks against your edit, drops drifted or broken chunk
+					sets, re-ingests what changed and re-validates — so the
+					document row and its vectors never drift apart.
+				</p>
+			</>
+		),
+	},
+	{
+		id: 'terminal',
+		label: 'Terminal',
+		title: 'The Terminal',
+		body: (
+			<>
+				<p>
+					The Terminal is a chat interface. Anything that is not a
+					command is sent to the knowledge base selected in the
+					input row and streamed back token by token; the model's
+					reasoning, when it emits any, appears dimmed above the
+					answer.
+				</p>
+				<ul>
+					<li>Each terminal keeps its chat id, so the conversation continues with its stored history.</li>
+					<li><code>help</code> lists the local commands: apps, open, kbs, use, clear, date, echo, exit.</li>
+					<li><kbd>Ctrl</kbd>+<kbd>C</kbd> stops a generation mid-stream.</li>
+				</ul>
+			</>
+		),
+	},
+	{
+		id: 'settings',
+		label: 'Settings',
+		title: 'Settings',
+		body: (
+			<>
+				<p>
+					Settings configures your session and the look and feel:
+					the default knowledge base the chat talks to, the wallpaper
+					and the accent colour. Everything is stored in this browser
+					only.
+				</p>
+				<p>
+					The knowledge base table is a read-only view of the server's
+					config: which endpoint, vector store and text splitter each
+					KB binds.
+				</p>
+			</>
+		),
+	},
+	{
+		id: 'shortcuts',
+		label: 'Shortcuts',
+		title: 'Keyboard shortcuts',
+		body: (
+			<ul>
+				<li><kbd>Ctrl</kbd>+<kbd>Space</kbd> — open / close the launcher</li>
+				<li><kbd>Esc</kbd> — close the launcher or a context menu</li>
+				<li><kbd>Ctrl</kbd>+<kbd>S</kbd> — save the document in Notes</li>
+				<li><kbd>Ctrl</kbd>+<kbd>C</kbd> — stop a streaming chat answer in the Terminal</li>
+				<li>Double-click a title bar — maximise / restore a window</li>
+			</ul>
+		),
+	},
+];
+
+/**
+ * Guide: the in-OS documentation, pages in a sidebar like the
+ * reference.
+ */
+export default function GuideApp() {
+
+	const [page, setPage] = useState(PAGES[0].id);
+	const current = PAGES.find((p) => p.id === page) ?? PAGES[0];
+
+	return (
+		<div className="app guide">
+			<div className="guide-sidebar">
+				{PAGES.map((p) => (
+					<button
+						key={p.id}
+						className={`guide-page-button ${p.id === page ? 'active' : ''}`}
+						onClick={() => setPage(p.id)}
+					>
+						{p.label}
+					</button>
+				))}
+			</div>
+			<div className="guide-content">
+				<h2>{current.title}</h2>
+				{current.body}
+			</div>
+		</div>
+	);
+
+}

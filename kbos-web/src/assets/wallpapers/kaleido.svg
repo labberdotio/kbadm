@@ -1,0 +1,66 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'>
+	<defs>
+		<linearGradient id='base' x1='0' y1='0' x2='1' y2='1'>
+			<stop offset='0' stop-color='#3d1f33'/>
+			<stop offset='0.5' stop-color='#2c2440'/>
+			<stop offset='1' stop-color='#1c2b26'/>
+		</linearGradient>
+		<radialGradient id='sheen' cx='0.5' cy='0.42' r='0.75'>
+			<stop offset='0' stop-color='#ffd9a0' stop-opacity='0.20'/>
+			<stop offset='0.55' stop-color='#8a5a9e' stop-opacity='0.10'/>
+			<stop offset='1' stop-color='#000' stop-opacity='0.42'/>
+		</radialGradient>
+		<!-- wobbly facet edges -->
+		<filter id='wob' x='-20%' y='-20%' width='140%' height='140%'>
+			<feTurbulence type='fractalNoise' baseFrequency='0.006 0.008' numOctaves='2' seed='11' result='n'/>
+			<feDisplacementMap in='SourceGraphic' in2='n' scale='60'/>
+		</filter>
+		<filter id='blur3'><feGaussianBlur stdDeviation='3'/></filter>
+		<filter id='grain' x='0' y='0' width='100%' height='100%'>
+			<feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch' result='n'/>
+			<feColorMatrix in='n' type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0'/>
+		</filter>
+	</defs>
+
+	<rect width='1600' height='1000' fill='url(#base)'/>
+
+	<!-- faceted prisms radiating from a point above center -->
+	<g filter='url(#wob)' opacity='0.9'>
+		<path d='M800,380 L-200,1050 L240,1050 Z' fill='#5c2742' opacity='0.75'/>
+		<path d='M800,380 L240,1050 L620,1050 Z' fill='#8a4a5a' opacity='0.55'/>
+		<path d='M800,380 L620,1050 L940,1050 Z' fill='#4a3a20' opacity='0.6'/>
+		<path d='M800,380 L940,1050 L1260,1050 Z' fill='#33402a' opacity='0.65'/>
+		<path d='M800,380 L1260,1050 L1750,1050 Z' fill='#26333e' opacity='0.7'/>
+		<path d='M800,380 L-200,1050 L-200,240 Z' fill='#4a2a4e' opacity='0.5'/>
+		<path d='M800,380 L-200,240 L120,-150 Z' fill='#6a3450' opacity='0.4'/>
+		<path d='M800,380 L120,-150 L640,-200 Z' fill='#7a5a34' opacity='0.35'/>
+		<path d='M800,380 L640,-200 L1120,-180 Z' fill='#3f5a44' opacity='0.35'/>
+		<path d='M800,380 L1120,-180 L1600,-120 Z' fill='#54305e' opacity='0.4'/>
+		<path d='M800,380 L1600,-120 L1800,700 Z' fill='#2e4a52' opacity='0.5'/>
+		<path d='M800,380 L1800,700 L1750,1050 Z' fill='#5c2742' opacity='0.45'/>
+	</g>
+
+	<!-- facet edges catching light -->
+	<g stroke='#ffdfb0' stroke-width='1.6' opacity='0.35' filter='url(#blur3)'>
+		<line x1='800' y1='380' x2='240' y2='1050'/>
+		<line x1='800' y1='380' x2='620' y2='1050'/>
+		<line x1='800' y1='380' x2='940' y2='1050'/>
+		<line x1='800' y1='380' x2='1260' y2='1050'/>
+		<line x1='800' y1='380' x2='-200' y2='1050'/>
+		<line x1='800' y1='380' x2='-200' y2='240'/>
+		<line x1='800' y1='380' x2='640' y2='-200'/>
+		<line x1='800' y1='380' x2='1120' y2='-180'/>
+		<line x1='800' y1='380' x2='1800' y2='700'/>
+	</g>
+
+	<!-- floating prism shards -->
+	<g filter='url(#wob)' opacity='0.5'>
+		<path d='M300,300 L360,240 L420,320 L340,360 Z' fill='#c98a5a' opacity='0.5'/>
+		<path d='M1250,260 L1330,220 L1360,310 L1270,330 Z' fill='#7a9a6a' opacity='0.45'/>
+		<path d='M1420,650 L1490,610 L1520,690 L1440,710 Z' fill='#a05a7a' opacity='0.4'/>
+		<path d='M180,700 L250,670 L270,750 L190,760 Z' fill='#5a7a9a' opacity='0.4'/>
+	</g>
+
+	<rect width='1600' height='1000' fill='url(#sheen)'/>
+	<rect width='1600' height='1000' filter='url(#grain)'/>
+</svg>
