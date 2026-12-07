@@ -1333,3 +1333,182 @@ button {
 	white-space: nowrap;
 	max-width: 55%;
 }
+
+/* ==================================================================
+ * Agent app (MUI X chat, OpenCode flavoured)
+ * ================================================================== */
+
+.agent {
+	background: #232425;
+}
+
+.agent-toolbar {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--border);
+	background: var(--panel);
+}
+
+.agent-kb {
+	flex: none;
+	background: rgba(255, 255, 255, 0.07);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	color: var(--text-dim);
+	font-family: var(--mono);
+	font-size: 11px;
+	padding: 3px 6px;
+	max-width: 140px;
+}
+
+.agent-toolbar-note {
+	font-size: 11px;
+	color: var(--text-faint);
+	font-family: var(--mono);
+}
+
+/* the MUI X chat surfaces, restyled OpenCode: dark canvas, the
+   user message as a block with a magenta edge, plain assistant
+   text, dim collapsible reasoning */
+
+.agent .MuiChatBox-root,
+.agent .MuiChatBox-layout,
+.agent .MuiChatBox-threadPane {
+	background: transparent;
+}
+
+/* Ubuntu Mono throughout, like the Terminal; the message roots and
+   the composer's text area carry the theme's font on emotion rules,
+   so the overrides need the .app.agent specificity to win. Textareas
+   do not inherit font-family, hence the explicit slots. */
+
+.app.agent .MuiChatMessage-root,
+.app.agent [class*="MuiChatMessage-reasoningSummary"],
+.app.agent [class*="MuiChatMessage-reasoningContent"],
+.app.agent [class*="MuiChatComposer-textArea"],
+.app.agent [class*="MuiChatComposer-toolbar"],
+.app.agent [class*="MuiChatSuggestions-root"] {
+	font-family: var(--mono);
+}
+
+/* and the same 16px the Terminal uses — Ubuntu Mono runs small at
+   a given px size; the message content slot carries the theme's
+   body2 (14px), the textarea its own */
+
+.app.agent [class*="MuiChatMessage-content"],
+.app.agent [class*="MuiChatMessage-bubble"],
+.app.agent [class*="MuiChatMessage-reasoningContent"],
+.app.agent [class*="MuiChatComposer-textArea"] {
+	font-size: 16px;
+}
+
+.agent .MuiChatMessage-root {
+	background: transparent;
+}
+
+/* the compact variant reserves an avatar column (size variable +
+   gap + inline padding) next to every message; with the avatar and
+   author label hidden that is pure indent, so collapse it and let
+   the text start near the column edge like the TUI */
+
+.app.agent .MuiChatMessage-root {
+	--MuiChatMessage-avatarSize: 0px;
+	column-gap: 0;
+	padding-left: 6px;
+	padding-right: 6px;
+}
+
+/* attribute selectors, not the readable class names: emotion puts
+   some of these slots' classes on the element only as the
+   css-prefixed combo class, so [class*=...] is what matches */
+
+.agent [class*="MuiChatMessage-avatar"],
+.agent [class*="MuiChatMessageAuthorLabel"],
+.agent [class*="MuiChatMessage-authorLabel"],
+.agent [class*="MuiChatMessage-groupAuthorName"],
+.agent [class*="MuiChatMessage-groupTimestamp"],
+.agent [class*="MuiChatMessage-meta"] {
+	display: none;
+}
+
+/* the OpenCode TUI has no suggestion chips above the composer */
+.agent .MuiChatSuggestions-root {
+	display: none;
+}
+
+/* the conversation is a centred column of OpenCode's width; the
+   message list content and the composer share it - same side
+   margins, so the user block lines up with the composer's edges
+   instead of the window's */
+
+.agent .MuiChatMessageList-content {
+	max-width: 860px;
+	width: calc(100% - 24px);
+	margin-left: auto;
+	margin-right: auto;
+}
+
+.agent .MuiChatMessage-roleUser {
+	background: #2e2f31;
+	border-left: 3px solid var(--accent);
+	border-radius: 0;
+	padding: 8px 12px;
+	margin: 6px 0;
+}
+
+.agent .MuiChatMessage-roleAssistant {
+	background: transparent;
+	padding: 4px 2px;
+}
+
+.agent .MuiChatMessage-ReasoningRoot {
+	color: var(--text-dim);
+}
+
+.agent .MuiChatMessage-ReasoningSummary {
+	color: var(--text-dim);
+	font-size: 12px;
+}
+
+/* the composer joins the centred column and carries the same magenta
+   edge as the user messages; the send icon wears the accent too.
+   .app.agent, not just .agent: emotion's own composer rule lands in
+   the same specificity class and is injected after this sheet, so
+   the extra class keeps the accent edge winning. */
+
+.app.agent .MuiChatComposer-root {
+	background: #2e2f31;
+	max-width: 860px;
+	width: calc(100% - 24px);
+	margin: 0 auto 12px;
+	border-radius: 0;
+	border-left: 3px solid var(--accent);
+}
+
+/* the built-in focus ring recolours the whole box with the MUI
+   primary blue; keep the magenta edge and dim the rest instead */
+
+.app.agent .MuiChatComposer-root:focus-within:not([data-disabled]) {
+	border-color: rgba(255, 255, 255, 0.18);
+	border-left-color: var(--accent);
+	box-shadow: none;
+}
+
+.agent .MuiChatComposer-toolbar,
+.agent .MuiChatComposer-textArea {
+	background: transparent;
+}
+
+/* the send icon wears the accent; the variantCompact rule needs
+   outranking with the root in the selector */
+
+.app.agent .MuiChatComposer-root .MuiChatComposer-sendButton,
+.app.agent .MuiChatComposer-root .MuiChatComposer-sendButton:disabled {
+	background: transparent;
+	color: var(--accent);
+}
+
+.tile-magenta { background: linear-gradient(160deg, #d24fd2, #8e008e); }
