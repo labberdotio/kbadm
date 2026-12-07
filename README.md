@@ -26,8 +26,10 @@ and — as the project matures — MCP endpoints.
   from other sources — including rows of existing traditional SQL tables —
   via upload APIs and the document synchronizer.
 - **Consumption surfaces.** Spring AI `VectorStore` and `QuestionAnswerAdvisor`
-  instances per KB, REST endpoints for load/search/ask, and a streaming
-  (SSE) chat endpoint compatible with MUI X Chat.
+  instances per KB, REST endpoints for load/search/ask, a streaming
+  (SSE) chat endpoint compatible with MUI X Chat, and **KBOS** — a React
+  web OS (`kbos-web/`, served at `/llm/kbos/`) with files, notes, and a
+  terminal chat over the knowledge bases.
 
 ## Architecture
 
@@ -67,6 +69,44 @@ and — as the project matures — MCP endpoints.
     model; with `"saveToKb": true` in the request, every image is
     transcribed by a dedicated vision-model call and the transcription is
     saved to the chat's KB through the full document lifecycle.
+  - `KbAdminController` — the admin API behind the KBOS desktop:
+    `GET /api/kbs` (the configured knowledge bases),
+    `GET /api/kbs/{kb}/documents` (registered documents with their
+    validator status), `GET`/`PUT`/`DELETE /api/kbs/{kb}/documents/{id}`
+    (read the document text — reconstructed from its ordered chunks —
+    save an edit, or delete the document with its chunks and vectors).
+    Saving goes through the document lifecycle: the stored chunks are
+    reconciled against the new text and changed content is re-ingested,
+    so a document and its vectors never drift apart.
+
+## KBOS (web desktop)
+
+`kbos-web/` is a React (Vite) front-end that turns the knowledge bases into a
+small operating system, served by the Spring app at `/llm/kbos/`:
+
+- **Desktop** with a menu bar, dock, launcher (`Ctrl+Space`), notifications
+  and a right-click context menu; free-floating, resizable windows.
+- **Files** — knowledge bases as drives, their documents Finder-style with
+  their lifecycle status; open, delete, or ask a KB.
+- **Notes** — view and edit a document; saving uses the
+  `PUT /api/kbs/{kb}/documents/{id}` lifecycle above.
+- **Terminal** — a chat interface: anything that is not a local command is
+  streamed back from `POST /api/chat/stream`, resuming the chat by its id.
+- **Settings** and **Guide** — session/look-and-feel and in-OS docs.
+
+When the backend is not reachable KBOS falls back to a demo world
+(`src/api/demo.js`) so the desktop stays explorable.
+
+Building (the production bundle is committed under
+`kbadmapp/src/main/resources/static/kbos/`, so Node is only needed to
+change the front-end):
+
+```sh
+cd kbos-web && npm install
+npm run build     # outputs into the Spring app's static resources
+npm run dev       # dev server on :5173, proxying /llm/api to :8080
+node scripts/smoke.mjs   # headless-Chrome smoke test (npm run dev first)
+```
 
 ## Chat history
 
@@ -113,6 +153,52 @@ An upload is only complete when all three tables are filled out
 consistently; the document's status then reads `Complete`. The lifecycle
 states are `Initial`, `Incomplete`, `Inconsistent` (the repairable state,
 handled by `DocumentRepairer`), `Failed`, and `Complete`.
+
+### Tags and the import lifecycle
+
+Imports carry an `ImportContext`: the document name, the tags derived from
+its import path, the file's own created (birth) and modified timestamps,
+and the SHA-256 hex digest of its content. The document row stores the
+hash and a comma-separated tag list, and the tags are also registered in
+two normalized tables per KB schema:
+
+| Table | Purpose |
+| --- | --- |
+| `tags` | One row per distinct tag name. |
+| `document_tag` | The `(document_id, tag)` link rows. |
+
+The file's own timestamps are preserved: `created` is the file's birth
+time, `modified` its last modification time, and `timestamp` the ingest
+(or last verification) time — the validator and repairer keep whatever
+timestamps a document already carries instead of stamping "now" over
+them. Chunk metadata additionally carries the document's `tags`.
+
+`POST /import/{kb}` (multipart) is the upload path for remote sync
+scripts that post file contents: the part `file` carries the document,
+and the form fields carry `tags` (comma-separated), `created` and
+`modified` (Unix seconds), and `sha256` (computed server-side when
+absent). The server never reads the remote file system. Before ingesting,
+it deduplicates: a document whose content hash is already registered
+`Complete` is skipped, and so is one whose name and modified time match
+a `Complete` registration (the re-sort case); anything else runs the
+ingest/reconcile lifecycle. The response reports the action taken
+(`ingested`, `reconciled`, or `skipped`) with the validator verdict.
+
+`libsync.py` in the repository root is the reference client: it walks a
+library tree (by default the FreeBSD NAS library), derives tags from the
+path components, hashes and timestamps each file, and posts them to the
+API — statelessly, re-reading the server's document registry each run so
+nightly runs resume incrementally. It runs from cron on the source host:
+
+```sh
+0 3 * * * /usr/local/bin/python3.12 /root/libsync.py \
+    --api http://localhost:8080/llm --kb library \
+    --root /zall/library/Library >> /var/log/libsync.log 2>&1
+```
+
+The `library` KB (own `library` schema, 1024-dimension `mxbai-embed-large`
+embeddings) is configured in all three `config.json` files; its schema
+bootstraps itself from the driver's idempotent `initSchema()`.
 
 `kbzero` on `pgsql02` (`pgvector_db`, `public` schema) is a live example of a
 working library: 396 documents, 88,246 chunks, and an exact 1:1
@@ -193,6 +279,12 @@ curl -N -X POST http://localhost:8080/api/chat/stream \
 curl -N -X POST http://localhost:8080/api/chat/stream \
   -H 'Content-Type: application/json' \
   -d '{"prompt": "Hello", "chatId": "<uuid-from-the-chat-id-event>"}'
+
+# Import one uploaded document with its import metadata (the sync
+# scripts post file contents; see libsync.py)
+curl -X POST http://localhost:8080/import/library \
+  -F "file=@handbook.pdf" -F "tags=Books,Computing" \
+  -F "created=1552576166" -F "modified=1730536200"
 ```
 
 `common.sh` holds environment/host/port variables used by the test scripts.
