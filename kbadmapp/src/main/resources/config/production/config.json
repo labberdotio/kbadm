@@ -41,7 +41,7 @@
 	}, {
 		"name": "librarysplitter", 
 		"config": {
-			"defaultChunkSize": 400, 
+			"defaultChunkSize": 250, 
 			"minimumChunkSize": 350, 
 			"minimumChunkLenght": 5, 
 			"maximumNumberChunks": 10000, 
