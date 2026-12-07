@@ -6,6 +6,7 @@
 import FilesApp from './FilesApp';
 import NotesApp from './NotesApp';
 import TerminalApp from './TerminalApp';
+import AgentApp from './AgentApp';
 import SettingsApp from './SettingsApp';
 import GuideApp from './GuideApp';
 import aurora from '../assets/wallpapers/aurora.svg';
@@ -45,6 +46,12 @@ export const APPS = {
 		component: TerminalApp,
 	},
 
+	agent: {
+		label: 'Agent',
+		icon: { glyph: <span className="glyph-mono">✦</span>, tone: 'magenta' },
+		component: AgentApp,
+	},
+
 	settings: {
 		label: 'Settings',
 		icon: { glyph: '⚙️', tone: 'grey' },
@@ -59,7 +66,7 @@ export const APPS = {
 
 };
 
-export const APP_ORDER = ['files', 'notes', 'terminal', 'settings', 'guide'];
+export const APP_ORDER = ['files', 'notes', 'terminal', 'agent', 'settings', 'guide'];
 
 export const WALLPAPERS = [
 	{ id: 'aurora', label: 'Aurora', url: aurora },

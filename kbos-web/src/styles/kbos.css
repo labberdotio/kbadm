@@ -1274,3 +1274,97 @@ button {
 	white-space: nowrap;
 	max-width: 55%;
 }
+/* ==================================================================
+ * Agent app (MUI X chat, OpenCode flavoured)
+ * ================================================================== */
+
+.agent {
+	background: #232425;
+}
+
+.agent-toolbar {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--border);
+	background: var(--panel);
+}
+
+.agent-kb {
+	flex: none;
+	background: rgba(255, 255, 255, 0.07);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	color: var(--text-dim);
+	font-family: var(--mono);
+	font-size: 11px;
+	padding: 3px 6px;
+	max-width: 140px;
+}
+
+.agent-toolbar-note {
+	font-size: 11px;
+	color: var(--text-faint);
+	font-family: var(--mono);
+}
+
+/* the MUI X chat surfaces, restyled OpenCode: dark canvas, the
+   user message as a block with a magenta edge, plain assistant
+   text, dim collapsible reasoning */
+
+.agent .MuiChatBox-root,
+.agent .MuiChatBox-layout,
+.agent .MuiChatBox-threadPane {
+	background: transparent;
+}
+
+.agent .MuiChatMessage-root {
+	background: transparent;
+}
+
+.agent .MuiChatMessage-avatar,
+.agent .MuiChatMessageAuthorLabel,
+.agent .MuiChatMessage-authorLabel,
+.agent .MuiChatMessage-meta {
+	display: none;
+}
+
+/* the OpenCode TUI has no suggestion chips above the composer */
+.agent .MuiChatSuggestions-root {
+	display: none;
+}
+
+.agent .MuiChatMessage-roleUser {
+	background: #2e2f31;
+	border-left: 3px solid var(--accent);
+	border-radius: 4px;
+	padding: 8px 12px;
+	margin: 6px 0;
+}
+
+.agent .MuiChatMessage-roleAssistant {
+	background: transparent;
+	padding: 4px 2px;
+}
+
+.agent .MuiChatMessage-ReasoningRoot {
+	color: var(--text-dim);
+}
+
+.agent .MuiChatMessage-ReasoningSummary {
+	color: var(--text-dim);
+	font-size: 12px;
+}
+
+.agent .MuiChatComposer-root {
+	background: transparent;
+}
+
+.agent .MuiChatComposer-toolbar,
+.agent .MuiChatComposer-textArea {
+	background: #2e2f31;
+}
+
+.tile-magenta { background: linear-gradient(160deg, #d24fd2, #8e008e); }
