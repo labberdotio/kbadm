@@ -1,11 +1,11 @@
 {
 	"endpoints": [{
-		"name": "ollama", 
-		"type": "ollama", 
+		"name": "llamacpp", 
+		"type": "openai", 
 		"config": {
-			"url": "http://localhost:11434", 
-			"model": "gpt-oss", 
-			"models": ["gpt-oss"], 
+			"url": "http://localhost:11435/v1", 
+			"model": "qwen3.8-flash-next-q4-256k", 
+			"models": ["qwen3.8-flash-next-q4-256k"], 
 			"embeddingModel": "nomic-embed-text", 
 			"embeddingModels": ["nomic-embed-text"]
 		}
@@ -63,32 +63,32 @@
 	}], 
 	"knowledgebases": [{
 		"name": "postgres1", 
-		"endpoint": "ollama", 
+		"endpoint": "llamacpp", 
 		"vectorstore": "postgres1", 
 		"textsplitter": "splitter", 
 		"config": {
-			"endpoint": "ollama", 
-			"model": "gpt-oss", 
+			"endpoint": "llamacpp", 
+			"model": "qwen3.8-flash-next-q4-256k", 
 			"embeddingModel": "nomic-embed-text"
 		}
 	}, {
 		"name": "postgres2", 
-		"endpoint": "ollama", 
+		"endpoint": "llamacpp", 
 		"vectorstore": "postgres2", 
 		"textsplitter": "splitter", 
 		"config": {
-			"endpoint": "ollama", 
-			"model": "gpt-oss", 
+			"endpoint": "llamacpp", 
+			"model": "qwen3.8-flash-next-q4-256k", 
 			"embeddingModel": "nomic-embed-text"
 		}
 	}, {
 		"name": "postgres3", 
-		"endpoint": "ollama", 
+		"endpoint": "llamacpp", 
 		"vectorstore": "postgres3", 
 		"textsplitter": "splitter", 
 		"config": {
-			"endpoint": "ollama", 
-			"model": "gpt-oss", 
+			"endpoint": "llamacpp", 
+			"model": "qwen3.8-flash-next-q4-256k", 
 			"embeddingModel": "nomic-embed-text"
 		}
 	}]
