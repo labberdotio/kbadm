@@ -820,8 +820,9 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	/**
 	 * Stamp an import context's metadata onto a document: the
 	 * file's own created/modified timestamps, the content hash, and
-	 * the tags. Values the context does not carry are left as the
-	 * validator set them.
+	 * the tags. The description is restamped with the import time
+	 * so versions of the same document stay distinguishable. Values
+	 * the context does not carry are left as the validator set them.
 	 *
 	 * @param document the document to stamp
 	 * @param context the import metadata, or null
@@ -850,6 +851,19 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 
 		if( (context.getTags() != null) && !context.getTags().isEmpty() ) {
 			document.setTags(new ArrayList<String>(context.getTags()));
+		}
+
+		// The description is otherwise a copy of the name; stamp
+		// the import time into it so newer versions of the same
+		// document stay distinguishable in listings. The validator
+		// has already set the timestamp to this pass's import
+		// time, so it is never null here.
+		if( document.getTimestamp() != null ) {
+			document.setDescription(
+				"Imported " + new java.text.SimpleDateFormat(
+					"yyyy-MM-dd HH:mm:ss"
+				).format(document.getTimestamp())
+			);
 		}
 
 		return document;

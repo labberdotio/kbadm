@@ -280,6 +280,14 @@ public class ImportLifecycleTest extends TestKnowledgeBaseTest {
 			assertNotNull(stored.getTags());
 			assertEquals(Arrays.asList("Books", "Computing", "Shell"), stored.getTags());
 
+			// The description carries the import time so versions
+			// of the same document stay distinguishable.
+			assertNotNull(stored.getDescription());
+			assertTrue(
+				"Imported ".length() + stored.getDescription(),
+				stored.getDescription().startsWith("Imported ")
+			);
+
 			// The tags are registered in the normalized tag tables.
 			Collection<String> tags = driver.getTags(stored);
 			assertEquals(3, tags.size());
