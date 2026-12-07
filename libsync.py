@@ -107,6 +107,12 @@ def parse_args():
 		help="stop after uploading this many files, 0 for no limit"
 	)
 	parser.add_argument(
+		"--only",
+		default="",
+		help="comma-separated list of top-level directories under the "
+			"root to walk; empty walks everything"
+	)
+	parser.add_argument(
 		"--verbose",
 		action="store_true",
 		help="log every file, including the skipped ones"
@@ -333,6 +339,7 @@ def main():
 	uploaded = 0
 	skipped = 0
 	toosize = 0
+	empty = 0
 	failed = []
 
 	for dirpath, dirnames, filenames in os.walk(root):
@@ -342,6 +349,11 @@ def main():
 			name for name in dirnames
 			if (not name.startswith(".")) and (name not in DEFAULT_EXCLUDE_DIRS)
 		)
+
+		# With --only, walk just the listed top-level directories.
+		if args.only and dirpath == root:
+			keep = [o.strip() for o in args.only.split(",") if o.strip()]
+			dirnames[:] = [name for name in dirnames if name in keep]
 
 		for name in sorted(filenames):
 			path = os.path.join(dirpath, name)
@@ -377,7 +389,7 @@ def main():
 			if args.max_files > 0 and uploaded >= args.max_files:
 				print("libsync: upload budget of " + str(args.max_files)
 					+ " files reached, the rest waits for the next run")
-				report(uploaded, skipped, toosize, failed)
+				report(uploaded, skipped, toosize, empty, failed)
 				return 0
 
 			try:
@@ -397,30 +409,45 @@ def main():
 					tags, created, modified, sha
 				)
 
-				uploaded += 1
-				print("uploaded " + path + " -> "
-					+ str(result.get("action")) + " "
-					+ str(result.get("status")) + " ("
-					+ str(round(time.time() - started, 1)) + "s)")
+				elapsed = str(round(time.time() - started, 1))
+				status = result.get("status")
 
-				if result.get("status") not in (None, "Complete"):
-					failed.append((path, str(result.get("status"))
+				if status == "Complete":
+					uploaded += 1
+					print("uploaded " + path + " -> "
+						+ str(result.get("action")) + " "
+						+ str(status) + " (" + elapsed + "s)")
+				elif (status == "Initial") and (
+					result.get("action") == "ingested"
+				):
+					# The server extracted no text from the file
+					# (a scanned PDF without OCR, say); nothing
+					# was registered. Not a failure, but worth
+					# reporting so the run stays honest.
+					empty += 1
+					print("empty (no extractable text) " + path
+						+ " (" + elapsed + "s)")
+				else:
+					failed.append((path, str(status)
 						+ ": " + str(result.get("reason"))))
+					print("FAILED " + path + ": " + str(status)
+						+ ": " + str(result.get("reason")))
 
 			except Exception as error:
 				failed.append((path, str(error)))
 				print("FAILED " + path + ": " + str(error))
 
-	report(uploaded, skipped, toosize, failed)
+	report(uploaded, skipped, toosize, empty, failed)
 
 	return 1 if failed else 0
 
 
-def report(uploaded, skipped, toosize, failed):
+def report(uploaded, skipped, toosize, empty, failed):
 
 	print("libsync: uploaded " + str(uploaded)
 		+ ", skipped " + str(skipped)
 		+ ", too large " + str(toosize)
+		+ ", empty " + str(empty)
 		+ ", failed " + str(len(failed)))
 
 	for path, reason in failed:
