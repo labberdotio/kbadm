@@ -1324,10 +1324,16 @@ button {
 	background: transparent;
 }
 
-.agent .MuiChatMessage-avatar,
-.agent .MuiChatMessageAuthorLabel,
-.agent .MuiChatMessage-authorLabel,
-.agent .MuiChatMessage-meta {
+/* attribute selectors, not the readable class names: emotion puts
+   some of these slots' classes on the element only as the
+   css-prefixed combo class, so [class*=...] is what matches */
+
+.agent [class*="MuiChatMessage-avatar"],
+.agent [class*="MuiChatMessageAuthorLabel"],
+.agent [class*="MuiChatMessage-authorLabel"],
+.agent [class*="MuiChatMessage-groupAuthorName"],
+.agent [class*="MuiChatMessage-groupTimestamp"],
+.agent [class*="MuiChatMessage-meta"] {
 	display: none;
 }
 
@@ -1336,10 +1342,21 @@ button {
 	display: none;
 }
 
+/* the conversation is a centred column of OpenCode's width; the
+   message list content and the composer share it so the user block
+   lines up with the answer text instead of spanning the window */
+
+.agent .MuiChatMessageList-content {
+	max-width: 860px;
+	width: 100%;
+	margin-left: auto;
+	margin-right: auto;
+}
+
 .agent .MuiChatMessage-roleUser {
 	background: #2e2f31;
 	border-left: 3px solid var(--accent);
-	border-radius: 4px;
+	border-radius: 0;
 	padding: 8px 12px;
 	margin: 6px 0;
 }
@@ -1358,13 +1375,41 @@ button {
 	font-size: 12px;
 }
 
-.agent .MuiChatComposer-root {
-	background: transparent;
+/* the composer joins the centred column and carries the same magenta
+   edge as the user messages; the send icon wears the accent too.
+   .app.agent, not just .agent: emotion's own composer rule lands in
+   the same specificity class and is injected after this sheet, so
+   the extra class keeps the accent edge winning. */
+
+.app.agent .MuiChatComposer-root {
+	background: #2e2f31;
+	max-width: 860px;
+	width: calc(100% - 24px);
+	margin: 0 auto 12px;
+	border-left: 3px solid var(--accent);
+}
+
+/* the built-in focus ring recolours the whole box with the MUI
+   primary blue; keep the magenta edge and dim the rest instead */
+
+.app.agent .MuiChatComposer-root:focus-within:not([data-disabled]) {
+	border-color: rgba(255, 255, 255, 0.18);
+	border-left-color: var(--accent);
+	box-shadow: none;
 }
 
 .agent .MuiChatComposer-toolbar,
 .agent .MuiChatComposer-textArea {
-	background: #2e2f31;
+	background: transparent;
+}
+
+/* the send icon wears the accent; the variantCompact rule needs
+   outranking with the root in the selector */
+
+.app.agent .MuiChatComposer-root .MuiChatComposer-sendButton,
+.app.agent .MuiChatComposer-root .MuiChatComposer-sendButton:disabled {
+	background: transparent;
+	color: var(--accent);
 }
 
 /* ==================================================================
