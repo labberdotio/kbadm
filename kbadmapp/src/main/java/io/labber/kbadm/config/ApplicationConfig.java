@@ -93,7 +93,12 @@ public class ApplicationConfig {
 		return new WebMvcConfigurer() {
 			@Override
 			public void addCorsMappings(@NonNull CorsRegistry registry) {
+				// /api/** serves the admin UI (kbadmui); the /load, /ask and
+				// /refs routes are the legacy KB endpoints the UI also calls
 				registry.addMapping("/api/**").allowedOrigins("*");
+				registry.addMapping("/load/**").allowedOrigins("*");
+				registry.addMapping("/ask/**").allowedOrigins("*");
+				registry.addMapping("/refs/**").allowedOrigins("*");
 			}
 		};
 	}

@@ -2,7 +2,10 @@ package io.labber.kbadm;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -176,6 +179,277 @@ public class KBService {
 		}
 
 		return documents;
+
+	}
+
+	/**
+	 * List the configured knowledge bases with the endpoint,
+	 * vectorstore and textsplitter each one binds, for the admin
+	 * UI's knowledge base list.
+	 *
+	 * @return one summary row per knowledge base
+	 * @throws Exception
+	 */
+	public List<Map<String, Object>> listKnowledgebases() throws Exception {
+
+		Config config = configLoader.loadConfig();
+
+		List<Map<String, Object>> knowledgebases = new ArrayList<Map<String, Object>>();
+
+		for( KnowledgebaseConfig knowledgebase : config.getKnowledgebases() ) {
+			if( (knowledgebase == null) || (knowledgebase.getName() == null) ) {
+				continue;
+			}
+			Map<String, Object> summary = new LinkedHashMap<String, Object>();
+			summary.put("name", knowledgebase.getName());
+			summary.put("endpoint", knowledgebase.getEndpoint());
+			summary.put("vectorstore", knowledgebase.getVectorstore());
+			summary.put("textsplitter", knowledgebase.getTextsplitter());
+			knowledgebases.add(summary);
+		}
+
+		return knowledgebases;
+
+	}
+
+	/**
+	 * List the documents registered in a knowledge base, newest
+	 * first, over the knowledge base's document store table.
+	 *
+	 * @param kb the knowledge base name
+	 * @return the registered documents with their validator verdicts
+	 * @throws Exception
+	 */
+	public List<io.labber.kbadm.model.Document> listDocuments(
+		String kb
+	) throws Exception {
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			configLoader.loadConfig()
+		);
+
+		// The driver queries its own schema's document registry, so
+		// knowledge bases sharing a database each list their own
+		// documents.
+		return new ArrayList<>(driver.listDocuments());
+
+	}
+
+	/**
+	 * Delete a registered document from a knowledge base: the
+	 * document chunk link rows, the vector chunk rows stamped with
+	 * the document's source name, and finally the document row.
+	 *
+	 * @param kb the knowledge base name
+	 * @param id the document UUID
+	 * @throws Exception
+	 */
+	public void deleteDocument(
+		String kb, 
+		String id
+	) throws Exception {
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			configLoader.loadConfig()
+		);
+
+		io.labber.kbadm.model.Document document = driver.findDocument(id);
+
+		if( document == null ) {
+			throw new KBException("Document " + id + " is not registered in " + kb);
+		}
+
+		driver.deleteDocumentChunks(document);
+		driver.deleteChunks(document.getName());
+		driver.deleteDocument(document);
+
+	}
+
+	/**
+	 * Build the document synchronizer for a knowledge base from its
+	 * textsplitter configuration, the way loadDocuments does, so the
+	 * save path runs the same document lifecycle as ingestion.
+	 *
+	 * @param kb the knowledge base name
+	 * @param config the loaded configuration
+	 * @return the knowledge base's document synchronizer
+	 * @throws Exception
+	 */
+	private DocumentSynchronizer synchronizer(
+		String kb, 
+		Config config
+	) throws Exception {
+
+		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
+		TextsplitterConfig textsplitter = config.getTextsplitterConfig(
+			kb, 
+			knowledgebase
+		);
+		if( textsplitter == null ) {
+			textsplitter = new TextsplitterConfig();
+		}
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			config
+		);
+
+		return new DocumentSynchronizer(
+			driver.getStore(), 
+			driver, 
+			textsplitter.getIntValue("defaultChunkSize", 0), 
+			textsplitter.getIntValue("minimumChunkSize", 0), 
+			textsplitter.getIntValue("minimumChunkLenght", 0), 
+			textsplitter.getIntValue("maximumNumberChunks", 0), 
+			textsplitter.getBooleanValue("keepSeparator", true)
+		);
+
+	}
+
+	/**
+	 * Find a registered document in a knowledge base by its UUID,
+	 * throwing a KBException when it is not registered.
+	 *
+	 * @param kb the knowledge base name
+	 * @param id the document UUID
+	 * @return the document row
+	 * @throws Exception
+	 */
+	private io.labber.kbadm.model.Document findDocument(
+		String kb, 
+		String id
+	) throws Exception {
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			configLoader.loadConfig()
+		);
+
+		io.labber.kbadm.model.Document document = driver.findDocument(id);
+
+		if( document == null ) {
+			throw new KBException("Document " + id + " is not registered in " + kb);
+		}
+
+		return document;
+
+	}
+
+	/**
+	 * Extract the chunk_index metadata value from a chunk, or -1
+	 * when the metadata is missing or unreadable.
+	 *
+	 * @param chunk the chunk
+	 * @return the chunk index, or -1
+	 */
+	private int chunkIndex(
+		io.labber.kbadm.model.Chunk chunk
+	) {
+		try {
+			return com.google.gson.JsonParser
+				.parseString(chunk.getMetadata())
+				.getAsJsonObject()
+				.get("chunk_index")
+				.getAsInt();
+		} catch( Exception e ) {
+			return -1;
+		}
+	}
+
+	/**
+	 * Get the text of a registered document: read its chunks from
+	 * the vector store, order them by their chunk_index metadata and
+	 * concatenate their content. Returned together with the
+	 * document row's verdict so the editing UI can show it.
+	 *
+	 * @param kb the knowledge base name
+	 * @param id the document UUID
+	 * @return the document's id, name, status, chunk count and text
+	 * @throws Exception
+	 */
+	public Map<String, Object> getDocumentText(
+		String kb, 
+		String id
+	) throws Exception {
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			configLoader.loadConfig()
+		);
+
+		io.labber.kbadm.model.Document document = this.findDocument(
+			kb, 
+			id
+		);
+
+		List<io.labber.kbadm.model.Chunk> chunks = new ArrayList<io.labber.kbadm.model.Chunk>(
+			driver.getChunks(document)
+		);
+		chunks.sort(
+			(a, b) -> Integer.compare(
+				this.chunkIndex(a), 
+				this.chunkIndex(b)
+			)
+		);
+
+		StringBuilder text = new StringBuilder();
+		for( io.labber.kbadm.model.Chunk chunk : chunks ) {
+			if( text.length() > 0 ) {
+				text.append("\n\n");
+			}
+			text.append(chunk.getContent());
+		}
+
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		result.put("id", document.getId());
+		result.put("name", document.getName());
+		result.put("status", document.getStatus());
+		result.put("reason", document.getReason());
+		result.put("chunks", chunks.size());
+		result.put("text", text.toString());
+
+		return result;
+
+	}
+
+	/**
+	 * Save the edited text of a registered document through the
+	 * document lifecycle: synchronizeText reconciles the stored
+	 * chunks against the new text - identical data is left alone,
+	 * changed or broken chunk sets are dropped and re-ingested -
+	 * then validates and re-registers. Returns the updated
+	 * document with its validator verdict.
+	 *
+	 * @param kb the knowledge base name
+	 * @param id the document UUID
+	 * @param text the edited document text
+	 * @return the updated document
+	 * @throws Exception
+	 */
+	public io.labber.kbadm.model.Document saveDocumentText(
+		String kb, 
+		String id, 
+		String text
+	) throws Exception {
+
+		if( text == null ) {
+			throw new IllegalArgumentException("No document text given.");
+		}
+
+		io.labber.kbadm.model.Document document = this.findDocument(
+			kb, 
+			id
+		);
+
+		return this.synchronizer(
+			kb, 
+			configLoader.loadConfig()
+		).synchronizeText(
+			document.getName(), 
+			text
+		);
 
 	}
 
