@@ -8,6 +8,7 @@ package io.labber.kbadm.chat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.ai.chat.client.ChatClient;
@@ -55,6 +56,15 @@ public class ChatService {
 	// the extra context noticeably improves answers from larger
 	// knowledge bases.
 	public static final int KB_SEARCH_TOP_K = 8;
+
+	// Some embedding models were trained to expect a retrieval
+	// instruction prefixed to queries; searching without it ranks
+	// worse for those models. Map from the configured embedding
+	// model name to the prefix it expects.
+	private static final Map<String, String> QUERY_PREFIXES = Map.of(
+		"mxbai-embed-large",
+		"Represent this sentence for searching relevant passages: "
+	);
 
 	protected ChatClient chatClient = null;
 	protected VectorStore vectorStore = null;
@@ -164,7 +174,9 @@ public class ChatService {
 		}
 
 		QuestionAnswerAdvisor vectorStoreAdvisor = QuestionAnswerAdvisor.builder(
-			new UnwrappingVectorStore(this.vectorStore())
+			new UnwrappingVectorStore(
+				this.vectorStore(), this.queryPrefixFor(this.kb)
+			)
 		)
 		.searchRequest(
 			SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
@@ -1180,6 +1192,30 @@ public class ChatService {
 	}
 
 	/**
+	 * The retrieval query prefix a knowledge base's embedding
+	 * model expects, when it was trained to expect one. Returns
+	 * null for models that need no prefix and when the config
+	 * cannot be read; searching without the prefix still works,
+	 * it only ranks worse for models that expect one.
+	 * 
+	 * @param kb the knowledge base name
+	 * @return the query prefix, or null
+	 */
+	protected String queryPrefixFor(
+		String kb
+	) {
+		try {
+			KnowledgebaseConfig knowledgebase = configLoader
+				.loadConfig().getKnowledgebaseConfig(kb);
+			Object model = knowledgebase.getConfig().get("embeddingModel");
+			return model == null ? null
+				: QUERY_PREFIXES.get(model.toString());
+		} catch( Exception e ) {
+			return null;
+		}
+	}
+
+	/**
 	 * The RAG (vector store) advisor of a knowledge base. The
 	 * configured default keeps the cached instance; any other
 	 * knowledge base is built per request.
@@ -1195,7 +1231,10 @@ public class ChatService {
 		}
 		try {
 			return QuestionAnswerAdvisor.builder(
-				new UnwrappingVectorStore(this.driverFor(kb).vectorStore())
+				new UnwrappingVectorStore(
+					this.driverFor(kb).vectorStore(),
+					this.queryPrefixFor(kb)
+				)
 			)
 			.searchRequest(
 				SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()

@@ -29,13 +29,34 @@ public class UnwrappingVectorStore implements VectorStore {
 	private final VectorStore delegate;
 
 	/**
+	 * An instruction some embedding models were trained to expect
+	 * prefixed to retrieval queries; null when the model needs no
+	 * prefix. Applied after the unwrapping, so it precedes the
+	 * plain question.
+	 */
+	private final String queryPrefix;
+
+	/**
 	 * 
 	 * @param delegate the vector store to search through
 	 */
 	public UnwrappingVectorStore(
 		VectorStore delegate
 	) {
+		this(delegate, null);
+	}
+
+	/**
+	 * 
+	 * @param delegate the vector store to search through
+	 * @param queryPrefix the retrieval query prefix, or null
+	 */
+	public UnwrappingVectorStore(
+		VectorStore delegate,
+		String queryPrefix
+	) {
 		this.delegate = delegate;
+		this.queryPrefix = queryPrefix;
 	}
 
 	@Override
@@ -64,7 +85,10 @@ public class UnwrappingVectorStore implements VectorStore {
 		SearchRequest request
 	) {
 		String query = ReReadingAdvisor.unwrap(request.getQuery());
-		if( query == request.getQuery() ) {
+		if( this.queryPrefix != null && !this.queryPrefix.isEmpty() ) {
+			query = this.queryPrefix + query;
+		}
+		if( query.equals(request.getQuery()) ) {
 			return this.delegate.similaritySearch(request);
 		}
 		return this.delegate.similaritySearch(
