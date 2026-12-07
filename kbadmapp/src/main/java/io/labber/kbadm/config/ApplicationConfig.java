@@ -15,6 +15,9 @@ import org.springframework.lang.NonNull;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import io.labber.kbadm.impl.pgvector.PgVectorStoreDriverBuilder;
+import io.labber.kbadm.store.StoreDriverBuilder;
+
 @Configuration
 @EntityScan(basePackages = { "io.labber", "io.labber.app", "io.labber.kbadm" })
 @ComponentScan(basePackages = { "io.labber", "io.labber.app", "io.labber.kbadm" })
@@ -23,6 +26,11 @@ public class ApplicationConfig {
 	@Bean
 	ConfigLoader configLoader() {
 		return new ConfigLoader();
+	}
+
+	@Bean
+	StoreDriverBuilder storeDriverBuilder() {
+		return new PgVectorStoreDriverBuilder();
 	}
 
 	@Bean

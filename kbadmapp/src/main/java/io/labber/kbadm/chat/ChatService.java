@@ -6,38 +6,22 @@
 
 package io.labber.kbadm.chat;
 
-// import org.neo4j.driver.AuthTokens;
-// import org.neo4j.driver.Driver;
-// import org.neo4j.driver.GraphDatabase;
-import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
-// import org.springframework.ai.chat.memory.ChatMemoryRepository;
-// import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.embedding.EmbeddingModel;
-import org.springframework.ai.embedding.TokenCountBatchingStrategy;
-import org.springframework.ai.ollama.OllamaChatModel;
-import org.springframework.ai.ollama.OllamaEmbeddingModel;
-import org.springframework.ai.ollama.api.OllamaApi;
-import org.springframework.ai.ollama.api.OllamaChatOptions;
-import org.springframework.ai.ollama.api.OllamaEmbeddingOptions;
 import org.springframework.ai.vectorstore.VectorStore;
-// import org.springframework.ai.vectorstore.neo4j.Neo4jVectorStore;
-// import org.springframework.ai.vectorstore.neo4j.Neo4jVectorStore.Neo4jDistanceType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 
-import reactor.core.publisher.Flux;
-
 import io.labber.kbadm.config.Config;
 import io.labber.kbadm.config.ConfigLoader;
-// import io.labber.kbadm.impl.neo4j.Neo4jStoreConfigLoader;
-import io.labber.kbadm.impl.pgvector.PgVectorStoreConfigLoader;
+import io.labber.kbadm.store.StoreDriverBuilder;
+import jakarta.annotation.PostConstruct;
+import reactor.core.publisher.Flux;
 
 /**
  * 
@@ -64,10 +48,10 @@ public class ChatService {
 	protected MessageChatMemoryAdvisor chatMemoryAdvisor = null;
 
 	@Autowired
-	protected ConfigLoader configLoader = null;
+	protected StoreDriverBuilder storeDriverBuilder;
 
-	// PgVectorStoreConfigLoader loader = null;
-	protected PgVectorStoreConfigLoader loader = null;
+	@Autowired
+	protected ConfigLoader configLoader = null;
 
 	protected String kb = "kbzero";
 
@@ -78,13 +62,7 @@ public class ChatService {
 	 */
 	@PostConstruct
 	public void init() throws Exception {
-		if( this.loader == null ) {
-			Config config = configLoader.loadConfig();
-			this.loader = new PgVectorStoreConfigLoader(
-				this.kb, 
-				config
-			);
-		}
+		// 
 	}
 
 	/**
@@ -97,30 +75,28 @@ public class ChatService {
 			return this.chatClient;
 		}
 
-		/*
-		OllamaApi ollamaApi = OllamaApi.builder().baseUrl(
-			url
-		).build();
+		try {
 
-		OllamaChatModel chatModel = OllamaChatModel.builder().ollamaApi(
-			ollamaApi
-		// ).defaultOptions(
-		).options(
-			OllamaChatOptions.builder().model(
-				model
-			).enableThinking().build()
-		).build();
+			Config config = null;
 
-		ChatClient chatClient = ChatClient.builder(
-			chatModel
-		).build();
-		*/
+			config = configLoader.loadConfig();
 
-		ChatClient chatClient = this.loader.driver().chatClient();
+			ChatClient chatClient = storeDriverBuilder.getDriver(
+				kb, 
+				config
+			).chatClient();
 
-		this.chatClient = chatClient;
+			this.chatClient = chatClient;
 
-		return chatClient;
+			return chatClient;
+
+		} catch( Exception e ) {
+			// 
+		} finally {
+			// 
+		}
+
+		return null;
 	}
 
 	/**
@@ -133,60 +109,28 @@ public class ChatService {
 			return this.vectorStore;
 		}
 
-		/*
-		String databaseName = "neo4j";
+		Config config = null;
 
-		// String indexType = null;
-		String indexName = "custom-index";
-		String labelName = "Document";
-		String embeddingProperty = "embedding";
-		Neo4jDistanceType distanceType = Neo4jDistanceType.COSINE;
+		try {
 
-		int dimensions = 1536; // 1024;
+			config = configLoader.loadConfig();
 
-		OllamaApi ollamaApi = OllamaApi.builder().baseUrl(
-			url
-		).build();
+			VectorStore vectorStore = storeDriverBuilder.getDriver(
+				kb, 
+				config
+			).vectorStore();
 
-		// Driver neo4jDriver = GraphDatabase.driver("neo4j://10.88.88.194:7687",
-		Driver neo4jDriver = GraphDatabase.driver("neo4j://10.88.88.195:7687",
-			AuthTokens.basic("neo4j", "neo4j"));
+			this.vectorStore = vectorStore;
 
-		EmbeddingModel embeddingModel = OllamaEmbeddingModel.builder().ollamaApi(
-			ollamaApi
-		// ).defaultOptions(
-		).options(
-			OllamaEmbeddingOptions.builder().model(
-				model
-			).build()
-		).build();
+			return vectorStore;
 
-		VectorStore vectorStore = Neo4jVectorStore.builder(
-			neo4jDriver, 
-			embeddingModel
-		)
-		.distanceType(
-			distanceType // this.config.getDistanceType()
-		).embeddingDimension(
-			dimensions // this.config.getDimensions()
-		).label(
-			labelName // this.config.getLabelName()
-		).embeddingProperty(
-			embeddingProperty // this.config.getEmbeddingProperty()
-		).indexName(
-			indexName // this.config.getIndexName()
-		).initializeSchema(
-			false // this.config.isInitializeSchema()
-		).batchingStrategy(
-			new TokenCountBatchingStrategy()
-		).build();
-		*/
+		} catch( Exception e ) {
+			// 
+		} finally {
+			// 
+		}
 
-		VectorStore vectorStore = this.loader.driver().vectorStore();
-
-		this.vectorStore = vectorStore;
-
-		return vectorStore;
+		return null;
 	}
 
 	/**
