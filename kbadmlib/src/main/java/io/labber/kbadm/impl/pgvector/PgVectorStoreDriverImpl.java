@@ -1158,4 +1158,47 @@ public class PgVectorStoreDriverImpl extends Driver {
 
 	}
 
+	/**
+	 * Delete the vector chunk rows with the given ids. The
+	 * copy-on-write reconcile path embeds the fresh chunks before
+	 * dropping the superseded ones, and the fresh rows carry the
+	 * same source name, so the stale rows have to be named by id.
+	 * Uses a prepared statement with one bound parameter per id.
+	 *
+	 * @param ids the vector row ids
+	 * @throws KBException
+	 */
+	public void deleteChunks(
+		Collection<String> ids
+	) throws KBException {
+
+		if( (ids == null) || (ids.isEmpty()) ) {
+			return;
+		}
+
+		List<Object> params = new ArrayList<Object>();
+		StringBuilder SQL_DELETE = new StringBuilder(
+			"DELETE FROM " + this.getFullyQualifiedTableName() + " WHERE id IN ("
+		);
+
+		for( String id : ids ) {
+			SQL_DELETE.append( params.isEmpty() ? "?" : ", ?" );
+			params.add(UUID.fromString(id));
+		}
+
+		SQL_DELETE.append(");");
+
+		try {
+
+			this.jdbcTemplate.update(
+				SQL_DELETE.toString(), 
+				params.toArray()
+			);
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
 }
