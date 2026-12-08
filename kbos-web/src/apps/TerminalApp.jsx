@@ -115,9 +115,14 @@ export default function TerminalApp(
 	// The chat UUIDs live in the OS store, persisted in localStorage
 	// and keyed per knowledge base, so reopening the terminal - or
 	// switching back to a kb after `use` - resumes the same chat.
+	// The window's current chat is local state seeded from the
+	// store: two windows open on the same kb keep their own
+	// sessions instead of following each other's dropdown.
 	const setStoredChatId = useOS((s) => s.setChatId);
 	const clearStoredChatId = useOS((s) => s.clearChatId);
-	const chatId = useOS((s) => s.chatIds[kb]) || null;
+	const [chatId, setChatId] = useState(
+		() => useOS.getState().chatIds[kb] || null
+	);
 
 	// Bumped when an exchange finishes, so the session dropdown's
 	// list picks up the conversation that just got stored.
@@ -140,7 +145,8 @@ export default function TerminalApp(
 	// stored transcript, if any. A failed restore is quiet here -
 	// the banner stays - while picking from the dropdown reports.
 	useEffect(() => {
-		const id = useOS.getState().chatIds[kb];
+		const id = useOS.getState().chatIds[kb] || null;
+		setChatId(id);
 		if( id && !demo ) restoreSession(kb, id, true);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [kb]);
@@ -182,9 +188,11 @@ export default function TerminalApp(
 	 */
 	const pickSession = (id) => {
 		if( id ) {
+			setChatId(id);
 			setStoredChatId(kb, id);
 			restoreSession(kb, id);
 		} else {
+			setChatId(null);
 			clearStoredChatId(kb);
 			setLines([{ kind: 'output', text: BANNER }]);
 			append({ kind: 'output', text: 'new chat - the next question starts a new conversation' });
@@ -257,11 +265,14 @@ export default function TerminalApp(
 
 		const onEvent = ({ event, data }) => {
 			switch( event ) {
-				case 'chat-id':
+				case 'chat-id': {
 					// the frame is a ChatTypeResponse JSON whose
 					// content is the chat UUID, not the bare UUID
-					setStoredChatId(kb, eventText(data));
+					const uuid = eventText(data);
+					setChatId(uuid);
+					setStoredChatId(kb, uuid);
 					break;
+				}
 				case 'start':
 					break;
 				case 'reasoning-start':
@@ -323,7 +334,7 @@ export default function TerminalApp(
 				await streamChat({
 					prompt,
 					kb: kb || undefined,
-					chatId: useOS.getState().chatIds[kb] || null,
+					chatId,
 					signal: abortRef.current.signal,
 					onEvent,
 				});
