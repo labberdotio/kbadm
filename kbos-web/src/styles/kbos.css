@@ -309,6 +309,11 @@ button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	/* The glyph rides its font's baseline inside the line box; with
+	   the default line height the emoji and text glyphs sit visibly
+	   off-center in the tile. A line box of exactly 1em hugs the
+	   glyph so the flex centering centers what is actually painted. */
+	line-height: 1;
 	border-radius: 22%;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 	flex: none;
