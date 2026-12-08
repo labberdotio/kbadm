@@ -7,9 +7,12 @@
 package io.labber.kbadm.chat;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -1249,6 +1252,143 @@ public class ChatService {
 			return List.of();
 		}
 		return repository.history(conversationId);
+	}
+
+	// The derive prompts: both contract the reply's first line as
+	// "TITLE: <short title>" followed by the derived content, so a
+	// single model call yields the draft's title and text.
+	private static final String DERIVE_TITLE_CONTRACT =
+		"Begin your reply with a single line starting with 'TITLE: '"
+		+ " giving a short descriptive document title (at most 80"
+		+ " characters), then a blank line, then the content as"
+		+ " markdown.";
+
+	private static final String SUMMARIZE_PROMPT =
+		"You distill a conversation between a user and an AI"
+		+ " assistant into a summary for a knowledge base. Write a"
+		+ " concise, faithful recap of what was discussed: the"
+		+ " questions asked, what was concluded, and any decisions"
+		+ " or insights that came out of it. Never invent facts the"
+		+ " conversation does not contain.\n\n"
+		+ DERIVE_TITLE_CONTRACT;
+
+	private static final String NOTE_PROMPT =
+		"You turn a conversation between a user and an AI assistant"
+		+ " into working notes for a knowledge base. Restructure the"
+		+ " conversation into notes: the key points, any decisions,"
+		+ " action items, and open questions. Stay faithful to the"
+		+ " conversation - never invent facts it does not contain.\n\n"
+		+ DERIVE_TITLE_CONTRACT;
+
+	private static final Pattern DERIVE_TITLE = Pattern.compile(
+		"(?im)^TITLE:\\s*(.+)$"
+	);
+
+	/**
+	 * Derive content from a stored conversation: a summary kind
+	 * condenses it into a recap, a note kind restructures it into
+	 * working notes. Nothing is stored - the derived title and text
+	 * are handed back as a draft the editing UI lets the user review
+	 * and, when they save it, store into the knowledge base as
+	 * derived content.
+	 *
+	 * @param kb the knowledge base the conversation belongs to
+	 * @param conversationId the chat UUID
+	 * @param kind "summary" or "note"
+	 * @return the draft: its title, text, kind, kb and conversation
+	 * @throws IllegalArgumentException for an empty conversation or
+	 * unknown kind
+	 * @throws IllegalStateException when the kb has no chat client
+	 */
+	public Map<String, Object> derive(
+		String kb,
+		String conversationId,
+		String kind
+	) {
+		boolean note = "note".equalsIgnoreCase(kind);
+		if( !note && !"summary".equalsIgnoreCase(kind) ) {
+			throw new IllegalArgumentException(
+				"Unknown derive kind: " + kind
+			);
+		}
+
+		List<ChatHistoryMessage> messages = this.messagesFor(
+			kb, 
+			conversationId
+		);
+		if( messages.isEmpty() ) {
+			throw new IllegalArgumentException(
+				"Conversation " + conversationId + " has no stored messages."
+			);
+		}
+
+		String targetKb = this.resolveKb(kb);
+		ChatClient chatClient = this.chatClientFor(targetKb);
+		if( chatClient == null ) {
+			throw new IllegalStateException(
+				"Knowledge base " + targetKb + " has no chat client."
+			);
+		}
+
+		// The transcript the model works from: the stored exchange
+		// in write order, the reasoning left out - the notes derive
+		// from what was said, not how.
+		StringBuilder transcript = new StringBuilder();
+		for( ChatHistoryMessage message : messages ) {
+			String content = message.content();
+			if( !StringUtils.hasText(content) ) {
+				continue;
+			}
+			if( transcript.length() > 0 ) {
+				transcript.append("\n\n");
+			}
+			transcript.append(
+				"assistant".equals(message.role()) ? "Assistant: " : "User: "
+			).append(content.trim());
+		}
+
+		String reply = chatClient.prompt()
+			.user(
+				(note ? NOTE_PROMPT : SUMMARIZE_PROMPT)
+					+ "\n\nConversation:\n\n"
+					+ transcript
+			)
+			.call()
+			.content();
+
+		if( !StringUtils.hasText(reply) ) {
+			throw new IllegalStateException(
+				"The model returned an empty derivation."
+			);
+		}
+
+		// Split the reply's "TITLE:" contract line from the content;
+		// a reply that ignored the contract keeps its first line as
+		// the fallback title.
+		String title = null;
+		String text = reply.trim();
+		Matcher matcher = DERIVE_TITLE.matcher(text);
+		if( matcher.find() ) {
+			title = matcher.group(1).trim();
+			text = text.substring(matcher.end()).trim();
+		}
+		if( !StringUtils.hasText(title) ) {
+			title = (note ? "Note — " : "Summary — ")
+				+ messages.get(0).content();
+			if( title.length() > 80 ) {
+				title = title.substring(0, 79) + "…";
+			}
+			title = title.replaceAll("\\s+", " ").trim();
+		}
+
+		Map<String, Object> draft = new LinkedHashMap<String, Object>();
+		draft.put("title", title);
+		draft.put("text", text);
+		draft.put("kind", note ? "note" : "summary");
+		draft.put("kb", targetKb);
+		draft.put("conversationId", conversationId);
+		return draft;
+
 	}
 
 	/**

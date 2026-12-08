@@ -86,7 +86,11 @@ and — as the project matures — MCP endpoints.
     set, rewriting both the document row's tag column and the store's
     normalized tag tables),
     `GET /api/kbs/tags` (every tag that holds documents across the
-    knowledge bases, each naming its KB and its document count).
+    knowledge bases, each naming its KB and its document count),
+    `POST /api/kbs/{kb}/documents` (create a document from text —
+    it travels the full lifecycle, with the body's description and
+    tags stamping the row: derived content carries its provenance
+    and its `derived` marker there).
     Saving goes through the document lifecycle: the stored chunks are
     reconciled against the new text and changed content is re-ingested,
     so a document and its vectors never drift apart.
