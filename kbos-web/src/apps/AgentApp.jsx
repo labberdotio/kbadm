@@ -4,13 +4,14 @@
 //
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
+import { ThemeProvider } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import { ChatBox } from '@mui/x-chat';
 
 import { useOS } from '../store/os';
 import { API_ROOT, api } from '../api/client';
 import { createKbAdapter, createDemoAdapter } from './agentAdapter';
+import { chatTheme } from './chatTheme';
 import TitlebarPortal from '../components/TitlebarPortal';
 import ChatSessionPicker from '../components/ChatSessionPicker';
 import { citationPartRenderer, citationParts } from '../components/Citations';
@@ -29,24 +30,10 @@ const SUGGESTIONS = [
 
 const CONVERSATION_ID = 'agent';
 
-// The OpenCode-flavoured dark theme: near-black canvas, Ubuntu Mono
-// everywhere, and the magenta accent reserved for the user-message
-// edge and the assistant branding. The message surfaces themselves
-// are styled in kbos.css against the MuiChat* utility classes.
-const agentTheme = createTheme({
-	cssVariables: true,
-	palette: {
-		mode: 'dark',
-		background: { default: '#232425', paper: '#232425' },
-		text: { primary: '#e8e8e8', secondary: '#9aa0a6' },
-		divider: 'rgba(255, 255, 255, 0.08)',
-	},
-	shape: { borderRadius: 6 },
-	typography: {
-		fontFamily: '"Ubuntu Mono", ui-monospace, Menlo, monospace',
-		fontSize: 14,
-	},
-});
+// The OpenCode-flavoured theme - dark by default, light when the OS
+// switch says so (chatTheme carries the palettes). The message
+// surfaces themselves are styled in kbos.css against the MuiChat*
+// utility classes.
 
 /**
  * Agent: the conversation surface, OpenCode-style. The MUI X chat
@@ -65,6 +52,11 @@ export default function AgentApp(
 	const kbs = useOS((s) => s.kbs);
 	const demo = useOS((s) => s.demo);
 	const settings = useOS((s) => s.settings);
+	// the MUI palette follows the OS light/dark switch live
+	const agentTheme = useMemo(
+		() => chatTheme(settings.theme),
+		[settings.theme]
+	);
 	// The chat UUIDs live in the OS store, persisted in localStorage,
 	// so closing and reopening the Agent resumes the same conversation
 	// instead of starting a fresh one. The store only seeds new

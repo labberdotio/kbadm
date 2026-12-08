@@ -43,12 +43,15 @@ export default function App() {
 			});
 	}, [setKbs, setDemo, notify]);
 
-	// Wallpaper and accent follow the session settings. The wallpaper
-	// itself is a bundled SVG scene, handed to the CSS as an image.
+	// Wallpaper, accent and light/dark follow the session settings.
+	// The wallpaper itself is a bundled SVG scene, handed to the CSS
+	// as an image; the theme is a data attribute the stylesheet
+	// swaps its palette variables on.
 	useEffect(() => {
 		const w = WALLPAPERS.find((x) => x.id === settings.wallpaper) ?? WALLPAPERS[0];
 		document.body.dataset.wallpaper = settings.wallpaper;
 		document.body.dataset.accent = settings.accent;
+		document.body.dataset.theme = settings.theme === 'light' ? 'light' : 'dark';
 		document.body.style.setProperty('--wallpaper-url', `url("${w.url}")`);
 	}, [settings]);
 

@@ -150,6 +150,10 @@ small operating system, served by the Spring app at `/llm/kbos/`:
   they were created or modified; double-click a document to open it in
   Notes.
 - **Settings** and **Guide** — session/look-and-feel and in-OS docs.
+  Settings carries a light/dark theme switch (persisted per browser,
+  applied live — including inside the Monaco editors and the MUI
+  chat/table surfaces); the light palette is modelled on the macOS
+  Calendar look: white surfaces, near-black text, soft pastel chips.
 
 When the backend is not reachable KBOS falls back to a demo world
 (`src/api/demo.js`) so the desktop stays explorable.

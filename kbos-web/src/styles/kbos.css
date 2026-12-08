@@ -55,6 +55,119 @@
 	--radius: 12px;
 	--font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 	--mono: "Ubuntu Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+	/* ---- the themeable surfaces (dark values; see the light
+	   palette below) ---- */
+	--bar: rgba(12, 12, 17, 0.72);          /* the menu bar's glass */
+	--bar-hover: rgba(255, 255, 255, 0.1);
+	--dock-bg: rgba(28, 28, 36, 0.55);
+	--dock-dot: rgba(255, 255, 255, 0.85);
+	--overlay-bg: rgba(24, 24, 31, 0.96);   /* menus, dialogs, toasts */
+	--overlay-border: rgba(255, 255, 255, 0.1);
+	--overlay-border-strong: rgba(255, 255, 255, 0.14);
+	--scrim: rgba(0, 0, 0, 0.35);           /* the launcher's dim */
+	--confirm-scrim: rgba(8, 8, 12, 0.5);
+	--titlebar: #2b2d2f;
+	--title-btn-bg: #ffffff14;
+	--title-btn-bg-hover: #ffffff26;
+	--select-bg: #ffffff0d;
+	--select-bg-hover: #ffffff1a;
+	--sidebar: rgba(0, 0, 0, 0.18);         /* the app sidebars' tint */
+	--field: rgba(255, 255, 255, 0.07);     /* buttons, inputs, selects */
+	--field-hover: rgba(255, 255, 255, 0.12);
+	--row-hover: rgba(255, 255, 255, 0.05); /* list/grid row hovers */
+	--hover-soft: rgba(255, 255, 255, 0.06);
+	--code-bg: rgba(255, 255, 255, 0.08);
+	--code-bg-strong: rgba(255, 255, 255, 0.09);
+	--pre-bg: rgba(0, 0, 0, 0.3);
+	--kbd-bg: rgba(255, 255, 255, 0.1);
+	--kbd-border: rgba(255, 255, 255, 0.15);
+	--hairline: rgba(255, 255, 255, 0.07);  /* the faintest dividers */
+	--scroll-thumb: rgba(255, 255, 255, 0.25);
+	--shadow: rgba(0, 0, 0, 0.55);
+	--shadow-soft: rgba(0, 0, 0, 0.45);
+	--callout-bg: rgba(251, 191, 36, 0.07);
+	--callout-border: rgba(251, 191, 36, 0.3);
+	/* the verdict colours: green/amber/red, dimmable per theme */
+	--ok: #4ade80;
+	--ok-bg: rgba(74, 222, 128, 0.15);
+	--warn: #fbbf24;
+	--warn-bg: rgba(251, 191, 36, 0.15);
+	--bad: #f87171;
+	--bad-bg: rgba(229, 72, 77, 0.15);
+	/* the chat and terminal surfaces, which carry their own canvas */
+	--chat-bg: #232425;
+	--chat-block: #2e2f31;
+	--term-bg: #2a2a2a;
+	--term-fg: #ebeff6;
+	--vim-bg: #1b1c1d;
+}
+
+/* The light palette: white surfaces, near-black ink and soft
+ * hairlines, sampled from the macOS Calendar reference (calendar.png) -
+ * the same chrome, in daylight. The wallpapers stay their own scenes;
+ * only the fallback gradient lightens. */
+
+body[data-theme="light"] {
+	--bg: #f2f2f5;
+	--panel: #ffffff;
+	--panel-solid: #ffffff;
+	--border: rgba(0, 0, 0, 0.12);
+	--text: #1d1d1f;
+	--text-dim: #55555e;
+	--text-faint: #8e8e96;
+
+	--bar: rgba(248, 248, 250, 0.8);
+	--bar-hover: rgba(0, 0, 0, 0.06);
+	--dock-bg: rgba(252, 252, 254, 0.6);
+	--dock-dot: rgba(0, 0, 0, 0.6);
+	--overlay-bg: rgba(252, 252, 254, 0.97);
+	--overlay-border: rgba(0, 0, 0, 0.1);
+	--overlay-border-strong: rgba(0, 0, 0, 0.14);
+	--scrim: rgba(30, 30, 40, 0.25);
+	--confirm-scrim: rgba(30, 30, 40, 0.32);
+	--titlebar: #ebebee;
+	--title-btn-bg: rgba(0, 0, 0, 0.05);
+	--title-btn-bg-hover: rgba(0, 0, 0, 0.1);
+	--select-bg: rgba(0, 0, 0, 0.05);
+	--select-bg-hover: rgba(0, 0, 0, 0.09);
+	--sidebar: rgba(0, 0, 0, 0.035);
+	--field: rgba(0, 0, 0, 0.05);
+	--field-hover: rgba(0, 0, 0, 0.09);
+	--row-hover: rgba(0, 0, 0, 0.035);
+	--hover-soft: rgba(0, 0, 0, 0.05);
+	--code-bg: rgba(0, 0, 0, 0.06);
+	--code-bg-strong: rgba(0, 0, 0, 0.07);
+	--pre-bg: rgba(0, 0, 0, 0.04);
+	--kbd-bg: rgba(0, 0, 0, 0.06);
+	--kbd-border: rgba(0, 0, 0, 0.12);
+	--hairline: rgba(0, 0, 0, 0.07);
+	--scroll-thumb: rgba(0, 0, 0, 0.25);
+	--shadow: rgba(0, 0, 0, 0.18);
+	--shadow-soft: rgba(0, 0, 0, 0.12);
+	--callout-bg: rgba(154, 103, 0, 0.06);
+	--callout-border: rgba(154, 103, 0, 0.3);
+	--ok: #1e7e34;
+	--ok-bg: rgba(30, 126, 52, 0.12);
+	--warn: #9a6700;
+	--warn-bg: rgba(154, 103, 0, 0.12);
+	--bad: #c62828;
+	--bad-bg: rgba(198, 40, 40, 0.1);
+	--chat-bg: #fbfbfd;
+	--chat-block: #ececf1;
+	--term-bg: #fbfbfd;
+	--term-fg: #1d1d1f;
+	--vim-bg: #f1f1f4;
+}
+
+/* the desktop's fallback gradient lightens with the theme; the
+   bundled wallpaper scenes sit on top either way. The boot screen
+   stays dark - its big white clock is made for the night. */
+
+body[data-theme="light"] .desktop {
+	background:
+		var(--wallpaper-url, none),
+		linear-gradient(180deg, #dfe7ec 0%, #e9e4f0 55%, #f2f2f5 100%);
 }
 
 /* the opencode "Build" purple, sampled from the TUI screenshot */
@@ -186,9 +299,9 @@ button {
 	align-items: center;
 	gap: 10px;
 	padding: 0 12px;
-	background: rgba(12, 12, 17, 0.72);
+	background: var(--bar);
 	backdrop-filter: blur(18px);
-	border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+	border-bottom: 1px solid var(--hover-soft);
 	font-size: 12.5px;
 	z-index: 500;
 }
@@ -214,7 +327,7 @@ button {
 
 .menubar-activities:hover,
 .menubar-app-menu:hover {
-	background: rgba(255, 255, 255, 0.1);
+	background: var(--overlay-border);
 }
 
 .menubar-app {
@@ -242,7 +355,7 @@ button {
 
 .menubar-search:hover {
 	color: var(--text);
-	background: rgba(255, 255, 255, 0.08);
+	background: var(--code-bg);
 }
 
 .menubar-pill {
@@ -260,9 +373,9 @@ button {
 }
 
 .menubar-pill.demo {
-	border-color: #fbbf24;
-	color: #fbbf24;
-	background: rgba(251, 191, 36, 0.12);
+	border-color: var(--warn);
+	color: var(--warn);
+	background: var(--warn-bg);
 }
 
 .menubar-clock {
@@ -297,7 +410,7 @@ button {
 }
 
 .desktop-icons::-webkit-scrollbar-thumb {
-	background: rgba(255, 255, 255, 0.25);
+	background: var(--scroll-thumb);
 	border-radius: 3px;
 }
 
@@ -312,7 +425,7 @@ button {
 }
 
 .desktop-icon:hover {
-	background: rgba(255, 255, 255, 0.07);
+	background: var(--field);
 }
 
 .desktop-icon-label {
@@ -366,10 +479,10 @@ button {
 	gap: 10px;
 	padding: 8px 12px;
 	border-radius: 18px;
-	background: rgba(28, 28, 36, 0.55);
+	background: var(--dock-bg);
 	backdrop-filter: blur(22px);
-	border: 1px solid rgba(255, 255, 255, 0.1);
-	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+	border: 1px solid var(--overlay-border);
+	box-shadow: 0 8px 30px var(--shadow-soft);
 	z-index: 400;
 }
 
@@ -394,7 +507,7 @@ button {
 	width: 4px;
 	height: 4px;
 	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.85);
+	background: var(--dock-dot);
 }
 
 /* ---- context menu ---- */
@@ -411,10 +524,10 @@ button {
 	min-width: 200px;
 	padding: 5px;
 	border-radius: 10px;
-	background: rgba(24, 24, 31, 0.96);
+	background: var(--overlay-bg);
 	backdrop-filter: blur(20px);
-	border: 1px solid rgba(255, 255, 255, 0.1);
-	box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+	border: 1px solid var(--overlay-border);
+	box-shadow: 0 10px 34px var(--shadow);
 	display: flex;
 	flex-direction: column;
 }
@@ -465,7 +578,7 @@ button {
 	text-transform: uppercase;
 	letter-spacing: 0.8px;
 	color: var(--text-faint);
-	border-top: 1px solid rgba(255, 255, 255, 0.07);
+	border-top: 1px solid var(--field);
 	margin-top: 4px;
 }
 
@@ -496,7 +609,7 @@ button {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	max-width: 240px;
-	border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+	border-bottom: 1px solid var(--field);
 	margin-bottom: 4px;
 }
 
@@ -518,10 +631,10 @@ button {
 .notification {
 	padding: 11px 14px;
 	border-radius: 10px;
-	background: rgba(20, 20, 27, 0.94);
+	background: var(--overlay-bg);
 	backdrop-filter: blur(18px);
-	border: 1px solid rgba(255, 255, 255, 0.1);
-	box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+	border: 1px solid var(--overlay-border);
+	box-shadow: 0 8px 26px var(--shadow);
 	cursor: pointer;
 	animation: notify-in 0.25s ease;
 }
@@ -558,7 +671,7 @@ button {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: rgba(10, 10, 14, 0.45);
+	background: var(--confirm-scrim);
 	backdrop-filter: blur(2px);
 }
 
@@ -566,9 +679,9 @@ button {
 	width: min(360px, calc(100vw - 48px));
 	padding: 16px 18px 14px;
 	border-radius: 12px;
-	background: rgba(28, 28, 36, 0.97);
-	border: 1px solid rgba(255, 255, 255, 0.12);
-	box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+	background: var(--overlay-bg);
+	border: 1px solid var(--field-hover);
+	box-shadow: 0 18px 60px var(--shadow);
 	animation: confirm-in 0.18s ease;
 }
 
@@ -600,7 +713,7 @@ button {
 .confirm-actions button {
 	border: 1px solid var(--border);
 	border-radius: 7px;
-	background: #ffffff0d;
+	background: var(--select-bg);
 	color: var(--text);
 	font-size: 12px;
 	font-weight: 600;
@@ -609,7 +722,7 @@ button {
 }
 
 .confirm-actions button:hover {
-	background: #ffffff1a;
+	background: var(--select-bg-hover);
 }
 
 .confirm-actions .confirm-btn {
@@ -640,7 +753,7 @@ button {
 .titlebar-controls button {
 	border: 1px solid var(--border);
 	border-radius: 7px;
-	background: #ffffff14;
+	background: var(--title-btn-bg);
 	color: var(--text);
 	font-size: 11.5px;
 	font-weight: 600;
@@ -649,7 +762,7 @@ button {
 }
 
 .titlebar-controls button:hover:not(:disabled) {
-	background: #ffffff26;
+	background: var(--title-btn-bg-hover);
 }
 
 .titlebar-controls button:disabled {
@@ -661,7 +774,7 @@ button {
 .editor-kb {
 	border: 1px solid var(--border);
 	border-radius: 7px;
-	background: #ffffff14;
+	background: var(--title-btn-bg);
 	color: var(--text);
 	font-size: 11.5px;
 	font-weight: 600;
@@ -684,8 +797,8 @@ button {
 	white-space: nowrap;
 }
 
-.titlebar-status.ok   { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
-.titlebar-status.warn { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+.titlebar-status.ok   { background: var(--ok-bg); color: var(--ok); }
+.titlebar-status.warn { background: var(--warn-bg); color: var(--warn); }
 
 /* ==================================================================
  * Confirmation dialog
@@ -700,16 +813,16 @@ button {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: rgba(8, 8, 12, 0.5);
+	background: var(--confirm-scrim);
 	backdrop-filter: blur(2px);
 }
 
 .confirm-dialog {
 	width: min(360px, calc(100vw - 48px));
 	border-radius: 14px;
-	background: rgba(30, 30, 38, 0.97);
-	border: 1px solid rgba(255, 255, 255, 0.14);
-	box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+	background: var(--overlay-bg);
+	border: 1px solid var(--overlay-border-strong);
+	box-shadow: 0 24px 80px var(--shadow);
 	padding: 18px 20px 16px;
 }
 
@@ -735,7 +848,7 @@ button {
 .confirm-actions button {
 	border: 1px solid var(--border);
 	border-radius: 8px;
-	background: #ffffff12;
+	background: var(--select-bg);
 	color: var(--text);
 	font-size: 12.5px;
 	font-weight: 600;
@@ -744,7 +857,7 @@ button {
 }
 
 .confirm-actions button:hover {
-	background: #ffffff24;
+	background: var(--select-bg-hover);
 }
 
 .confirm-actions .confirm-btn {
@@ -769,7 +882,7 @@ button {
 	background: var(--panel);
 	backdrop-filter: blur(24px);
 	border: 1px solid var(--border);
-	box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+	box-shadow: 0 18px 60px var(--shadow);
 	overflow: hidden;
 }
 
@@ -785,7 +898,7 @@ button {
 	gap: 8px;
 	padding: 0 8px 0 12px;
 	/* macOS terminal titlebar grey, sampled from colors1/colors2 */
-	background: #2b2d2f;
+	background: var(--titlebar);
 	border-bottom: 1px solid var(--border);
 	cursor: default;
 	touch-action: none;
@@ -842,7 +955,7 @@ button {
 	padding: 2px 6px;
 	font-size: 11.5px;
 	border-radius: 6px;
-	background: #ffffff0d;
+	background: var(--select-bg);
 }
 
 .titlebar-controls .editor-kb {
@@ -905,7 +1018,7 @@ button {
 }
 
 .traffic-btn:hover {
-	background: rgba(255, 255, 255, 0.1);
+	background: var(--overlay-border);
 	color: var(--text);
 }
 
@@ -963,7 +1076,7 @@ button {
 	border-right: 1px solid var(--border);
 	padding: 10px 8px;
 	overflow-y: auto;
-	background: rgba(0, 0, 0, 0.18);
+	background: var(--sidebar);
 }
 
 .files-sidebar-title {
@@ -989,7 +1102,7 @@ button {
 }
 
 .files-kb:hover {
-	background: rgba(255, 255, 255, 0.06);
+	background: var(--hover-soft);
 }
 
 .files-kb.active {
@@ -1036,7 +1149,7 @@ button {
 }
 
 .files-tag:hover {
-	background: rgba(255, 255, 255, 0.06);
+	background: var(--hover-soft);
 }
 
 .files-tag.active {
@@ -1085,7 +1198,7 @@ button {
 
 .files-toolbar button,
 .notes-toolbar button {
-	background: rgba(255, 255, 255, 0.07);
+	background: var(--field);
 	border: 1px solid var(--border);
 	border-radius: 7px;
 	padding: 5px 12px;
@@ -1095,7 +1208,7 @@ button {
 
 .files-toolbar button:hover:not(:disabled),
 .notes-toolbar button:hover:not(:disabled) {
-	background: rgba(255, 255, 255, 0.12);
+	background: var(--field-hover);
 }
 
 .files-toolbar button.primary,
@@ -1118,7 +1231,7 @@ button {
 
 .files-search .MuiOutlinedInput-root {
 	font-size: 12.5px;
-	background: rgba(255, 255, 255, 0.07);
+	background: var(--field);
 }
 
 .files-search .MuiOutlinedInput-notchedOutline {
@@ -1196,7 +1309,7 @@ button {
 }
 
 .files-list .MuiTableRow-root.hover:hover {
-	background: rgba(255, 255, 255, 0.05);
+	background: var(--row-hover);
 }
 
 .files-list .files-row {
@@ -1260,7 +1373,7 @@ button {
 }
 
 .files-doc:hover {
-	background: rgba(255, 255, 255, 0.05);
+	background: var(--row-hover);
 }
 
 .files-doc.selected {
@@ -1292,10 +1405,10 @@ button {
 	margin-top: 2px;
 }
 
-.files-doc-status.ok    { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
-.files-doc-status.warn  { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
-.files-doc-status.bad   { background: rgba(229, 72, 77, 0.15); color: #f87171; }
-.files-doc-status.muted { background: rgba(255, 255, 255, 0.08); color: var(--text-faint); }
+.files-doc-status.ok    { background: var(--ok-bg); color: var(--ok); }
+.files-doc-status.warn  { background: var(--warn-bg); color: var(--warn); }
+.files-doc-status.bad   { background: var(--bad-bg); color: var(--bad); }
+.files-doc-status.muted { background: var(--code-bg); color: var(--text-faint); }
 
 .files-empty,
 .files-error {
@@ -1307,7 +1420,7 @@ button {
 }
 
 .files-error {
-	color: #f87171;
+	color: var(--bad);
 }
 
 .files-footer,
@@ -1342,8 +1455,8 @@ button {
 	border-radius: 999px;
 }
 
-.titlebar-status.ok   { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
-.titlebar-status.warn { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+.titlebar-status.ok   { background: var(--ok-bg); color: var(--ok); }
+.titlebar-status.warn { background: var(--warn-bg); color: var(--warn); }
 
 /* the document's tags next to its verdict in the toolbar */
 .notes-tags {
@@ -1440,13 +1553,13 @@ button {
 .notes-preview code {
 	font-family: var(--mono);
 	font-size: 0.88em;
-	background: rgba(255, 255, 255, 0.08);
+	background: var(--code-bg);
 	border-radius: 4px;
 	padding: 1px 5px;
 }
 
 .notes-preview pre {
-	background: rgba(0, 0, 0, 0.3);
+	background: var(--pre-bg);
 	border: 1px solid var(--border);
 	border-radius: 8px;
 	padding: 10px 12px;
@@ -1497,7 +1610,7 @@ button {
 }
 
 .notes-preview th {
-	background: rgba(255, 255, 255, 0.05);
+	background: var(--row-hover);
 }
 
 /* the toolbar's view toggle takes the accent when the preview is
@@ -1516,7 +1629,7 @@ button {
 }
 
 .notes-error {
-	color: #f87171;
+	color: var(--bad);
 }
 
 /* ==================================================================
@@ -1528,7 +1641,7 @@ button {
 
 .editor-kb,
 .editor-doc {
-	background: #ffffff12;
+	background: var(--select-bg);
 	border: 1px solid var(--border);
 	border-radius: 7px;
 	color: var(--text-dim);
@@ -1559,7 +1672,7 @@ button {
 	font-family: var(--mono);
 	font-size: 12px;
 	color: var(--text-dim);
-	background: #1b1c1d;
+	background: var(--vim-bg);
 	border-top: 1px solid var(--border);
 	white-space: nowrap;
 	overflow: hidden;
@@ -1585,8 +1698,8 @@ button {
 
 .terminal {
 	/* terminal window body and text, sampled from colors1.png */
-	background: #2a2a2a;
-	color: #ebeff6;
+	background: var(--term-bg);
+	color: var(--term-fg);
 	font-family: var(--mono);
 	/* Ubuntu Mono runs small at a given px size; 16px matches
 	   the user's Terminal.app setup */
@@ -1619,7 +1732,7 @@ button {
 	margin: 0;
 	font-family: inherit;
 	font-size: inherit;
-	color: #ebeff6;
+	color: var(--term-fg);
 	white-space: pre-wrap;
 	line-height: 1.55;
 }
@@ -1640,7 +1753,7 @@ button {
 
 .term-answer code,
 .term-reasoning code {
-	background: rgba(255, 255, 255, 0.09);
+	background: var(--code-bg-strong);
 	padding: 0 5px;
 	border-radius: 4px;
 }
@@ -1649,7 +1762,7 @@ button {
 	margin-top: 8px;
 	color: var(--text-faint);
 	font-style: italic;
-	border-left: 2px solid rgba(255, 255, 255, 0.12);
+	border-left: 2px solid var(--field-hover);
 	padding-left: 10px;
 }
 
@@ -1662,7 +1775,7 @@ button {
 }
 
 .term-error {
-	color: #f87171;
+	color: var(--bad);
 	margin-top: 6px;
 }
 
@@ -1695,7 +1808,7 @@ button {
 
 .terminal-kb {
 	flex: none;
-	background: rgba(255, 255, 255, 0.07);
+	background: var(--field);
 	border: 1px solid var(--border);
 	border-radius: 6px;
 	color: var(--text-dim);
@@ -1747,7 +1860,7 @@ button {
 }
 
 .settings-row select {
-	background: rgba(255, 255, 255, 0.07);
+	background: var(--field);
 	border: 1px solid var(--border);
 	border-radius: 7px;
 	color: var(--text);
@@ -1787,6 +1900,45 @@ button {
 	border-color: var(--accent);
 }
 
+/* the light/dark switcher: a segmented pair of buttons */
+
+.settings-themes {
+	display: inline-flex;
+	gap: 0;
+}
+
+.settings-theme {
+	background: var(--field);
+	border: 1px solid var(--border);
+	color: var(--text-dim);
+	font-size: 12.5px;
+	font-weight: 600;
+	padding: 5px 16px;
+	cursor: pointer;
+}
+
+.settings-theme + .settings-theme {
+	border-left: none;
+}
+
+.settings-theme:first-child {
+	border-radius: 7px 0 0 7px;
+}
+
+.settings-theme:last-child {
+	border-radius: 0 7px 7px 0;
+}
+
+.settings-theme:hover:not(.active) {
+	background: var(--field-hover);
+}
+
+.settings-theme.active {
+	background: var(--accent-soft);
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
 .settings-accents {
 	display: flex;
 	gap: 10px;
@@ -1801,7 +1953,7 @@ button {
 }
 
 .settings-accent.active {
-	border-color: #fff;
+	border-color: var(--text);
 }
 
 .accent-dot-violet { background: #a78bfa; }
@@ -1827,7 +1979,7 @@ button {
 .settings-kbs td {
 	padding: 6px 10px 6px 0;
 	color: var(--text-dim);
-	border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+	border-bottom: 1px solid var(--hairline);
 	font-family: var(--mono);
 	font-size: 11.5px;
 }
@@ -1851,7 +2003,7 @@ button {
 	flex: none;
 	border-right: 1px solid var(--border);
 	padding: 10px 8px;
-	background: rgba(0, 0, 0, 0.18);
+	background: var(--sidebar);
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
@@ -1868,7 +2020,7 @@ button {
 }
 
 .guide-page-button:hover {
-	background: rgba(255, 255, 255, 0.06);
+	background: var(--hover-soft);
 }
 
 .guide-page-button.active {
@@ -1911,7 +2063,7 @@ button {
 }
 
 .guide-content code {
-	background: rgba(255, 255, 255, 0.09);
+	background: var(--code-bg-strong);
 	padding: 1px 6px;
 	border-radius: 4px;
 	font-family: var(--mono);
@@ -1919,8 +2071,8 @@ button {
 }
 
 .guide-content kbd {
-	background: rgba(255, 255, 255, 0.1);
-	border: 1px solid rgba(255, 255, 255, 0.15);
+	background: var(--overlay-border);
+	border: 1px solid var(--kbd-border);
 	border-bottom-width: 2px;
 	border-radius: 5px;
 	padding: 0 6px;
@@ -1929,8 +2081,8 @@ button {
 }
 
 .guide-callout {
-	background: rgba(251, 191, 36, 0.07);
-	border: 1px solid rgba(251, 191, 36, 0.3);
+	background: var(--callout-bg);
+	border: 1px solid var(--callout-border);
 	border-radius: 10px;
 	padding: 12px 16px;
 	margin: 14px 0;
@@ -1939,7 +2091,7 @@ button {
 }
 
 .guide-callout strong {
-	color: #fbbf24;
+	color: var(--warn);
 }
 
 /* ==================================================================
@@ -1949,7 +2101,7 @@ button {
 .launcher-scrim {
 	position: fixed;
 	inset: 0;
-	background: rgba(0, 0, 0, 0.35);
+	background: var(--scrim);
 	backdrop-filter: blur(6px);
 	z-index: 800;
 	display: flex;
@@ -1964,9 +2116,9 @@ button {
 	display: flex;
 	flex-direction: column;
 	border-radius: 14px;
-	background: rgba(22, 22, 29, 0.97);
-	border: 1px solid rgba(255, 255, 255, 0.12);
-	box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+	background: var(--overlay-bg);
+	border: 1px solid var(--field-hover);
+	box-shadow: 0 24px 70px var(--shadow);
 	overflow: hidden;
 }
 
@@ -2034,7 +2186,7 @@ button {
  * ================================================================== */
 
 .agent {
-	background: #232425;
+	background: var(--chat-bg);
 }
 
 /* The KB chooser lives in the title bar now (.titlebar-controls);
@@ -2042,7 +2194,7 @@ button {
 
 .agent-kb {
 	flex: none;
-	background: rgba(255, 255, 255, 0.07);
+	background: var(--field);
 	border: 1px solid var(--border);
 	border-radius: 6px;
 	color: var(--text-dim);
@@ -2134,7 +2286,7 @@ button {
 }
 
 .agent .MuiChatMessage-roleUser {
-	background: #2e2f31;
+	background: var(--chat-block);
 	border-left: 3px solid var(--accent);
 	border-radius: 0;
 	padding: 8px 12px;
@@ -2162,7 +2314,7 @@ button {
    the extra class keeps the accent edge winning. */
 
 .app.agent .MuiChatComposer-root {
-	background: #2e2f31;
+	background: var(--chat-block);
 	max-width: 860px;
 	width: calc(100% - 24px);
 	margin: 0 auto 12px;
@@ -2174,7 +2326,7 @@ button {
    primary blue; keep the magenta edge and dim the rest instead */
 
 .app.agent .MuiChatComposer-root:focus-within:not([data-disabled]) {
-	border-color: rgba(255, 255, 255, 0.18);
+	border-color: var(--border);
 	border-left-color: var(--accent);
 	box-shadow: none;
 }
@@ -2201,7 +2353,7 @@ button {
 
 .messages-kb {
 	flex: none;
-	background: rgba(255, 255, 255, 0.07);
+	background: var(--field);
 	border: 1px solid var(--border);
 	border-radius: 6px;
 	color: var(--text-dim);
@@ -2226,14 +2378,14 @@ button {
 	display: flex;
 	flex-direction: column;
 	border-right: 1px solid var(--border);
-	background: rgba(0, 0, 0, 0.18);
+	background: var(--sidebar);
 }
 
 .messages-new {
 	flex: none;
 	margin: 8px;
 	padding: 6px 10px;
-	background: rgba(255, 255, 255, 0.07);
+	background: var(--field);
 	border: 1px solid var(--border);
 	border-radius: 8px;
 	color: var(--text);
@@ -2243,7 +2395,7 @@ button {
 }
 
 .messages-new:hover {
-	background: rgba(255, 255, 255, 0.12);
+	background: var(--field-hover);
 }
 
 .messages-list {
@@ -2263,7 +2415,7 @@ button {
 }
 
 .messages-item:hover {
-	background: rgba(255, 255, 255, 0.05);
+	background: var(--row-hover);
 }
 
 /* the picked conversation wears the accent, like a selected row in
@@ -2285,7 +2437,7 @@ button {
 	align-items: center;
 	justify-content: center;
 	border-radius: 50%;
-	background: #2e2f31;
+	background: var(--chat-block);
 	color: var(--text);
 	font-size: 16px;
 	line-height: 1;
@@ -2343,7 +2495,7 @@ button {
 }
 
 .messages-derive:hover:not(:disabled) {
-	background: rgba(255, 255, 255, 0.12);
+	background: var(--field-hover);
 	color: var(--text);
 }
 
@@ -2403,7 +2555,7 @@ button {
 }
 
 .calendar-nav-button {
-	background: rgba(255, 255, 255, 0.07);
+	background: var(--field);
 	border: 1px solid var(--border);
 	border-radius: 6px;
 	color: var(--text-dim);
@@ -2482,7 +2634,7 @@ button {
 	gap: 5px;
 	font-size: 11px;
 	color: var(--text);
-	background: rgba(255, 255, 255, 0.06);
+	background: var(--hover-soft);
 	border-radius: 4px;
 	padding: 2px 6px;
 	white-space: nowrap;
@@ -2572,9 +2724,9 @@ button {
 	gap: 4px;
 	max-width: 220px;
 	padding: 2px 8px;
-	border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+	border: 1px solid var(--border, var(--field-hover));
 	border-radius: 10px;
-	background: rgba(255, 255, 255, 0.06);
+	background: var(--hover-soft);
 	color: inherit;
 	font: inherit;
 	font-size: 11px;
@@ -2585,7 +2737,7 @@ button {
 }
 
 .citation-chip:hover {
-	background: rgba(255, 255, 255, 0.12);
+	background: var(--field-hover);
 	border-color: var(--accent, #5aa7f0);
 }
 

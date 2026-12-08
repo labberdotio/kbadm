@@ -24,6 +24,9 @@ const DEFAULT_SETTINGS = {
 	wallpaper: 'aurora',
 	accent: 'magenta',
 	defaultKb: '',
+	// 'dark' or 'light'; the theme lives on the body as a data
+	// attribute so the stylesheet can swap its variable palette
+	theme: 'dark',
 };
 
 function loadSettings() {
