@@ -245,21 +245,10 @@ export default function Desktop() {
 				<Clock format="menu" />
 			</div>
 
+			{/* Only the knowledge base drives live on the desktop
+			    now - the apps are one click away in Activities and
+			    the dock, and the icon column was getting cluttered. */}
 			<div className="desktop-icons">
-				{APP_ORDER.map((appId) => (
-					<div
-						key={appId}
-						className="desktop-icon"
-						onDoubleClick={() => openApp(appId)}
-						onContextMenu={(e) =>
-							showIconMenu(e, { kind: 'app', id: appId })
-						}
-					>
-						<IconTile icon={APPS[appId].icon} size="desktop" />
-						<span className="desktop-icon-label">{APPS[appId].label}</span>
-					</div>
-				))}
-				<div className="desktop-divider" />
 				{kbs.map((kb) => (
 					<div
 						key={kb.name}
