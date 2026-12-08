@@ -16,7 +16,11 @@ import { createPortal } from 'react-dom';
  * `items` is a list of { label, action, glyph?, shortcut? }; `title`
  * optionally heads the menu (the Files app uses it for the document
  * name). `glyph` is optional icon art shown before the label - the
- * Activities menu uses it for the app tiles.
+ * Activities menu uses it for the app tiles. An item may also carry
+ * `heading: true` to render as a non-clickable section label,
+ * `checked: true` to show a check mark (the Files document menu's
+ * tag list), and `keepOpen: true` to stay open after the click, so
+ * several tags can be toggled in a row.
  */
 export default function ContextMenu(
 	{
@@ -66,27 +70,39 @@ export default function ContextMenu(
 				{title && (
 					<div className="context-menu-title">{title}</div>
 				)}
-				{items.map((item) => (
-					<button
-						key={item.label}
-						onClick={() => {
-							item.action();
-							onClose();
-						}}
-					>
-						<span className="context-item-text">
-							{item.glyph && (
-								<span className="context-menu-glyph">{item.glyph}</span>
-							)}
+				{items.map((item) =>
+					item.heading ? (
+						<div key={item.label} className="context-menu-heading">
 							{item.label}
-						</span>
-						{item.shortcut && (
-							<span className="context-shortcut">
-								{item.shortcut}
+						</div>
+					) : (
+						<button
+							key={item.label}
+							className={item.checked ? 'checked' : ''}
+							onClick={() => {
+								item.action();
+								if( !item.keepOpen ) {
+									onClose();
+								}
+							}}
+						>
+							<span className="context-item-text">
+								{item.glyph && (
+									<span className="context-menu-glyph">{item.glyph}</span>
+								)}
+								{item.label}
 							</span>
-						)}
-					</button>
-				))}
+							{item.checked && (
+								<span className="context-check">✓</span>
+							)}
+							{item.shortcut && (
+								<span className="context-shortcut">
+									{item.shortcut}
+								</span>
+							)}
+						</button>
+					)
+				)}
 			</div>
 		</>,
 		document.body

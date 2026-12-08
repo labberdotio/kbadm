@@ -99,6 +99,30 @@ public class KbAdminController {
 	}
 
 	/**
+	 * Replace the tags of a registered document. The request body
+	 * carries the new tag set under "tags"; an empty list clears
+	 * the document's tags.
+	 *
+	 * @param kb the knowledge base name
+	 * @param id the document UUID
+	 * @param body the request body, the tags under "tags"
+	 * @return the updated document
+	 * @throws Exception
+	 */
+	@PutMapping("/{kb}/documents/{id}/tags")
+	public Document setDocumentTags(
+		@PathVariable("kb") String kb, 
+		@PathVariable("id") String id, 
+		@RequestBody Map<String, List<String>> body
+	) throws Exception {
+		return this.kbService.setDocumentTags(
+			kb, 
+			id, 
+			body == null ? null : body.get("tags")
+		);
+	}
+
+	/**
 	 * Save the edited text of a registered document through the
 	 * document lifecycle: the stored chunks are reconciled against
 	 * the new text and drifted or broken chunk sets are dropped and

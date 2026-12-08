@@ -74,6 +74,17 @@ export const api = {
 		{ method: 'DELETE' }
 	),
 
+	// PUT /api/kbs/{kb}/documents/{id}/tags - replace a document's
+	// tag set; an empty list clears its tags
+	setDocumentTags: (kb, id, tags) => json(
+		`/api/kbs/${enc(kb)}/documents/${enc(id)}/tags`,
+		{
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ tags }),
+		}
+	),
+
 	// GET /api/chat/conversations?kb= - the stored conversations of
 	// a knowledge base, most recent first, for the session switcher
 	listChatSessions: (kb) => json(
