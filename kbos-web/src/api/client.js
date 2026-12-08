@@ -11,15 +11,17 @@ export const API_ROOT = '/llm';
 
 // A hung backend (proxy timeouts, sleeping laptops) must not wedge
 // the OS: every call gives up after a few seconds so the caller can
-// fall back to the demo world.
+// fall back to the demo world. Calls that run a model (derivation,
+// ingestion) pass a longer budget of their own.
 const REQUEST_TIMEOUT_MS = 6000;
 
 async function json(
 	path,
-	init
+	init,
+	timeoutMs = REQUEST_TIMEOUT_MS
 ) {
 
-	const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+	const timeout = AbortSignal.timeout(timeoutMs);
 	const res = await fetch(
 		API_ROOT + path,
 		init ? { ...init, signal: timeout } : { signal: timeout }
@@ -90,6 +92,21 @@ export const api = {
 		}
 	),
 
+	// POST /api/kbs/{kb}/documents - create a document from text
+	// through the document lifecycle; the body carries name, text
+	// and optionally description and tags (derived content carries
+	// its provenance and its "derived" marker there). Ingesting
+	// the text runs the model, so it gets a generous timeout.
+	createDocument: (kb, { name, description, text, tags }) => json(
+		`/api/kbs/${enc(kb)}/documents`,
+		{
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ name, description, text, tags }),
+		},
+		120000
+	),
+
 	// GET /api/chat/conversations?kb= - the stored conversations of
 	// a knowledge base, most recent first, for the session switcher
 	listChatSessions: (kb) => json(
@@ -107,6 +124,22 @@ export const api = {
 	// naming the assistant message it belongs to
 	getChatSources: (kb, id) => json(
 		`/api/chat/conversations/${enc(id)}/sources?kb=${enc(kb)}`
+	),
+
+	// POST /api/chat/conversations/{id}/derive - derive content
+	// from a stored conversation: kind "summary" condenses it into
+	// a recap, "note" restructures it into working notes. The
+	// result comes back as a draft (title + text) that nothing
+	// stores until the user saves it. The model call behind it can
+	// run long, hence the generous timeout.
+	deriveChat: (kb, id, kind) => json(
+		`/api/chat/conversations/${enc(id)}/derive`,
+		{
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ kind, kb }),
+		},
+		180000
 	),
 
 	// GET /api/chat/matches?limit= - the recent conversations whose

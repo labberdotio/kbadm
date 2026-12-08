@@ -176,6 +176,27 @@ export function demoTagFolders() {
 	return rows;
 }
 
+// A derived draft for the demo world, mirroring what the real derive
+// endpoint hands back: a title and the derived text, nothing stored.
+export function demoDerive(
+	conversation,
+	kind
+) {
+	const title = conversation?.preview?.trim()
+		|| `chat ${String(conversation?.id ?? '').slice(0, 8)}`;
+	const what = kind === 'note' ? 'Working notes' : 'Summary';
+	return {
+		title: `${what} — ${title}`.slice(0, 80),
+		text:
+			`# ${what}\n\n`
+			+ `*Derived in demo mode from the conversation "${title}".*\n\n`
+			+ `- The conversation covered ${conversation?.messageCount ?? 0} messages.\n`
+			+ `- The real backend would distill the exchange into ${kind === 'note' ? 'structured working notes' : 'a concise recap'} here.\n`
+			+ `- Saving this draft creates a derived document in the knowledge base.`,
+		kind: kind === 'note' ? 'note' : 'summary',
+	};
+}
+
 /**
  * Mimic the chat stream: the same event sequence the real endpoint
  * emits (chat-id, start, text-start, text-deltas, text-end, finish),

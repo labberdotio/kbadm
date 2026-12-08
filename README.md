@@ -86,7 +86,11 @@ and — as the project matures — MCP endpoints.
     set, rewriting both the document row's tag column and the store's
     normalized tag tables),
     `GET /api/kbs/tags` (every tag that holds documents across the
-    knowledge bases, each naming its KB and its document count).
+    knowledge bases, each naming its KB and its document count),
+    `POST /api/kbs/{kb}/documents` (create a document from text —
+    it travels the full lifecycle, with the body's description and
+    tags stamping the row: derived content carries its provenance
+    and its `derived` marker there).
     Saving goes through the document lifecycle: the stored chunks are
     reconciled against the new text and changed content is re-ingested,
     so a document and its vectors never drift apart.
@@ -123,7 +127,12 @@ small operating system, served by the Spring app at `/llm/kbos/`:
 - **Messages** — a macOS Messages-style browser of the stored chats:
   the picked conversation's thread (from `GET /api/chat/conversations`)
   in the MUI X chat window, the KB's session list in a sidebar; pick a
-  conversation to continue it or compose a new one.
+  conversation to continue it or compose a new one. Each conversation
+  row carries the derive actions: summarize it or turn it into working
+  notes (`POST /api/chat/conversations/{id}/derive`), opening the
+  derived text in Notes as an editable draft that, when saved, becomes
+  a derived document of the KB — full lifecycle, `derived` tag, and
+  the source chat named in its description.
 - **Calendar** — a macOS-style month view of a KB's documents on the days
   they were created or modified; double-click a document to open it in
   Notes.
