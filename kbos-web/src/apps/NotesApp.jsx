@@ -26,6 +26,9 @@ export default function NotesApp(
 
 	const { kb, id, name } = win.props;
 
+	// a save re-registers the document under a fresh UUID; the current
+	// id is tracked separately so the next save does not hit a stale one
+	const [docId, setDocId] = useState(id);
 	const [text, setText] = useState(null);
 	const [status, setStatus] = useState(null);
 	const [error, setError] = useState(null);
@@ -61,10 +64,15 @@ export default function NotesApp(
 		}
 		setSaving(true);
 		try {
+			let res = null;
 			if( demo ) {
 				await new Promise((r) => setTimeout(r, 300));
 			} else {
-				await api.saveDocument(kb, id, text);
+				res = await api.saveDocument(kb, docId, text);
+			}
+			// follow the fresh UUID the re-registration hands back
+			if( res?.id && res.id !== docId ) {
+				setDocId(res.id);
 			}
 			setDirty(false);
 			setStatus('Complete');
@@ -74,7 +82,7 @@ export default function NotesApp(
 		} finally {
 			setSaving(false);
 		}
-	}, [demo, kb, id, text, dirty, saving, name, notify]);
+	}, [demo, kb, docId, text, dirty, saving, name, notify]);
 
 	// Cmd/Ctrl+S saves from inside the textarea.
 	const onKeyDown = (e) => {
