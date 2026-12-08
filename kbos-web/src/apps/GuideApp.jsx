@@ -275,9 +275,9 @@ const PAGES = [
 			<>
 				<p>
 					Settings configures your session and the look and feel:
-					the default knowledge base the chat talks to, the wallpaper
-					and the accent colour. Everything is stored in this browser
-					only.
+					the default knowledge base the chat talks to, the theme
+					(light or dark), the wallpaper and the accent colour.
+					Everything is stored in this browser only.
 				</p>
 				<p>
 					The knowledge base table is a read-only view of the server's

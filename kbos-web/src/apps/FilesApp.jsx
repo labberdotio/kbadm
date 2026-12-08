@@ -35,18 +35,23 @@ const STATUS_CLASS = {
 	Initial: 'muted',
 };
 
-// The list view's table rides a dark MUI theme so it matches the
-// window chrome; cssVariables keeps the tokens tweakable from CSS.
-const tableTheme = createTheme({
-	cssVariables: true,
-	palette: {
-		mode: 'dark',
-		background: { default: 'transparent', paper: 'transparent' },
-		divider: 'var(--border)',
-	},
-	shape: { borderRadius: 6 },
-	typography: { fontSize: 12.5 },
-});
+// The list view's table rides an MUI theme matching the window
+// chrome, in either palette; cssVariables keeps the tokens tweakable
+// from CSS.
+function tableTheme(
+	mode
+) {
+	return createTheme({
+		cssVariables: true,
+		palette: {
+			mode,
+			background: { default: 'transparent', paper: 'transparent' },
+			divider: 'var(--border)',
+		},
+		shape: { borderRadius: 6 },
+		typography: { fontSize: 12.5 },
+	});
+}
 
 const LIST_COLUMNS = [
 	{ id: 'name', label: 'Name', sortable: true },
@@ -110,9 +115,15 @@ export default function FilesApp(
 ) {
 
 	const kbs = useOS((s) => s.kbs);
+	const settings = useOS((s) => s.settings);
 	const notify = useOS((s) => s.notify);
 	const openWindow = useOS((s) => s.openWindow);
 	const patchWindow = useOS((s) => s.patchWindow);
+	// the table's MUI palette follows the OS light/dark switch live
+	const theme = useMemo(
+		() => tableTheme(settings.theme === 'light' ? 'light' : 'dark'),
+		[settings.theme]
+	);
 
 	const [kb, setKb] = useState(win.props.kb ?? kbs[0]?.name ?? null);
 	// Citation view: only these document ids are listed; picking
@@ -524,7 +535,7 @@ export default function FilesApp(
 				)}
 				{view === 'list' && (
 					<div className="files-list">
-						<ThemeProvider theme={tableTheme}>
+						<ThemeProvider theme={theme}>
 							<Table size="small" stickyHeader>
 								<TableHead>
 									<TableRow>

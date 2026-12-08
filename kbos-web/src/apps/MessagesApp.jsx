@@ -4,7 +4,7 @@
 //
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
+import { ThemeProvider } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import {
 	ChatBubble as ChatBubbleIcon,
@@ -16,6 +16,7 @@ import { ChatBox } from '@mui/x-chat';
 import { useOS } from '../store/os';
 import { API_ROOT, api } from '../api/client';
 import { createKbAdapter } from './agentAdapter';
+import { chatTheme } from './chatTheme';
 import TitlebarPortal from '../components/TitlebarPortal';
 import { citationPartRenderer, citationParts } from '../components/Citations';
 import { sessionName } from '../utils/session';
@@ -27,22 +28,9 @@ const MEMBERS = [
 
 const CONVERSATION_ID = 'messages';
 
-// The same dark, Ubuntu Mono surface as the Agent; the message
+// The same theme as the Agent - dark by default, light when the OS
+// switch says so (chatTheme carries the palettes); the message
 // styling in kbos.css hangs off the MuiChat* utility classes.
-const messagesTheme = createTheme({
-	cssVariables: true,
-	palette: {
-		mode: 'dark',
-		background: { default: '#232425', paper: '#232425' },
-		text: { primary: '#e8e8e8', secondary: '#9aa0a6' },
-		divider: 'rgba(255, 255, 255, 0.08)',
-	},
-	shape: { borderRadius: 6 },
-	typography: {
-		fontFamily: '"Ubuntu Mono", ui-monospace, Menlo, monospace',
-		fontSize: 14,
-	},
-});
 
 /* The sidebar's time label: the clock time for today's chats, the
    date for older ones - the way a messages list reads. */
@@ -78,6 +66,11 @@ export default function MessagesApp(
 	const openWindow = useOS((s) => s.openWindow);
 	const notify = useOS((s) => s.notify);
 	const patchWindow = useOS((s) => s.patchWindow);
+	// the MUI palette follows the OS light/dark switch live
+	const messagesTheme = useMemo(
+		() => chatTheme(settings.theme),
+		[settings.theme]
+	);
 
 	// ||, not ??: an unset defaultKb is an empty string, which ??
 	// would happily keep, leaving Messages without a knowledge base.

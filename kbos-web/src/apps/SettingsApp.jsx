@@ -14,6 +14,11 @@ const ACCENTS = [
 	{ id: 'rose', label: 'Rose' },
 ];
 
+const THEMES = [
+	{ id: 'light', label: 'Light' },
+	{ id: 'dark', label: 'Dark' },
+];
+
 /**
  * Settings: the session (default knowledge base for the chat), the
  * look and feel (wallpaper, accent) and a read-only view of the
@@ -49,6 +54,21 @@ export default function SettingsApp() {
 				<span className="settings-hint">
 					Used by new terminals and the chat pill in the menu bar.
 				</span>
+			</div>
+
+			<h3>Theme</h3>
+			<div className="settings-themes">
+				{THEMES.map((t) => (
+					<button
+						key={t.id}
+						className={`settings-theme ${
+							(settings.theme ?? 'dark') === t.id ? 'active' : ''
+						}`}
+						onClick={() => saveSettings({ theme: t.id })}
+					>
+						{t.label}
+					</button>
+				))}
 			</div>
 
 			<h3>Wallpaper</h3>

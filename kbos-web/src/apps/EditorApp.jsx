@@ -105,8 +105,28 @@ export default function EditorApp(
 				'editorSuggestWidget.selectedBackground': '#b300b333',
 			},
 		});
+		// the same canvas in daylight: white paper, the same magenta
+		// caret and selection tint
+		monaco.editor.defineTheme('kbos-light', {
+			base: 'vs',
+			inherit: true,
+			rules: [],
+			colors: {
+				'editor.background': '#ffffff',
+				'editor.foreground': '#1d1d1f',
+				'editorLineNumber.foreground': '#b6b6be',
+				'editorLineNumber.activeForeground': '#b300b3',
+				'editorCursor.foreground': '#b300b3',
+				'editor.selectionBackground': '#b300b326',
+				'editor.lineHighlightBackground': '#0000000a',
+				'editorWidget.background': '#f6f6f8',
+				'editorWidget.border': '#d9d9de',
+				'editorSuggestWidget.background': '#f6f6f8',
+				'editorSuggestWidget.selectedBackground': '#b300b31f',
+			},
+		});
 		const editor = monaco.editor.create(hostRef.current, {
-			theme: 'kbos-dark',
+			theme: settings.theme === 'light' ? 'kbos-light' : 'kbos-dark',
 			fontFamily: '"Ubuntu Mono", ui-monospace, Menlo, Consolas, monospace',
 			fontSize: 16,
 			lineNumbers: 'on',
@@ -140,6 +160,15 @@ export default function EditorApp(
 		// the window's props do not change under an open window
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [monaco]);
+
+	// the editor's palette follows the OS light/dark switch live
+	useEffect(() => {
+		if( monaco && editorRef.current ) {
+			monaco.editor.setTheme(
+				settings.theme === 'light' ? 'kbos-light' : 'kbos-dark'
+			);
+		}
+	}, [monaco, settings.theme]);
 
 	// open the prop-bound document into the editor: a fresh model,
 	// with the document name as its URI so Monaco picks the language
