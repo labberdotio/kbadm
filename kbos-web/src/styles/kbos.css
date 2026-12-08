@@ -830,6 +830,130 @@ button {
 	flex: 1;
 }
 
+/* the list view's search field, riding the toolbar's row */
+.files-search {
+	width: 190px;
+}
+
+.files-search .MuiOutlinedInput-root {
+	font-size: 12.5px;
+	background: rgba(255, 255, 255, 0.07);
+}
+
+.files-search .MuiOutlinedInput-notchedOutline {
+	border-color: var(--border);
+}
+
+/* the focus ring rides the theme accent instead of MUI's default
+   blue; the styled component sets it inline, so it needs a push */
+.files-search .Mui-focused .MuiOutlinedInput-notchedOutline,
+.files-search.Mui-focused .MuiOutlinedInput-notchedOutline {
+	border-color: var(--accent) !important;
+}
+
+.files-search-icon {
+	color: var(--text-faint);
+	margin-right: 6px;
+}
+
+/* grid/list view switch, a pair of joined icon buttons */
+.files-view-toggle {
+	display: inline-flex;
+}
+
+.files-view-toggle button {
+	display: inline-flex;
+	align-items: center;
+	padding: 5px 9px;
+}
+
+.files-view-toggle button + button {
+	border-left: none;
+}
+
+.files-view-toggle button:first-child {
+	border-radius: 7px 0 0 7px;
+}
+
+.files-view-toggle button:last-child {
+	border-radius: 0 7px 7px 0;
+}
+
+.files-view-toggle button.active {
+	background: var(--accent-soft);
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+/* ---- files list view (MUI table) ---- */
+
+.files-list {
+	flex: 1;
+	overflow: auto;
+	user-select: none;
+}
+
+.files-list table {
+	border-collapse: separate;
+	border-spacing: 0;
+}
+
+/* the sticky header must paint over the rows scrolling under it */
+.files-list thead .MuiTableCell-root {
+	background: var(--panel-solid);
+	color: var(--text-dim);
+	font-weight: 600;
+	font-size: 11.5px;
+	border-bottom: 1px solid var(--border);
+}
+
+.files-list .MuiTableCell-root {
+	border-bottom: 1px solid var(--border);
+	color: var(--text);
+	padding-top: 5px;
+	padding-bottom: 5px;
+}
+
+.files-list .MuiTableRow-root.hover:hover {
+	background: rgba(255, 255, 255, 0.05);
+}
+
+.files-list .files-row {
+	cursor: default;
+}
+
+.files-list .files-row.selected {
+	background: var(--accent-soft);
+}
+
+.files-list .files-row.selected .MuiTableCell-root {
+	border-bottom-color: var(--accent);
+}
+
+.files-list .MuiTableSortLabel-icon {
+	opacity: 1 !important;
+	color: var(--text-faint);
+}
+
+.files-list .MuiTableSortLabel-active {
+	color: var(--accent);
+}
+
+.files-list .MuiTableSortLabel-active .MuiTableSortLabel-icon {
+	color: var(--accent);
+}
+
+.files-row-name {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+}
+
+.files-row-icon {
+	color: var(--text-faint);
+	flex: none;
+}
+
 .files-grid {
 	flex: 1;
 	overflow-y: auto;

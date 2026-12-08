@@ -3,8 +3,25 @@
 // All rights reserved.
 //
 
-import { useCallback, useEffect, useState } from 'react';
-import { Storage as StorageIcon } from '@mui/icons-material';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+	Storage as StorageIcon,
+	Search as SearchIcon,
+	ViewModule as GridViewIcon,
+	ViewList as ListViewIcon,
+	Description as DocIcon,
+} from '@mui/icons-material';
+import {
+	createTheme,
+	ThemeProvider,
+	Table,
+	TableHead,
+	TableBody,
+	TableRow,
+	TableCell,
+	TableSortLabel,
+	TextField,
+} from '@mui/material';
 import { useOS } from '../store/os';
 import { api } from '../api/client';
 import ContextMenu from '../components/ContextMenu';
@@ -16,6 +33,26 @@ const STATUS_CLASS = {
 	Failed: 'bad',
 	Initial: 'muted',
 };
+
+// The list view's table rides a dark MUI theme so it matches the
+// window chrome; cssVariables keeps the tokens tweakable from CSS.
+const tableTheme = createTheme({
+	cssVariables: true,
+	palette: {
+		mode: 'dark',
+		background: { default: 'transparent', paper: 'transparent' },
+		divider: 'var(--border)',
+	},
+	shape: { borderRadius: 6 },
+	typography: { fontSize: 12.5 },
+});
+
+const LIST_COLUMNS = [
+	{ id: 'name', label: 'Name', sortable: true },
+	{ id: 'status', label: 'Status', sortable: true },
+	{ id: 'chunks', label: 'Chunks', sortable: true },
+	{ id: 'modified', label: 'Modified', sortable: true },
+];
 
 function formatSize(
 	doc
@@ -39,9 +76,29 @@ function formatDate(
 	});
 }
 
+/** The sort comparator for the list view's columns. */
+function compareDocs(
+	a,
+	b,
+	key,
+	dir
+) {
+	switch( key ) {
+		case 'chunks':
+			return ((a.total ?? a.chunks ?? 0) - (b.total ?? b.chunks ?? 0)) * dir;
+		case 'modified':
+			return String(a.modified ?? '').localeCompare(String(b.modified ?? '')) * dir;
+		case 'status':
+			return String(a.status ?? '').localeCompare(String(b.status ?? '')) * dir;
+		default:
+			return String(a.name ?? '').localeCompare(String(b.name ?? '')) * dir;
+	}
+}
+
 /**
- * Files: knowledge bases as drives in the sidebar, their documents in
- * a Finder-style grid. Double-click a document to open it in Notes.
+ * Files: knowledge bases as drives in the sidebar, their documents
+ * either as a Finder-style icon grid or as a sortable MUI table with
+ * a search field. Double-click a document to open it in Notes.
  * Opened with a documentIds list it becomes a citation view: only the
  * cited documents of the knowledge base are shown.
  */
@@ -69,6 +126,12 @@ export default function FilesApp(
 	const [selected, setSelected] = useState(null);
 	const [loading, setLoading] = useState(false);
 	const [menu, setMenu] = useState(null);
+
+	// view state: "grid" shows the icon tiles, "list" the table
+	const [view, setView] = useState('grid');
+	const [query, setQuery] = useState('');
+	const [sortKey, setSortKey] = useState('name');
+	const [sortDir, setSortDir] = useState(1);
 
 	const load = useCallback(() => {
 		if( !kb ) {
@@ -98,6 +161,26 @@ export default function FilesApp(
 	}, [kb, documentIds, win.id, patchWindow]);
 
 	useEffect(load, [load]);
+
+	// the list view's rows: search filter + column sort on top of
+	// whatever the citation view already narrowed down
+	const rows = useMemo(() => {
+		const q = query.trim().toLowerCase();
+		const list = q
+			? (docs ?? []).filter((d) =>
+					String(d.name ?? '').toLowerCase().includes(q))
+			: (docs ?? []);
+		return [...list].sort((a, b) => compareDocs(a, b, sortKey, sortDir));
+	}, [docs, query, sortKey, sortDir]);
+
+	const toggleSort = (key) => {
+		if( sortKey === key ) {
+			setSortDir(-sortDir);
+		} else {
+			setSortKey(key);
+			setSortDir(1);
+		}
+	};
 
 	const openDoc = (doc) => {
 		openWindow('notes', {
@@ -167,6 +250,20 @@ export default function FilesApp(
 		];
 	};
 
+	const emptyNote = error
+		? null
+		: docs === null
+			? 'Loading documents…'
+			: (docs.length === 0)
+				? (documentIds
+						? 'None of the cited documents are listed any more.'
+						: kb
+							? `${kb} has no documents yet.`
+							: 'Pick a knowledge base.')
+				: (view === 'list' && rows.length === 0)
+					? `No documents match “${query.trim()}”.`
+					: null;
+
 	return (
 		<div className="app files">
 			<div className="files-sidebar">
@@ -203,51 +300,135 @@ export default function FilesApp(
 						{loading ? 'Loading…' : 'Refresh'}
 					</button>
 					<span className="files-toolbar-spacer" />
+					{view === 'list' && (
+						<TextField
+							className="files-search"
+							size="small"
+							placeholder="Search documents"
+							value={query}
+							onChange={(e) => setQuery(e.target.value)}
+							onKeyDown={(e) => e.stopPropagation()}
+							InputProps={{
+								startAdornment: (
+									<SearchIcon className="files-search-icon" fontSize="small" />
+								),
+							}}
+						/>
+					)}
+					<span className="files-view-toggle">
+						<button
+							className={view === 'grid' ? 'active' : ''}
+							title="Icon view"
+							onClick={() => setView('grid')}
+						>
+							<GridViewIcon fontSize="small" />
+						</button>
+						<button
+							className={view === 'list' ? 'active' : ''}
+							title="List view"
+							onClick={() => setView('list')}
+						>
+							<ListViewIcon fontSize="small" />
+						</button>
+					</span>
 					<button onClick={ask} disabled={!kb}>
 						Ask {kb ?? ''}
 					</button>
 				</div>
-				<div className="files-grid">
-					{error && (
-						<div className="files-error">{error}</div>
-					)}
-					{!error && docs === null && (
-						<div className="files-empty">Loading documents…</div>
-					)}
-					{!error && docs?.length === 0 && (
-						<div className="files-empty">
-							{documentIds
-								? 'None of the cited documents are listed any more.'
-								: kb
-									? `${kb} has no documents yet.`
-									: 'Pick a knowledge base.'}
-						</div>
-					)}
-					{docs?.map((doc) => (
-						<div
-							key={doc.id}
-							className={`files-doc ${selected?.id === doc.id ? 'selected' : ''}`}
-							onClick={() => setSelected(doc)}
-							onDoubleClick={() => openDoc(doc)}
-							onContextMenu={(e) => showDocMenu(e, doc)}
-							title={doc.reason || doc.name}
-						>
-							<span className="files-doc-icon">📄</span>
-							<span className="files-doc-name">{doc.name}</span>
-							<span className="files-doc-meta">
-								{formatSize(doc)}
-								{doc.modified ? ` · ${formatDate(doc.modified)}` : ''}
-							</span>
-							{doc.status && (
-								<span className={`files-doc-status ${STATUS_CLASS[doc.status] ?? 'muted'}`}>
-									{doc.status}
+				{emptyNote && (
+					<div className="files-empty">{emptyNote}</div>
+				)}
+				{error && (
+					<div className="files-error">{error}</div>
+				)}
+				{view === 'grid' && (
+					<div className="files-grid">
+						{docs?.map((doc) => (
+							<div
+								key={doc.id}
+								className={`files-doc ${selected?.id === doc.id ? 'selected' : ''}`}
+								onClick={() => setSelected(doc)}
+								onDoubleClick={() => openDoc(doc)}
+								onContextMenu={(e) => showDocMenu(e, doc)}
+								title={doc.reason || doc.name}
+							>
+								<span className="files-doc-icon">📄</span>
+								<span className="files-doc-name">{doc.name}</span>
+								<span className="files-doc-meta">
+									{formatSize(doc)}
+									{doc.modified ? ` · ${formatDate(doc.modified)}` : ''}
 								</span>
-							)}
-						</div>
-					))}
-				</div>
+								{doc.status && (
+									<span className={`files-doc-status ${STATUS_CLASS[doc.status] ?? 'muted'}`}>
+										{doc.status}
+									</span>
+								)}
+							</div>
+						))}
+					</div>
+				)}
+				{view === 'list' && (
+					<div className="files-list">
+						<ThemeProvider theme={tableTheme}>
+							<Table size="small" stickyHeader>
+								<TableHead>
+									<TableRow>
+										{LIST_COLUMNS.map((col) => (
+											<TableCell key={col.id}>
+												<TableSortLabel
+													active={sortKey === col.id}
+													direction={
+														sortKey === col.id && sortDir === -1
+															? 'desc'
+															: 'asc'
+													}
+													onClick={() => toggleSort(col.id)}
+												>
+													{col.label}
+												</TableSortLabel>
+											</TableCell>
+										))}
+									</TableRow>
+								</TableHead>
+								<TableBody>
+									{rows.map((doc) => (
+										<TableRow
+											key={doc.id}
+											hover
+											className={`files-row ${selected?.id === doc.id ? 'selected' : ''}`}
+											onClick={() => setSelected(doc)}
+											onDoubleClick={() => openDoc(doc)}
+											onContextMenu={(e) => showDocMenu(e, doc)}
+											title={doc.reason || doc.name}
+										>
+											<TableCell>
+												<span className="files-row-name">
+													<DocIcon className="files-row-icon" fontSize="small" />
+													{doc.name}
+												</span>
+											</TableCell>
+											<TableCell>
+												{doc.status ? (
+													<span className={`files-doc-status ${STATUS_CLASS[doc.status] ?? 'muted'}`}>
+														{doc.status}
+													</span>
+												) : ''}
+											</TableCell>
+											<TableCell>{doc.total ?? doc.chunks ?? 0}</TableCell>
+											<TableCell>{formatDate(doc.modified)}</TableCell>
+										</TableRow>
+									))}
+								</TableBody>
+							</Table>
+						</ThemeProvider>
+					</div>
+				)}
 				<div className="files-footer">
-					{docs ? `${docs.length} items` : ''}
+					{docs
+						? view === 'list' && query.trim()
+							? `${rows.length} of ${docs.length} items`
+							: `${docs.length} items`
+						: ''}
 				</div>
 			</div>
 
