@@ -791,6 +791,65 @@ button {
 	white-space: nowrap;
 }
 
+/* the tags found in the current document set, under the drives;
+   picking one or more narrows the list to their documents */
+.files-tags-title {
+	margin-top: 14px;
+}
+
+.files-tags {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.files-tag {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	background: none;
+	border: none;
+	border-radius: 8px;
+	padding: 5px 8px;
+	font-size: 12.5px;
+	color: var(--text-dim);
+	text-align: left;
+}
+
+.files-tag:hover {
+	background: rgba(255, 255, 255, 0.06);
+}
+
+.files-tag.active {
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.files-tag-icon {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	opacity: 0.75;
+}
+
+.files-tag-name {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.files-tag-count {
+	font-size: 10.5px;
+	color: var(--text-faint);
+	flex: none;
+}
+
+.files-tag.active .files-tag-count {
+	color: var(--accent);
+}
+
 .files-main {
 	flex: 1;
 	min-width: 0;

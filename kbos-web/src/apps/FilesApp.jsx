@@ -10,6 +10,7 @@ import {
 	ViewModule as GridViewIcon,
 	ViewList as ListViewIcon,
 	Description as DocIcon,
+	Label as TagIcon,
 } from '@mui/icons-material';
 import {
 	createTheme,
@@ -133,6 +134,10 @@ export default function FilesApp(
 	const [sortKey, setSortKey] = useState('name');
 	const [sortDir, setSortDir] = useState(1);
 
+	// the tags picked in the sidebar; a document matches when it
+	// carries any of them, and the set is empty for "no filter"
+	const [tagFilter, setTagFilter] = useState([]);
+
 	const load = useCallback(() => {
 		if( !kb ) {
 			return;
@@ -162,16 +167,46 @@ export default function FilesApp(
 
 	useEffect(load, [load]);
 
-	// the list view's rows: search filter + column sort on top of
-	// whatever the citation view already narrowed down
-	const rows = useMemo(() => {
+	// the search result set: what the name search narrowed the
+	// citation view's documents down to. The tags below are the ones
+	// found in this set.
+	const searched = useMemo(() => {
 		const q = query.trim().toLowerCase();
-		const list = q
+		return q
 			? (docs ?? []).filter((d) =>
 					String(d.name ?? '').toLowerCase().includes(q))
 			: (docs ?? []);
+	}, [docs, query]);
+
+	// tag -> document count over the searched set, most common first;
+	// the sidebar shows these under the knowledge bases
+	const tagCounts = useMemo(() => {
+		const counts = new Map();
+		searched.forEach((d) => {
+			(d.tags ?? []).forEach((t) => {
+				counts.set(t, (counts.get(t) ?? 0) + 1);
+			});
+		});
+		return [...counts.entries()].sort((a, b) =>
+			b[1] - a[1] || a[0].localeCompare(b[0]));
+	}, [searched]);
+
+	const toggleTag = (tag) => {
+		setTagFilter((list) =>
+			list.includes(tag)
+				? list.filter((t) => t !== tag)
+				: [...list, tag]);
+	};
+
+	// the visible rows: the searched set narrowed by the picked tags
+	// (a document matches when it carries any of them), then sorted
+	const rows = useMemo(() => {
+		const list = tagFilter.length > 0
+			? searched.filter((d) =>
+					(d.tags ?? []).some((t) => tagFilter.includes(t)))
+			: searched;
 		return [...list].sort((a, b) => compareDocs(a, b, sortKey, sortDir));
-	}, [docs, query, sortKey, sortDir]);
+	}, [searched, tagFilter, sortKey, sortDir]);
 
 	const toggleSort = (key) => {
 		if( sortKey === key ) {
@@ -260,8 +295,10 @@ export default function FilesApp(
 						: kb
 							? `${kb} has no documents yet.`
 							: 'Pick a knowledge base.')
-				: (view === 'list' && rows.length === 0)
-					? `No documents match “${query.trim()}”.`
+				: (rows.length === 0)
+					? (tagFilter.length > 0
+							? 'No documents carry the selected tags.'
+							: `No documents match “${query.trim()}”`)
 					: null;
 
 	return (
@@ -278,12 +315,38 @@ export default function FilesApp(
 							// switching knowledge bases leaves citation
 							// view behind: its ids belong to the old kb
 							setDocumentIds(null);
+							// the tag filter belongs to the old kb's
+							// document set too
+							setTagFilter([]);
 						}}
 					>
 						<StorageIcon className="files-kb-icon" fontSize="small" />
 						<span className="files-kb-name">{k.name}</span>
 					</button>
 				))}
+				{tagCounts.length > 0 && (
+					<>
+						<div className="files-sidebar-title files-tags-title">Tags</div>
+						<div className="files-tags">
+							{tagCounts.map(([tag, count]) => (
+								<button
+									key={tag}
+									className={`files-tag ${tagFilter.includes(tag) ? 'active' : ''}`}
+									onClick={() => toggleTag(tag)}
+									title={
+										tagFilter.includes(tag)
+											? `Stop filtering by ${tag}`
+											: `Show only documents tagged ${tag}`
+									}
+								>
+									<TagIcon className="files-tag-icon" fontSize="small" />
+									<span className="files-tag-name">{tag}</span>
+									<span className="files-tag-count">{count}</span>
+								</button>
+							))}
+						</div>
+					</>
+				)}
 			</div>
 			<div className="files-main">
 				<div className="files-toolbar">
@@ -343,7 +406,7 @@ export default function FilesApp(
 				)}
 				{view === 'grid' && (
 					<div className="files-grid">
-						{docs?.map((doc) => (
+						{rows.map((doc) => (
 							<div
 								key={doc.id}
 								className={`files-doc ${selected?.id === doc.id ? 'selected' : ''}`}
@@ -425,7 +488,7 @@ export default function FilesApp(
 				)}
 				<div className="files-footer">
 					{docs
-						? view === 'list' && query.trim()
+						? (rows.length !== docs.length)
 							? `${rows.length} of ${docs.length} items`
 							: `${docs.length} items`
 						: ''}
