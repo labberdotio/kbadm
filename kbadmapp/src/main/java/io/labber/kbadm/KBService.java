@@ -170,14 +170,11 @@ public class KBService {
 			config
 		);
 
-		DocumentSynchronizer synchronizer = new DocumentSynchronizer(
+		DocumentSynchronizer synchronizer = DocumentSynchronizer.forKnowledgebase(
 			driver.getStore(), 
 			driver, 
-			textsplitter.getIntValue("defaultChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkLenght", 0), 
-			textsplitter.getIntValue("maximumNumberChunks", 0), 
-			textsplitter.getBooleanValue("keepSeparator", true)
+			knowledgebase, 
+			textsplitter
 		);
 
 		List<io.labber.kbadm.model.Document> documents = new ArrayList<io.labber.kbadm.model.Document>();
@@ -242,14 +239,11 @@ public class KBService {
 			config
 		);
 
-		DocumentSynchronizer synchronizer = new DocumentSynchronizer(
+		DocumentSynchronizer synchronizer = DocumentSynchronizer.forKnowledgebase(
 			driver.getStore(), 
 			driver, 
-			textsplitter.getIntValue("defaultChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkLenght", 0), 
-			textsplitter.getIntValue("maximumNumberChunks", 0), 
-			textsplitter.getBooleanValue("keepSeparator", true)
+			knowledgebase, 
+			textsplitter
 		);
 
 		// Decide the action before the lifecycle runs: the same
@@ -485,14 +479,11 @@ public class KBService {
 			config
 		);
 
-		return new DocumentSynchronizer(
+		return DocumentSynchronizer.forKnowledgebase(
 			driver.getStore(), 
 			driver, 
-			textsplitter.getIntValue("defaultChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkLenght", 0), 
-			textsplitter.getIntValue("maximumNumberChunks", 0), 
-			textsplitter.getBooleanValue("keepSeparator", true)
+			knowledgebase, 
+			textsplitter
 		);
 
 	}

@@ -65,7 +65,11 @@ cd ../kbadmapp && mvn spring-boot:run
 `endpoints` (llama.cpp/OpenAI-compatible URL/models; the `ollama` type is
 also supported), `datasources` (JDBC), `textsplitters`,
 `vectorstores` (schema/table, index type, distance type, dimensions), and
-`knowledgebases` binding endpoint + vectorstore + splitter under a KB name.
+`knowledgebases` binding endpoint + vectorstore + splitter under a KB name; a
+KB's own `config` block overrides its textsplitter's values key for key
+(`DocumentSynchronizer.forKnowledgebase`), so a KB can size its chunks to its
+embedding model (the mxbai embedding models stop at 512 tokens) without naming
+a splitter of its own.
 Controllers take the KB name as a path variable; `ConfigLoader` loads the
 file and a backend-specific `*ConfigLoader` constructs everything per request.
 Spring AI / datasource defaults also live in `application.properties`.

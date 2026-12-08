@@ -107,7 +107,8 @@
 		"config": {
 			"endpoint": "llamacpp", 
 			"model": "qwen4-35b-a3b-q4-256k", 
-			"embeddingModel": "mxbai-embed-large"
+			"embeddingModel": "mxbai-embed-large", 
+			"defaultChunkSize": 400
 		}
 	}, {
 		"name": "kbone", 
@@ -117,7 +118,8 @@
 		"config": {
 			"endpoint": "llamacpp", 
 			"model": "qwen4-35b-a3b-q4-256k", 
-			"embeddingModel": "nomic-embed-text"
+			"embeddingModel": "nomic-embed-text", 
+			"defaultChunkSize": 400
 		}
 	}, {
 		"name": "kbtwo", 
@@ -127,7 +129,8 @@
 		"config": {
 			"endpoint": "llamacpp", 
 			"model": "qwen4-35b-a3b-q4-256k", 
-			"embeddingModel": "nomic-embed-text"
+			"embeddingModel": "nomic-embed-text", 
+			"defaultChunkSize": 400
 		}
 	}, {
 		"name": "intervaldata", 
@@ -137,7 +140,8 @@
 		"config": {
 			"endpoint": "llamacpp", 
 			"model": "qwen4-35b-a3b-q4-256k", 
-			"embeddingModel": "nomic-embed-text"
+			"embeddingModel": "nomic-embed-text", 
+			"defaultChunkSize": 400
 		}
 	}, {
 		"name": "library", 
