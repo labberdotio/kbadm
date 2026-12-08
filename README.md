@@ -116,6 +116,8 @@ small operating system, served by the Spring app at `/llm/kbos/`:
   auto-detected and offered as a rendered preview (drafts open
   rendered); the toolbar toggle forces either view, and the
   renderer escapes its input so imported text can never inject HTML.
+  A draft's title is editable before its first save — it names the
+  document that save creates; a registered document keeps its title.
 - **Editor** — the Monaco editor from VS Code on a KB's documents,
   with extension-based syntax highlighting; saving runs the same
   lifecycle as Notes. Monaco is lazily loaded on first open.

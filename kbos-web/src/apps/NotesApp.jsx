@@ -36,6 +36,10 @@ export default function NotesApp(
 	// a save re-registers the document under a fresh UUID; the current
 	// id is tracked separately so the next save does not hit a stale one
 	const [docId, setDocId] = useState(id ?? null);
+	// the document title: editable while composing (a draft's title
+	// names the document its first save creates), read-only once the
+	// document is registered - renaming one is not supported
+	const [title, setTitle] = useState(draft?.title ?? name ?? '');
 	const [text, setText] = useState(draft ? draft.text : null);
 	// the rendered preview: null follows the auto-detection on the
 	// text, true/false force the view until the text changes again.
@@ -67,6 +71,7 @@ export default function NotesApp(
 				setPreview(null);
 				setStatus(doc.status ?? null);
 				setTags(doc.tags ?? []);
+				setTitle(doc.name ?? name ?? '');
 				setDirty(false);
 				patchWindow(win.id, { title: `Notes — ${doc.name ?? name}` });
 			})
@@ -76,7 +81,15 @@ export default function NotesApp(
 	useEffect(load, [load]);
 
 	const save = useCallback(async () => {
-		if( saving || !dirty || text === null ) {
+		if( saving || !dirty || (text === null) ) {
+			return;
+		}
+		if( !draft && !docId ) {
+			return;
+		}
+		if( draft && !title.trim() ) {
+			// the title names the document its first save creates
+			notify('Save failed', 'The document needs a title.');
 			return;
 		}
 		setSaving(true);
@@ -86,9 +99,10 @@ export default function NotesApp(
 				res = await api.saveDocument(kb, docId, text);
 			} else {
 				// a draft: saving creates the document through the
-				// lifecycle, carrying its provenance and tags
+				// lifecycle under its (possibly edited) title,
+				// carrying its provenance and tags
 				res = await api.createDocument(kb, {
-					name: draft.title,
+					name: title.trim(),
 					description: draft.description,
 					text,
 					tags: draft.tags,
@@ -98,20 +112,21 @@ export default function NotesApp(
 				// follow the fresh UUID (a draft's new document, or
 				// the re-registration's) and the title it names
 				setDocId(res.id);
-				patchWindow(win.id, { title: `Notes — ${res.name ?? draft?.title ?? name}` });
+				setTitle(res.name ?? title);
+				patchWindow(win.id, { title: `Notes — ${res.name ?? title}` });
 			}
 			setDirty(false);
 			setStatus('Complete');
 			notify(
 				docId || !draft ? 'Document saved' : 'Document created',
-				`${draft?.title ?? name} was ${docId ? 're-ingested' : 'created through the document lifecycle'}.`
+				`${title} was ${docId ? 're-ingested' : 'created through the document lifecycle'}.`
 			);
 		} catch( e ) {
 			notify('Save failed', e.message);
 		} finally {
 			setSaving(false);
 		}
-	}, [kb, docId, draft, text, dirty, saving, name, win.id, patchWindow, notify]);
+	}, [kb, docId, draft, title, text, dirty, saving, win.id, patchWindow, notify]);
 
 	// Cmd/Ctrl+S saves from inside the textarea.
 	const onKeyDown = (e) => {
@@ -198,11 +213,35 @@ export default function NotesApp(
 				</button>
 				<button
 					className="primary"
-					disabled={!dirty || saving}
+					disabled={!dirty || saving || (draft && !title.trim())}
 					onClick={save}
 				>
 					{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}
 				</button>
+			</div>
+			<div className="notes-titlebar">
+				{/* editable until the document exists: a draft's
+				    title names its first save, a registered
+				    document keeps it */}
+				<input
+					className="notes-title"
+					value={title}
+					placeholder="Title"
+					disabled={!!docId}
+					title={
+						docId
+							? 'A registered document keeps its title; delete and re-create it to change the name'
+							: 'The document title'
+					}
+					onChange={(e) => {
+						setTitle(e.target.value);
+						if( draft ) {
+							setDirty(true);
+						}
+					}}
+					onKeyDown={onKeyDown}
+					spellCheck={false}
+				/>
 			</div>
 			{rendered ? (
 				<div
