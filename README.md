@@ -84,7 +84,9 @@ and — as the project matures — MCP endpoints.
     delete the document with its chunks and vectors),
     `PUT /api/kbs/{kb}/documents/{id}/tags` (replace a document's tag
     set, rewriting both the document row's tag column and the store's
-    normalized tag tables).
+    normalized tag tables),
+    `GET /api/kbs/tags` (every tag that holds documents across the
+    knowledge bases, each naming its KB and its document count).
     Saving goes through the document lifecycle: the stored chunks are
     reconciled against the new text and changed content is re-ingested,
     so a document and its vectors never drift apart.
@@ -95,9 +97,11 @@ and — as the project matures — MCP endpoints.
 small operating system, served by the Spring app at `/llm/kbos/`:
 
 - **Desktop** with a menu bar, dock, launcher (`Ctrl+Space`), notifications
-  and a right-click context menu; free-floating, resizable windows; and a
+  and a right-click context menu; free-floating, resizable windows; a
   folder per recent chat that cited documents, opening a Files view of
-  exactly the cited documents.
+  exactly the cited documents; and a folder per registered tag
+  (`GET /api/kbs/tags`), opening a Files view filtered to the
+  documents carrying that tag.
 - **Files** — knowledge bases as drives, their documents Finder-style with
   their lifecycle status; open, delete, or ask a KB; the sidebar lists the
   tags found in the current document set and filters by them, and the

@@ -8,6 +8,8 @@ package io.labber.kbadm.driver;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -220,6 +222,19 @@ public interface IDriver {
 		Document document
 	) throws KBException {
 		return new ArrayList<String>();
+	}
+
+	/**
+	 * The tags registered in the store's tag table, each with the
+	 * number of documents linked to it, keyed by tag name.
+	 * Backends without a document registry return an empty map.
+	 *
+	 * @return tag name to document count
+	 * @throws KBException
+	 */
+	public default Map<String, Long> tagCounts(
+	) throws KBException {
+		return new LinkedHashMap<String, Long>();
 	}
 
 	/**
