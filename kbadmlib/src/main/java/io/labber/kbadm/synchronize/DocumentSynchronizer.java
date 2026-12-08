@@ -10,11 +10,13 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
-// import org.springframework.ai.document.Document;
-// import org.springframework.ai.reader.tika.TikaDocumentReader;
-// import org.springframework.ai.transformer.splitter.TokenTextSplitter;
-// import org.springframework.core.io.FileSystemResource;
+import org.springframework.ai.reader.tika.TikaDocumentReader;
+import org.springframework.ai.transformer.splitter.TextSplitter;
+import org.springframework.ai.transformer.splitter.TokenTextSplitter;
+import org.springframework.core.io.FileSystemResource;
 
 import io.labber.kbadm.KBException;
 import io.labber.kbadm.driver.IDriver;
@@ -53,8 +55,38 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		IStore store, 
 		IDriver driver
 	) {
+		this(store, driver, 0, 0, 0, 0, true);
+	}
+
+	/**
+	 * Build a synchronizer with an explicit text splitting
+	 * configuration; a chunkSize of zero or less selects the
+	 * TokenTextSplitter defaults.
+	 *
+	 * @param store
+	 * @param driver
+	 * @param chunkSize
+	 * @param minChunkSizeChars
+	 * @param minChunkLengthToEmbed
+	 * @param maxNumChunks
+	 * @param keepSeparator
+	 */
+	public DocumentSynchronizer(
+		IStore store, 
+		IDriver driver, 
+		int chunkSize, 
+		int minChunkSizeChars, 
+		int minChunkLengthToEmbed, 
+		int maxNumChunks, 
+		boolean keepSeparator
+	) {
 		this.store = store;
 		this.driver = driver;
+		this.chunkSize = chunkSize;
+		this.minChunkSizeChars = minChunkSizeChars;
+		this.minChunkLengthToEmbed = minChunkLengthToEmbed;
+		this.maxNumChunks = maxNumChunks;
+		this.keepSeparator = keepSeparator;
 	}
 
 	/**
@@ -83,6 +115,14 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		}
 
 		String document = file.getName();
+
+		// Ingest the file into the vector store when the document is
+		// not yet registered in the document store; re-uploads skip
+		// the ingest until repair-on-reupload lands.
+		Collection<Document> documents = this.getDriver().getDocuments(document);
+		if( (documents == null) || (documents.size() == 0) ) {
+			this.ingestDocument(file);
+		}
 
 		// Validate the document's chunks against the vector store and
 		// register the document, with its chunk links, when it is not
@@ -165,6 +205,94 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		for( String file : files ) {
 			this.synchronize(new File(file));
 		}
+	}
+
+	/**
+	 * Ingest a file into the vector store: extract its text with
+	 * Tika, split it into chunks, stamp every chunk with the
+	 * source/parent_document_id/chunk_index/total_chunks metadata the
+	 * document lifecycle expects, and embed the chunks through the
+	 * driver's vector store. The document row and the chunk links are
+	 * registered afterwards by synchronizeDocument(); this method only
+	 * writes the vector rows.
+	 *
+	 * @param file
+	 * @throws KBException
+	 */
+	public void ingestDocument(
+		File file
+	) throws KBException {
+
+		if( file == null ) {
+			throw new KBException("File does not exist.");
+		}
+
+		if( !file.exists() ) {
+			throw new KBException("File " + file.getAbsolutePath() + " does not exist.");
+		}
+
+		if( !file.isFile() ) {
+			throw new KBException("File " + file.getAbsolutePath() + " is not a file.");
+		}
+
+		if( !file.canRead() ) {
+			throw new KBException("File " + file.getAbsolutePath() + " is not readable.");
+		}
+
+		String document = file.getName();
+		String documentId = UUID.randomUUID().toString();
+
+		if( file.length() == 0 ) {
+			// An empty file has no text to embed; like a document
+			// without chunks, it stays unregistered.
+			System.out.println(" Document " + document + " is empty, skip ingest");
+			return;
+		}
+
+		// Extract the text with Tika and split it into chunks.
+		List<org.springframework.ai.document.Document> documents = new TikaDocumentReader(
+			new FileSystemResource(file)
+		).get();
+
+		List<org.springframework.ai.document.Document> splitDocuments = new ArrayList<org.springframework.ai.document.Document>();
+
+		if( (documents != null) && (documents.size() > 0) ) {
+			TextSplitter textSplitter = new TokenTextSplitter();
+			if( this.chunkSize > 0 ) {
+				textSplitter = TokenTextSplitter.builder()
+					.withChunkSize(this.chunkSize)
+					.withMinChunkSizeChars(this.minChunkSizeChars)
+					.withMinChunkLengthToEmbed(this.minChunkLengthToEmbed)
+					.withMaxNumChunks(this.maxNumChunks)
+					.withKeepSeparator(this.keepSeparator)
+					.build();
+			}
+			splitDocuments.addAll(
+				textSplitter.apply(documents)
+			);
+		}
+
+		if( splitDocuments.isEmpty() ) {
+			// No text to embed; the document stays unregistered until
+			// its chunks exist in the vector store.
+			System.out.println(" Document " + document + " has no text, skip ingest");
+			return;
+		}
+
+		// Stamp every chunk with the lifecycle metadata.
+		int totalChunks = splitDocuments.size();
+		for( int i = 0; i < totalChunks; i++ ) {
+			org.springframework.ai.document.Document chunk = splitDocuments.get(i);
+			Map<String, Object> metadata = chunk.getMetadata();
+			metadata.put("source", document);
+			metadata.put("parent_document_id", documentId);
+			metadata.put("chunk_index", i);
+			metadata.put("total_chunks", totalChunks);
+		}
+
+		// Embed the chunks through the driver's vector store.
+		this.getDriver().vectorStore().add(splitDocuments);
+
 	}
 
 	/**
