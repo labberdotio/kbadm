@@ -147,6 +147,17 @@ export function demoDocumentText(
 	return demoTexts[id] ?? '';
 }
 
+// The tags of a demo document, mirroring what the full-document
+// endpoint returns for the real backend.
+export function demoDocumentTags(
+	id
+) {
+	const doc = Object.values(demoDocuments)
+		.flat()
+		.find((d) => d.id === id);
+	return doc?.tags ?? [];
+}
+
 /**
  * Mimic the chat stream: the same event sequence the real endpoint
  * emits (chat-id, start, text-start, text-deltas, text-end, finish),

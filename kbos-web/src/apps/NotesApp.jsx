@@ -4,9 +4,11 @@
 //
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Label as TagIcon } from '@mui/icons-material';
+
 import { useOS } from '../store/os';
 import { api } from '../api/client';
-import { demoDocumentText } from '../api/demo';
+import { demoDocumentText, demoDocumentTags } from '../api/demo';
 
 /**
  * Notes: view and edit one document of a knowledge base. Saving goes
@@ -31,6 +33,7 @@ export default function NotesApp(
 	const [docId, setDocId] = useState(id);
 	const [text, setText] = useState(null);
 	const [status, setStatus] = useState(null);
+	const [tags, setTags] = useState([]);
 	const [error, setError] = useState(null);
 	const [saving, setSaving] = useState(false);
 	const [dirty, setDirty] = useState(false);
@@ -43,13 +46,20 @@ export default function NotesApp(
 			return;
 		}
 		setError(null);
+		// one call hands back the whole document - verdict, tags,
+		// timestamps and its text
 		const request = demo
-			? Promise.resolve({ text: demoDocumentText(id), status: 'Complete' })
+			? Promise.resolve({
+					text: demoDocumentText(id),
+					status: 'Complete',
+					tags: demoDocumentTags(id),
+				})
 			: api.getDocument(kb, id);
 		request
 			.then((doc) => {
 				setText(doc.text ?? '');
 				setStatus(doc.status ?? null);
+				setTags(doc.tags ?? []);
 				setDirty(false);
 				patchWindow(win.id, { title: `Notes — ${doc.name ?? name}` });
 			})
@@ -128,6 +138,20 @@ export default function NotesApp(
 				<span className={`notes-status ${status === 'Complete' ? 'ok' : 'warn'}`}>
 					{status ?? '…'}
 				</span>
+				{tags.length > 0 && (
+					<span className="notes-tags">
+						{tags.map((tag) => (
+							<span
+								key={tag}
+								className="notes-tag"
+								title={`Tagged ${tag}`}
+							>
+								<TagIcon className="notes-tag-icon" fontSize="small" />
+								{tag}
+							</span>
+						))}
+					</span>
+				)}
 				<span className="notes-toolbar-spacer" />
 				<button
 					className="primary"

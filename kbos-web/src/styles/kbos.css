@@ -1099,6 +1099,34 @@ button {
 .notes-status.ok   { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
 .notes-status.warn { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
 
+/* the document's tags next to its verdict in the toolbar */
+.notes-tags {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.notes-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 11.5px;
+	padding: 2px 9px;
+	border-radius: 999px;
+	background: var(--accent-soft);
+	color: var(--accent);
+	white-space: nowrap;
+}
+
+.notes-tag-icon {
+	width: 12px;
+	height: 12px;
+	flex: none;
+	opacity: 0.8;
+}
+
 .notes-editor {
 	flex: 1;
 	min-height: 0;
