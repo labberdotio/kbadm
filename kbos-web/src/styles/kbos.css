@@ -2011,6 +2011,56 @@ button {
 	color: var(--text-dim);
 }
 
+/* the derive actions (summarize / notes) on a conversation row:
+   they ride in from the right on hover or selection so the list
+   stays clean */
+.messages-item-actions {
+	flex: none;
+	display: flex;
+	gap: 2px;
+	margin-left: auto;
+	opacity: 0;
+	transition: opacity 0.12s ease;
+}
+
+.messages-item:hover .messages-item-actions,
+.messages-item.selected .messages-item-actions {
+	opacity: 1;
+}
+
+.messages-derive {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text-dim);
+	cursor: pointer;
+}
+
+.messages-derive:hover:not(:disabled) {
+	background: rgba(255, 255, 255, 0.12);
+	color: var(--text);
+}
+
+.messages-derive:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.messages-item.selected .messages-derive {
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.messages-item.selected .messages-derive:hover:not(:disabled) {
+	background: rgba(0, 0, 0, 0.25);
+	color: #fff;
+}
+
 .messages-empty {
 	padding: 16px 8px;
 	text-align: center;

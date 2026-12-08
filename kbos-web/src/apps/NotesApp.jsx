@@ -14,6 +14,10 @@ import { api } from '../api/client';
  * through the document lifecycle on the backend - the stored chunks
  * are reconciled against the new text - so an edit never leaves the
  * document and its vectors out of sync.
+ *
+ * Opened with a draft (derived content from a chat, say) instead of
+ * a document it is a compose window: the text is editable from the
+ * start and saving creates the document through the lifecycle.
  */
 export default function NotesApp(
 	{
@@ -25,16 +29,18 @@ export default function NotesApp(
 	const patchWindow = useOS((s) => s.patchWindow);
 
 	const { kb, id, name } = win.props;
+	// the unsaved draft: { title, text, description, tags }
+	const draft = win.props.draft ?? null;
 
 	// a save re-registers the document under a fresh UUID; the current
 	// id is tracked separately so the next save does not hit a stale one
-	const [docId, setDocId] = useState(id);
-	const [text, setText] = useState(null);
-	const [status, setStatus] = useState(null);
-	const [tags, setTags] = useState([]);
+	const [docId, setDocId] = useState(id ?? null);
+	const [text, setText] = useState(draft ? draft.text : null);
+	const [status, setStatus] = useState(draft ? 'Draft' : null);
+	const [tags, setTags] = useState(draft?.tags ?? []);
 	const [error, setError] = useState(null);
 	const [saving, setSaving] = useState(false);
-	const [dirty, setDirty] = useState(false);
+	const [dirty, setDirty] = useState(!!draft);
 	const textareaRef = useRef(null);
 
 	const load = useCallback(() => {
@@ -67,20 +73,36 @@ export default function NotesApp(
 		setSaving(true);
 		try {
 			let res = null;
-			res = await api.saveDocument(kb, docId, text);
-			// follow the fresh UUID the re-registration hands back
-			if( res?.id && res.id !== docId ) {
+			if( docId ) {
+				res = await api.saveDocument(kb, docId, text);
+			} else {
+				// a draft: saving creates the document through the
+				// lifecycle, carrying its provenance and tags
+				res = await api.createDocument(kb, {
+					name: draft.title,
+					description: draft.description,
+					text,
+					tags: draft.tags,
+				});
+			}
+			if( res?.id ) {
+				// follow the fresh UUID (a draft's new document, or
+				// the re-registration's) and the title it names
 				setDocId(res.id);
+				patchWindow(win.id, { title: `Notes — ${res.name ?? draft?.title ?? name}` });
 			}
 			setDirty(false);
 			setStatus('Complete');
-			notify('Document saved', `${name} was re-ingested through the document lifecycle.`);
+			notify(
+				docId || !draft ? 'Document saved' : 'Document created',
+				`${draft?.title ?? name} was ${docId ? 're-ingested' : 'created through the document lifecycle'}.`
+			);
 		} catch( e ) {
 			notify('Save failed', e.message);
 		} finally {
 			setSaving(false);
 		}
-	}, [kb, docId, text, dirty, saving, name, notify]);
+	}, [kb, docId, draft, text, dirty, saving, name, win.id, patchWindow, notify]);
 
 	// Cmd/Ctrl+S saves from inside the textarea.
 	const onKeyDown = (e) => {
@@ -94,7 +116,7 @@ export default function NotesApp(
 		? (text.trim().match(/\S+/g) ?? []).length
 		: 0;
 
-	if( !id ) {
+	if( !id && !draft ) {
 		return (
 			<div className="app notes">
 				<div className="notes-loading">

@@ -6,6 +6,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import Box from '@mui/material/Box';
+import {
+	ChatBubble as ChatBubbleIcon,
+	EditNote as NoteIcon,
+	Summarize as SummarizeIcon,
+} from '@mui/icons-material';
 import { ChatBox } from '@mui/x-chat';
 
 import { useOS } from '../store/os';
@@ -69,6 +74,8 @@ export default function MessagesApp(
 	const kbs = useOS((s) => s.kbs);
 	const settings = useOS((s) => s.settings);
 	const setStoredChatId = useOS((s) => s.setChatId);
+	const openWindow = useOS((s) => s.openWindow);
+	const notify = useOS((s) => s.notify);
 
 	// ||, not ??: an unset defaultKb is an empty string, which ??
 	// would happily keep, leaving Messages without a knowledge base.
@@ -212,6 +219,39 @@ export default function MessagesApp(
 		setThreadKey((k) => k + 1);
 	};
 
+	// the derivation running for one conversation, so its buttons
+	// show progress: { id, kind }
+	const [deriving, setDeriving] = useState(null);
+
+	/**
+	 * Derive content from a stored conversation - a summary recap
+	 * or working notes - and open it in Notes as an editable draft.
+	 * Nothing enters the knowledge base until the user saves the
+	 * draft there; the document it creates carries this
+	 * conversation as its provenance and the "derived" tag.
+	 */
+	const deriveFrom = async (session, kind) => {
+		if( !session || deriving ) return;
+		setDeriving({ id: session.id, kind });
+		try {
+			const draft = await api.deriveChat(kb, session.id, kind);
+			openWindow('notes', {
+				kb,
+				draft: {
+					title: draft.title,
+					text: draft.text,
+					description: `Model-derived ${draft.kind} of chat ${session.id} — ${new Date().toISOString().slice(0, 10)}`,
+					tags: ['derived'],
+				},
+				key: `derive:${session.id}:${kind}:${Date.now()}`,
+			});
+		} catch( e ) {
+			notify('Derivation failed', e.message);
+		} finally {
+			setDeriving(null);
+		}
+	};
+
 	const adapter = useMemo(() => {
 		return createKbAdapter({
 			baseUrl: API_ROOT,
@@ -291,6 +331,32 @@ export default function MessagesApp(
 										<div className="messages-item-meta">
 											{timeLabel(s.lastTs)} · {s.messageCount} msgs
 										</div>
+									</div>
+									<div className="messages-item-actions">
+										<button
+											type="button"
+											className="messages-derive"
+											title="Summarize this conversation into a document draft"
+											disabled={deriving?.id === s.id}
+											onClick={(e) => {
+												e.stopPropagation();
+												deriveFrom(s, 'summary');
+											}}
+										>
+											<SummarizeIcon fontSize="small" />
+										</button>
+										<button
+											type="button"
+											className="messages-derive"
+											title="Turn this conversation into working notes"
+											disabled={deriving?.id === s.id}
+											onClick={(e) => {
+												e.stopPropagation();
+												deriveFrom(s, 'note');
+											}}
+										>
+											<NoteIcon fontSize="small" />
+										</button>
 									</div>
 								</div>
 							))}
