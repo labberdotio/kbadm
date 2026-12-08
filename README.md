@@ -68,7 +68,13 @@ and — as the project matures — MCP endpoints.
     suggestion generation, and logging. Image attachments go to the vision
     model; with `"saveToKb": true` in the request, every image is
     transcribed by a dedicated vision-model call and the transcription is
-    saved to the chat's KB through the full document lifecycle.
+    saved to the chat's KB through the full document lifecycle. Every chunk
+    the retrieval matches is recorded as a citation of the answer it
+    grounds: emitted as a `sources` SSE event, stored in the
+    `chat_message_source` table, readable back through
+    `GET /api/chat/conversations/{id}/sources`, and
+    `GET /api/chat/matches` lists the recent conversations that cited
+    documents.
   - `KbAdminController` — the admin API behind the KBOS desktop:
     `GET /api/kbs` (the configured knowledge bases),
     `GET /api/kbs/{kb}/documents` (registered documents with their
@@ -85,7 +91,9 @@ and — as the project matures — MCP endpoints.
 small operating system, served by the Spring app at `/llm/kbos/`:
 
 - **Desktop** with a menu bar, dock, launcher (`Ctrl+Space`), notifications
-  and a right-click context menu; free-floating, resizable windows.
+  and a right-click context menu; free-floating, resizable windows; and a
+  folder per recent chat that cited documents, opening a Files view of
+  exactly the cited documents.
 - **Files** — knowledge bases as drives, their documents Finder-style with
   their lifecycle status; open, delete, or ask a KB.
 - **Notes** — view and edit a document; saving uses the
@@ -118,6 +126,24 @@ the `chat_message` table on the chat KB's datasource (`JdbcChatMemoryRepository`
 so the history survives restarts and the memory advisor rebuilds the prompt
 context of a resumed chat from the database (windowed to the most recent
 messages).
+
+## Citations
+
+Every answer knows where it came from. A `RecordingVectorStore` wraps the
+retrieval of each request and records every chunk the search matches —
+its document, its position in that document, its score, and an excerpt —
+as a citation of the answer. The citations are emitted to the client as a
+`sources` SSE event (a JSON array) before the stream ends and stored
+alongside the exchange in the `chat_message_source` table, linked to the
+stored assistant message; a restored conversation reads them back through
+`GET /api/chat/conversations/{id}/sources`.
+
+The KBOS chat apps show the citations as chips under the answer — one per
+document, opening it in Notes, with a *show all* action opening a Files
+window listing exactly the cited documents — and the desktop grows a folder
+per recent conversation that cited documents (`GET /api/chat/matches`),
+labelled with the conversation's first question and opening that filtered
+Files view.
 
 ## Document lifecycle
 
