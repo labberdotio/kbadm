@@ -86,6 +86,36 @@ When you change one backend's config shape, mirror it in both `pgvector` and
   `*StoreMetadataImpl`, `*DriverImpl`, `*ConfigLoader`.
 - Errors are signalled with `KBException` in the lib layer.
 
+## Document lifecycle (the intended save path)
+
+Documents and chunks are first-class, tracked entities; the whole point is
+fine-grained access, so retrieval must be restrictable per document, not per
+anonymous chunk. A proper document save fills three tables and is verified:
+
+1. `document_store` row on upload (UUID id, name/path, status `Initial`) —
+   the duplicate check for "have we uploaded this already?".
+2. Text extracted (Tika) and split, chunks embedded into `vector_store` with
+   metadata `source`, `parent_document_id`, `chunk_index`, `total_chunks`.
+3. One `document_chunk` link row per chunk (`document_id` ↔ `vector_id`).
+4. `DocumentValidator` reconciles all three and writes the verdict to
+   `document_store.status`/`reason` (`Initial`/`Incomplete`/`Inconsistent`
+   (repairable by `DocumentRepairer`)/`Failed`/`Complete`). An upload is only
+   complete when all three tables are consistent.
+
+A working reference library lives in `kbzero` on `pgsql02` (`pgvector_db`,
+`public` schema; reach it via `ssh lab` + `psql -h pgsql02.localdomain -U
+postgres -d pgvector_db`) — inspect it before changing document/chunk models.
+
+**Current gap:** the ingest-*write* half of this pipeline is not wired into
+main. `DocumentSynchronizer` only performs the check/validate half (its
+ingest code is commented out), nothing in main stamps the chunk metadata or
+inserts `document_store`/`document_chunk` rows, and `KBService.loadDocuments`
+bypasses all of it with a naive `vectorStore().add()`. The reference write
+path exists in tests: `kbadmlib/src/test/java/io/labber/jdbc/JdbcTest4.java`
+(`checkDocument()` / `insertDocument()`). When building upload/save features,
+promote that logic into the lib rather than adding another path that skips
+the three-table lifecycle.
+
 ## Gotchas and current state
 
 - Large amounts of commented-out code are deliberate work-in-progress

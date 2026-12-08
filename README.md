@@ -16,6 +16,10 @@ and — as the project matures — MCP endpoints.
   of knowledge bases, each mapping a chat/embedding endpoint to a vector store
   in a datasource. Multiple KBs can live side by side in one server (e.g. as
   separate schemas).
+- **Tracked document lifecycle.** Every uploaded document moves through a
+  three-table pipeline (`document_store` → `vector_store` → `document_chunk`)
+  and carries a validation status until it is fully incorporated — see
+  [Document lifecycle](#document-lifecycle) below.
 - **Multiple ingestion paths.** Documents are read with the Spring AI Tika
   reader (PDF and other formats), split with a configurable text splitter,
   embedded, and written to the vector store. The plan is to also derive vectors
@@ -60,6 +64,48 @@ and — as the project matures — MCP endpoints.
     chat over SSE (JSON or form-encoded), wired with an advisor stack:
     re-reading, chat memory, question-answering against the vector store,
     suggestion generation, and logging.
+
+## Document lifecycle
+
+Documents and vector chunks are first-class, tracked entities — not anonymous
+embeddings. This is what the project's fine-grained access goal rests on:
+because every chunk belongs to exactly one document, retrieval can be
+restricted to the documents a user has access rights to, instead of prompts
+poured over every chunk in the store at will.
+
+Each knowledge base's database carries three tables:
+
+| Table | Purpose |
+| --- | --- |
+| `document_store` | One row per document: `id` (UUID), `name`/`description` (title/path), chunk `total`/`chunks`, lifecycle `status` and `reason`, timestamps. The row is created at upload time so the system can tell whether a document has already been uploaded. |
+| `vector_store` | The embedded chunks: `id` (UUID), `content`, `metadata`, `embedding`. Each chunk's metadata carries `source` (document name), `parent_document_id` (the document UUID), `chunk_index`, and `total_chunks`. |
+| `document_chunk` | The link table: one `(document_id, vector_id)` row per chunk, with foreign keys to both tables. |
+
+An upload walks these stages:
+
+1. **Register.** Insert a `document_store` row (status `Initial`) with a UUID
+   and the document's title/path. This is the duplicate check.
+2. **Extract & split.** Read the document (Tika) and split its text with the
+   knowledge base's configured text splitter.
+3. **Vectorize.** Embed each chunk and write it to `vector_store`, stamping
+   the metadata keys above.
+4. **Link.** Insert one `document_chunk` row per chunk.
+5. **Validate.** `DocumentValidator` reconciles the three tables — chunk
+   parents and sources match the document, `total_chunks` agrees, chunk
+   indexes are unique, and the link count matches — and its verdict is
+   recorded in `document_store.status`/`reason`.
+
+An upload is only complete when all three tables are filled out
+consistently; the document's status then reads `Complete`. The lifecycle
+states are `Initial`, `Incomplete`, `Inconsistent` (the repairable state,
+handled by `DocumentRepairer`), `Failed`, and `Complete`.
+
+`kbzero` on `pgsql02` (`pgvector_db`, `public` schema) is a live example of a
+working library: 396 documents, 88,246 chunks, and an exact 1:1
+`document_chunk` ↔ `vector_store` mapping — 393 documents `Complete`, 3
+`Failed` on chunk-total inconsistencies. The database is reachable from the
+lab host (`ssh lab`, then `psql -h pgsql02.localdomain -U postgres
+-d pgvector_db`; credentials in the host's `~/.pgpass`).
 
 ## Configuration
 
