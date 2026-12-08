@@ -27,6 +27,7 @@ const PAGES = [
 				<h4>Start here</h4>
 				<ul>
 					<li>Double-click a drive icon on the desktop, or use the dock at the bottom.</li>
+					<li>Folder icons next to the drives open the documents recent chats cited — the trail from an answer back to its sources.</li>
 					<li><kbd>Ctrl</kbd>+<kbd>Space</kbd> opens the launcher — apps and knowledge bases in one list.</li>
 					<li>Drag windows by their title bar; double-click the title bar to maximise; grab the bottom-right corner to resize.</li>
 					<li>Right-click the desktop for wallpaper and shortcuts.</li>
@@ -150,6 +151,11 @@ const PAGES = [
 				</p>
 				<ul>
 					<li>Each terminal keeps its chat id, so the conversation continues with its stored history.</li>
+					<li>
+						Answers grounded in documents show <em>source
+						chips</em> underneath: click one to open the document,
+						<em>show all</em> to list them all in Files.
+					</li>
 					<li><code>help</code> lists the local commands: apps, open, kbs, use, clear, date, echo, exit.</li>
 					<li><kbd>Ctrl</kbd>+<kbd>C</kbd> stops a generation mid-stream.</li>
 				</ul>
@@ -185,6 +191,11 @@ const PAGES = [
 						conversation per window — ask follow-ups without
 						repeating yourself.
 					</li>
+					<li>
+						The strip under the chat lists the documents the
+						latest answer was grounded in; a chip opens the
+						document, <em>show all</em> opens them in Files.
+					</li>
 				</ul>
 			</>
 		),
@@ -214,6 +225,10 @@ const PAGES = [
 					<li>
 						The title-bar selector picks the KB whose
 						conversations are listed; the newest opens first.
+					</li>
+					<li>
+						A restored thread shows the citations of its latest
+						answer under the chat, like the Agent&rsquo;s.
 					</li>
 				</ul>
 			</>

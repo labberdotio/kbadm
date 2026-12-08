@@ -86,6 +86,20 @@ export const api = {
 		`/api/chat/conversations/${enc(id)}/messages?kb=${enc(kb)}`
 	),
 
+	// GET /api/chat/conversations/{id}/sources?kb= - the document
+	// chunks the conversation's answers were grounded in, each
+	// naming the assistant message it belongs to
+	getChatSources: (kb, id) => json(
+		`/api/chat/conversations/${enc(id)}/sources?kb=${enc(kb)}`
+	),
+
+	// GET /api/chat/matches?limit= - the recent conversations whose
+	// answers cited documents, with their cited documents, for the
+	// desktop's chat-match folders
+	listChatMatches: (limit = 6) => json(
+		`/api/chat/matches?limit=${limit}`
+	),
+
 };
 
 /**

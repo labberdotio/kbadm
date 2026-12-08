@@ -1952,3 +1952,81 @@ button {
 
 .tile-magenta { background: linear-gradient(160deg, #d24fd2, #8e008e); }
 .tile-red     { background: linear-gradient(160deg, #f0665a, #c93a30); }
+
+/* ---------------------------------------------------------------- *
+ * Citations: the chips under an answer naming the documents its
+ * retrieval drew on. One chip per document; clicking opens the
+ * document in Notes, "show all" opens a filtered Files window.
+ * ---------------------------------------------------------------- */
+
+.citations {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+}
+
+.citations-label {
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--text-faint, #8a8a8e);
+	font-size: 10px;
+}
+
+.citation-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 220px;
+	padding: 2px 8px;
+	border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+	border-radius: 10px;
+	background: rgba(255, 255, 255, 0.06);
+	color: inherit;
+	font: inherit;
+	font-size: 11px;
+	cursor: pointer;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.citation-chip:hover {
+	background: rgba(255, 255, 255, 0.12);
+	border-color: var(--accent, #5aa7f0);
+}
+
+.citation-chip-icon {
+	flex: none;
+}
+
+.citation-chip-count {
+	color: var(--text-dim, #9aa0a6);
+}
+
+.citation-all {
+	border: none;
+	background: none;
+	padding: 2px 4px;
+	color: var(--accent, #5aa7f0);
+	font: inherit;
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.citation-all:hover {
+	text-decoration: underline;
+}
+
+/* The strip under the MUI X chat surfaces (Agent, Messages). */
+.agent-citations {
+	flex: none;
+	padding: 4px 12px 8px;
+	border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* The terminal's citation lines under each answer. */
+.term-sources {
+	padding: 2px 0 6px;
+}

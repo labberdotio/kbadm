@@ -13,6 +13,7 @@ import { API_ROOT, api } from '../api/client';
 import { createKbAdapter } from './agentAdapter';
 import TitlebarPortal from '../components/TitlebarPortal';
 import ChatSessionPicker from '../components/ChatSessionPicker';
+import Citations from '../components/Citations';
 
 const MEMBERS = [
 	{ id: 'kbos-user', displayName: 'You', role: 'user' },
@@ -96,6 +97,10 @@ export default function AgentApp(
 	// Bumped when a reply finishes, so the dropdown's list picks up
 	// the conversation that just got stored.
 	const [sessionTick, setSessionTick] = useState(0);
+	// The citations of the latest answer, from the live sources
+	// event or the conversation's /sources endpoint when
+	// restoring; shown in the strip under the chat.
+	const [sources, setSources] = useState(null);
 
 	/**
 	 * Load a stored conversation into the thread: the messages
@@ -106,6 +111,28 @@ export default function AgentApp(
 	const restoreSession = async (kbName, id) => {
 		try {
 			const messages = await api.getChatMessages(kbName, id);
+			// the last assistant message's citations, so the strip
+			// under the chat matches the answer shown on top
+			try {
+				const sources = await api.getChatSources(kbName, id);
+				const byMessage = new Map();
+				for( const s of sources ?? [] ) {
+					if( !s.messageId ) continue;
+					if( !byMessage.has(s.messageId) ) {
+						byMessage.set(s.messageId, []);
+					}
+					byMessage.get(s.messageId).push(s);
+				}
+				let cited = null;
+				for( const m of messages ) {
+					if( m.role !== 'user' && byMessage.has(m.id) ) {
+						cited = byMessage.get(m.id);
+					}
+				}
+				setSources(cited);
+			} catch {
+				setSources(null);
+			}
 			setHistory(
 				messages.map((m, i) => ({
 					id: `restored-${i}`,
@@ -135,6 +162,7 @@ export default function AgentApp(
 			restoreSession(kb, id);
 		} else {
 			setHistory(null);
+			setSources(null);
 			setThreadKey((k) => k + 1);
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -153,31 +181,43 @@ export default function AgentApp(
 			setChatId(null);
 			clearChatId(kb);
 			setHistory([]);
+			setSources(null);
 			setThreadKey((k) => k + 1);
 		}
 	};
 
-	const adapter = useMemo(
-		() => 
-			createKbAdapter({
-				baseUrl: API_ROOT,
-				getKb: () => kbRef.current,
-				// this window's current chat, via the ref: the
-				// adapter is built once and must not follow other
-				// windows' session switches in the store
-				getChatId: () => chatIdRef.current,
-				// a new chat id from the server becomes this
-				// window's chat and the kb's resumed chat
-				setChatId: (name, uuid) => {
-					setStoredChatId(name, uuid);
-					if( name === kbRef.current ) setChatId(uuid);
-				},
-				// the exchange is stored when the stream ends; refresh
-				// the session dropdown's conversation list then
-				onFinish: () => setSessionTick((t) => t + 1),
-			}),
+	const adapter = useMemo(() => {
+		const base = createKbAdapter({
+			baseUrl: API_ROOT,
+			getKb: () => kbRef.current,
+			// this window's current chat, via the ref: the
+			// adapter is built once and must not follow other
+			// windows' session switches in the store
+			getChatId: () => chatIdRef.current,
+			// a new chat id from the server becomes this
+			// window's chat and the kb's resumed chat
+			setChatId: (name, uuid) => {
+				setStoredChatId(name, uuid);
+				if( name === kbRef.current ) setChatId(uuid);
+			},
+			// the exchange is stored when the stream ends; refresh
+			// the session dropdown's conversation list then
+			onFinish: () => setSessionTick((t) => t + 1),
+			// the retrieval's citations replace the strip's
+			// as the answer streams in
+			onSources: (list) => setSources(list),
+		});
+		// each new question clears the strip until its own
+		// sources event arrives
+		return {
+			...base,
+			sendMessage: async (args) => {
+				setSources(null);
+				return base.sendMessage(args);
+			},
+		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[setStoredChatId]
+	}, [setStoredChatId]
 	);
 
 	// The KB chooser rides in the window's title bar; the title bar
@@ -224,6 +264,11 @@ export default function AgentApp(
 						}}
 						sx={{ flex: 1, minHeight: 0 }}
 					/>
+					{sources?.length > 0 && (
+						<div className="agent-citations">
+							<Citations sources={sources} kb={kb} />
+						</div>
+					)}
 				</Box>
 			</div>
 		</ThemeProvider>

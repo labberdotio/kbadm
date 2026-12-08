@@ -42,6 +42,8 @@ function formatDate(
 /**
  * Files: knowledge bases as drives in the sidebar, their documents in
  * a Finder-style grid. Double-click a document to open it in Notes.
+ * Opened with a documentIds list it becomes a citation view: only the
+ * cited documents of the knowledge base are shown.
  */
 export default function FilesApp(
 	{
@@ -55,6 +57,13 @@ export default function FilesApp(
 	const patchWindow = useOS((s) => s.patchWindow);
 
 	const [kb, setKb] = useState(win.props.kb ?? kbs[0]?.name ?? null);
+	// Citation view: only these document ids are listed; picking
+	// another knowledge base in the sidebar drops the filter.
+	const [documentIds, setDocumentIds] = useState(
+		Array.isArray(win.props.documentIds) && win.props.documentIds.length > 0
+			? win.props.documentIds
+			: null
+	);
 	const [docs, setDocs] = useState(null);
 	const [error, setError] = useState(null);
 	const [selected, setSelected] = useState(null);
@@ -69,15 +78,24 @@ export default function FilesApp(
 		setError(null);
 		api.listDocuments(kb)
 			.then((list) => {
-				setDocs(list ?? []);
-				patchWindow(win.id, { title: `Files — ${kb}` });
+				const all = list ?? [];
+				setDocs(
+					documentIds
+						? all.filter((d) => documentIds.includes(d.id))
+						: all
+				);
+				patchWindow(win.id, {
+					title: documentIds
+						? `Files — ${kb} · cited`
+						: `Files — ${kb}`,
+				});
 			})
 			.catch((e) => {
 				setDocs([]);
 				setError(e.message);
 			})
 			.finally(() => setLoading(false));
-	}, [kb, win.id, patchWindow]);
+	}, [kb, documentIds, win.id, patchWindow]);
 
 	useEffect(load, [load]);
 
@@ -160,6 +178,9 @@ export default function FilesApp(
 						onClick={() => {
 							setKb(k.name);
 							setSelected(null);
+							// switching knowledge bases leaves citation
+							// view behind: its ids belong to the old kb
+							setDocumentIds(null);
 						}}
 					>
 						<StorageIcon className="files-kb-icon" fontSize="small" />
@@ -195,7 +216,11 @@ export default function FilesApp(
 					)}
 					{!error && docs?.length === 0 && (
 						<div className="files-empty">
-							{kb ? `${kb} has no documents yet.` : 'Pick a knowledge base.'}
+							{documentIds
+								? 'None of the cited documents are listed any more.'
+								: kb
+									? `${kb} has no documents yet.`
+									: 'Pick a knowledge base.'}
 						</div>
 					)}
 					{docs?.map((doc) => (
