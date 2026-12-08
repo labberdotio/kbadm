@@ -190,6 +190,36 @@ const PAGES = [
 		),
 	},
 	{
+		id: 'messages',
+		label: 'Messages',
+		title: 'The Messages app',
+		body: (
+			<>
+				<p>
+					Messages is the browser for the knowledge base&rsquo;s
+					stored conversations, macOS Messages-style: the list
+					of sessions in a sidebar on the left, the picked
+					thread in the chat window.
+				</p>
+				<ul>
+					<li>
+						Pick a conversation to restore its stored history -
+						including the model&rsquo;s reasoning blocks - and
+						send to continue it.
+					</li>
+					<li>
+						<strong>+ New chat</strong> starts an empty thread;
+						the first message gets a fresh conversation.
+					</li>
+					<li>
+						The title-bar selector picks the KB whose
+						conversations are listed; the newest opens first.
+					</li>
+				</ul>
+			</>
+		),
+	},
+	{
 		id: 'calendar',
 		label: 'Calendar',
 		title: 'The Calendar app',
