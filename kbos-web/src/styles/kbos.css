@@ -1334,6 +1334,17 @@ button {
 	font-family: var(--mono);
 }
 
+/* and the same 16px the Terminal uses — Ubuntu Mono runs small at
+   a given px size; the message content slot carries the theme's
+   body2 (14px), the textarea its own */
+
+.app.agent [class*="MuiChatMessage-content"],
+.app.agent [class*="MuiChatMessage-bubble"],
+.app.agent [class*="MuiChatMessage-reasoningContent"],
+.app.agent [class*="MuiChatComposer-textArea"] {
+	font-size: 16px;
+}
+
 .agent .MuiChatMessage-root {
 	background: transparent;
 }
