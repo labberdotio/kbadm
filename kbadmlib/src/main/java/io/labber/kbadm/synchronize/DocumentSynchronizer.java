@@ -225,7 +225,6 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		}
 
 		String document = file.getName();
-		String documentId = UUID.randomUUID().toString();
 
 		if( file.length() == 0 ) {
 			// An empty file has no text to embed; like a document
@@ -234,33 +233,80 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 			return;
 		}
 
-		// Extract the text with Tika and split it into chunks.
+		// Extract the text with Tika.
 		List<org.springframework.ai.document.Document> documents = new TikaDocumentReader(
 			new FileSystemResource(file)
 		).get();
 
-		List<org.springframework.ai.document.Document> splitDocuments = new ArrayList<org.springframework.ai.document.Document>();
-
-		if( (documents != null) && (documents.size() > 0) ) {
-			TextSplitter textSplitter = new TokenTextSplitter();
-			if( this.chunkSize > 0 ) {
-				textSplitter = TokenTextSplitter.builder()
-					.withChunkSize(this.chunkSize)
-					.withMinChunkSizeChars(this.minChunkSizeChars)
-					.withMinChunkLengthToEmbed(this.minChunkLengthToEmbed)
-					.withMaxNumChunks(this.maxNumChunks)
-					.withKeepSeparator(this.keepSeparator)
-					.build();
+		StringBuilder text = new StringBuilder();
+		if( documents != null ) {
+			for( org.springframework.ai.document.Document largeDocument : documents ) {
+				if( largeDocument == null || (largeDocument.getText() == null) ) {
+					continue;
+				}
+				if( text.length() > 0 ) {
+					text.append("\n\n");
+				}
+				text.append(
+					largeDocument.getText()
+				);
 			}
-			splitDocuments.addAll(
-				textSplitter.apply(documents)
-			);
 		}
 
-		if( splitDocuments.isEmpty() ) {
+		this.ingestText(document, text.toString());
+
+	}
+
+	/**
+	 * Ingest text into the vector store: split it into chunks, stamp
+	 * every chunk with the source/parent_document_id/chunk_index/
+	 * total_chunks metadata the document lifecycle expects, and
+	 * embed the chunks through the driver's vector store. The
+	 * document row and the chunk links are registered afterwards by
+	 * synchronizeDocument(); this method only writes the vector rows.
+	 *
+	 * @param document the document name, which doubles as the source
+	 * @param text the document text
+	 * @throws KBException
+	 */
+	public void ingestText(
+		String document, 
+		String text
+	) throws KBException {
+
+		if( document == null ) {
+			throw new KBException("Document does not exist.");
+		}
+
+		if( (text == null) || (text.trim().isEmpty()) ) {
 			// No text to embed; the document stays unregistered until
 			// its chunks exist in the vector store.
 			System.out.println(" Document " + document + " has no text, skip ingest");
+			return;
+		}
+
+		String documentId = UUID.randomUUID().toString();
+
+		// Split the text into chunks.
+		TextSplitter textSplitter = new TokenTextSplitter();
+		if( this.chunkSize > 0 ) {
+			textSplitter = TokenTextSplitter.builder()
+				.withChunkSize(this.chunkSize)
+				.withMinChunkSizeChars(this.minChunkSizeChars)
+				.withMinChunkLengthToEmbed(this.minChunkLengthToEmbed)
+				.withMaxNumChunks(this.maxNumChunks)
+				.withKeepSeparator(this.keepSeparator)
+				.build();
+		}
+
+		List<org.springframework.ai.document.Document> splitDocuments = textSplitter.apply(
+			List.of(
+				new org.springframework.ai.document.Document(text)
+			)
+		);
+
+		if( splitDocuments.isEmpty() ) {
+			System.out.println(" Document " + document + " has no chunks, skip ingest");
 			return;
 		}
 
@@ -277,6 +323,45 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 
 		// Embed the chunks through the driver's vector store.
 		this.getDriver().vectorStore().add(splitDocuments);
+
+	}
+
+	/**
+	 * Synchronize a text document into the store: when the document
+	 * is not yet registered, ingest the text (split, stamp metadata,
+	 * embed), then validate its chunks and register the document row
+	 * with its chunk links, like synchronize(File) does for files.
+	 * Returns the validated document with its status/reason verdict.
+	 *
+	 * @param document the document name, which doubles as the source
+	 * @param text the document text
+	 * @return
+	 * @throws KBException
+	 */
+	public Document synchronizeText(
+		String document, 
+		String text
+	) throws KBException {
+
+		if( document == null ) {
+			throw new KBException("Document does not exist.");
+		}
+
+		// Ingest the text when the document is not yet registered in
+		// the document store; re-uploads skip the ingest until
+		// repair-on-reupload lands.
+		Collection<Document> documents = this.getDriver().getDocuments(document);
+		if( (documents == null) || (documents.size() == 0) ) {
+			this.ingestText(document, text);
+		}
+
+		// Validate the document's chunks against the vector store and
+		// register the document, with its chunk links, when it is not
+		// yet in the document store.
+		Document cdocument = this.synchronizeDocument(document);
+		System.out.println(" Chunk check for document: " + document + ": " + cdocument.getStatus().toString() + ", " + cdocument.getReason().toString());
+
+		return cdocument;
 
 	}
 
