@@ -4,6 +4,7 @@
 //
 
 import { useCallback, useEffect, useState } from 'react';
+import { Storage as StorageIcon } from '@mui/icons-material';
 import { useOS } from '../store/os';
 import { api } from '../api/client';
 import { demoDocuments } from '../api/demo';
@@ -192,7 +193,7 @@ export default function FilesApp(
 							setDocumentIds(null);
 						}}
 					>
-						<span className="files-kb-icon">🗄</span>
+						<StorageIcon className="files-kb-icon" fontSize="small" />
 						<span className="files-kb-name">{k.name}</span>
 					</button>
 				))}

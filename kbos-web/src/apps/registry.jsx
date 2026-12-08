@@ -3,6 +3,19 @@
 // All rights reserved.
 //
 
+import {
+	AutoStories as AutoStoriesIcon,
+	CalendarMonth as CalendarMonthIcon,
+	ChatBubble as ChatBubbleIcon,
+	Code as CodeIcon,
+	EditNote as EditNoteIcon,
+	Folder as FolderIcon,
+	Keyboard as KeyboardIcon,
+	Settings as SettingsIcon,
+	SmartToy as SmartToyIcon,
+	Terminal as TerminalIcon,
+} from '@mui/icons-material';
+
 import FilesApp from './FilesApp';
 import NotesApp from './NotesApp';
 import EditorApp from './EditorApp';
@@ -34,13 +47,13 @@ export const APPS = {
 
 	files: {
 		label: 'Files',
-		icon: { glyph: '🗂', tone: 'charcoal' },
+		icon: { glyph: <FolderIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: FilesApp,
 	},
 
 	notes: {
 		label: 'Notes',
-		icon: { glyph: '📝', tone: 'charcoal' },
+		icon: { glyph: <EditNoteIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: NotesApp,
 	},
 
@@ -48,7 +61,7 @@ export const APPS = {
 	// it here stays cheap
 	editor: {
 		label: 'Editor',
-		icon: { glyph: <span className="glyph-mono">{'{ }'}</span>, tone: 'charcoal' },
+		icon: { glyph: <CodeIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: EditorApp,
 	},
 
@@ -56,43 +69,43 @@ export const APPS = {
 	// app, Monaco and the bindings are only fetched on first open
 	vmax: {
 		label: 'Vmax',
-		icon: { glyph: <span className="glyph-mono">:w</span>, tone: 'charcoal' },
+		icon: { glyph: <KeyboardIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: VmaxApp,
 	},
 
 	terminal: {
 		label: 'Terminal',
-		icon: { glyph: <span className="glyph-mono">❯_</span>, tone: 'charcoal' },
+		icon: { glyph: <TerminalIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: TerminalApp,
 	},
 
 	agent: {
 		label: 'Agent',
-		icon: { glyph: <span className="glyph-mono">✦</span>, tone: 'charcoal' },
+		icon: { glyph: <SmartToyIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: AgentApp,
 	},
 
 	messages: {
 		label: 'Messages',
-		icon: { glyph: '💬', tone: 'charcoal' },
+		icon: { glyph: <ChatBubbleIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: MessagesApp,
 	},
 
 	calendar: {
 		label: 'Calendar',
-		icon: { glyph: '📅', tone: 'charcoal' },
+		icon: { glyph: <CalendarMonthIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: CalendarApp,
 	},
 
 	settings: {
 		label: 'Settings',
-		icon: { glyph: '⚙️', tone: 'charcoal' },
+		icon: { glyph: <SettingsIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: SettingsApp,
 	},
 
 	guide: {
 		label: 'Guide',
-		icon: { glyph: '📖', tone: 'charcoal' },
+		icon: { glyph: <AutoStoriesIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: GuideApp,
 	},
 

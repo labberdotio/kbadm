@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import Box from '@mui/material/Box';
+import { ChatBubble as ChatBubbleIcon } from '@mui/icons-material';
 import { ChatBox } from '@mui/x-chat';
 
 import { useOS } from '../store/os';
@@ -287,7 +288,9 @@ export default function MessagesApp(
 									className={`messages-item${s.id === selectedId ? ' selected' : ''}`}
 									onClick={() => selectSession(s.id)}
 								>
-									<div className="messages-avatar">💬</div>
+									<div className="messages-avatar">
+										<ChatBubbleIcon fontSize="small" />
+									</div>
 									<div className="messages-item-body">
 										<div className="messages-item-title">
 											{s.preview?.trim() || `chat ${s.id.slice(0, 8)}…`}

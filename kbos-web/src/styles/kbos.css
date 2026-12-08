@@ -327,6 +327,7 @@ button {
 	   off-center in the tile. A line box of exactly 1em hugs the
 	   glyph so the flex centering centers what is actually painted. */
 	line-height: 1;
+	color: #fff;
 	border-radius: 22%;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 	flex: none;
@@ -336,13 +337,6 @@ button {
 .icon-dock    { width: 36px; height: 36px; font-size: 25px; }
 .icon-title   { width: 16px; height: 16px; font-size: 11px; border-radius: 4px; box-shadow: none; }
 .icon-small   { width: 22px; height: 22px; font-size: 14px; }
-
-.glyph-mono {
-	font-family: var(--mono);
-	font-size: 0.72em;
-	font-weight: 700;
-	color: #fff;
-}
 
 .tile-charcoal { background: linear-gradient(160deg, #3f3f42, #232326); }
 .tile-blue   { background: linear-gradient(160deg, #5aa7f0, #2f6fd0); }
@@ -726,7 +720,9 @@ button {
 }
 
 .files-kb-icon {
-	font-size: 15px;
+	width: 15px;
+	height: 15px;
+	flex: none;
 }
 
 .files-kb-name {
@@ -1679,6 +1675,7 @@ button {
 	justify-content: center;
 	border-radius: 50%;
 	background: #2e2f31;
+	color: var(--text);
 	font-size: 16px;
 	line-height: 1;
 }

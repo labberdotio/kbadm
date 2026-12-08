@@ -4,6 +4,10 @@
 //
 
 import { useEffect, useState } from 'react';
+import {
+	Folder as FolderIcon,
+	Storage as StorageIcon,
+} from '@mui/icons-material';
 import { useOS, focusedWindow } from '../store/os';
 import { api } from '../api/client';
 import { APPS, APP_ORDER, WALLPAPERS } from '../apps/registry';
@@ -314,7 +318,7 @@ export default function Desktop() {
 							showIconMenu(e, { kind: 'kb', id: kb.name })
 						}
 					>
-						<IconTile icon={{ glyph: '🗄', tone: 'drive' }} size="desktop" />
+						<IconTile icon={{ glyph: <StorageIcon fontSize="inherit" />, tone: 'drive' }} size="desktop" />
 						<span className="desktop-icon-label">{kb.name}</span>
 					</div>
 				))}
@@ -334,7 +338,7 @@ export default function Desktop() {
 							showIconMenu(e, { kind: 'chat', match: m })
 						}
 					>
-						<IconTile icon={{ glyph: '📁', tone: 'amber' }} size="desktop" />
+						<IconTile icon={{ glyph: <FolderIcon fontSize="inherit" />, tone: 'amber' }} size="desktop" />
 						<span className="desktop-icon-label">{matchLabel(m.preview)}</span>
 					</div>
 				))}

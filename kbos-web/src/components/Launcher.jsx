@@ -4,6 +4,7 @@
 //
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Storage as StorageIcon } from '@mui/icons-material';
 import { useOS } from '../store/os';
 import { APPS, APP_ORDER } from '../apps/registry';
 import IconTile from './IconTile';
@@ -47,7 +48,7 @@ export default function Launcher() {
 				id: kb.name,
 				label: kb.name,
 				hint: `Knowledge base · ${kb.vectorstore ?? ''}`,
-				icon: { glyph: '🗄', tone: 'drive' },
+				icon: { glyph: <StorageIcon fontSize="inherit" />, tone: 'drive' },
 			})),
 		];
 		if( !q ) {
