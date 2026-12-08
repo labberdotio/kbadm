@@ -329,6 +329,14 @@ public class ChatService {
 		protected StringBuilder reasoningAll = new StringBuilder();
 		protected StringBuilder textAll = new StringBuilder();
 
+		// The document chunks the retrieval matched for this request,
+		// recorded by the RecordingVectorStore as the RAG advisor
+		// searches; emitted to the client as the sources event and
+		// stored alongside the answer. Synchronized because the
+		// advisor's search may run on another thread than the one
+		// reading the list when the stream ends.
+		protected List<ChatSource> sources = java.util.Collections.synchronizedList(new ArrayList<ChatSource>());
+
 	}
 
 	/**
@@ -427,12 +435,23 @@ public class ChatService {
 				null
 			);
 
-			repository.append(
+			String assistantId = repository.append(
 				conversationId, 
 				"assistant", 
 				state.textAll.toString(), 
 				(state.reasoningAll.length() > 0) ? state.reasoningAll.toString() : null
 			);
+
+			// The chunks the answer was grounded in become citations
+			// of the assistant message, so the chat apps can show
+			// which documents - and which parts of them - it drew on.
+			if( assistantId != null && !state.sources.isEmpty() ) {
+				repository.saveSources(
+					conversationId, 
+					assistantId, 
+					state.sources
+				);
+			}
 
 		} catch( Exception e ) {
 			System.out.println(" Failed to save chat history: " + e.getMessage());
@@ -507,7 +526,28 @@ public class ChatService {
 			return List.of();
 		}
 		state.finished = true;
-		return List.of(
+		List<ServerSentEvent<ChatTypeResponse>> events = new ArrayList<ServerSentEvent<ChatTypeResponse>>();
+		// The retrieval's matches go to the client before the stream
+		// ends, so the chat apps can show which documents - and which
+		// parts of them - the answer drew on. The event carries the
+		// citations as a JSON array in the response's content.
+		if( !state.sources.isEmpty() ) {
+			events.add(
+				ServerSentEvent.<ChatTypeResponse>builder()
+					.id("message")
+					.event("sources")
+					.data(
+						new ChatTypeResponse(
+							"message", 
+							"sources-1", 
+							"sources", 
+							sourcesJson(state.sources)
+						)
+					)
+					.build()
+			);
+		}
+		events.add(
 			ServerSentEvent.<ChatTypeResponse>builder()
 				.id("message")
 				.event("text-end")
@@ -519,7 +559,9 @@ public class ChatService {
 						null
 					)
 				)
-				.build(), 
+				.build()
+		);
+		events.add(
 			ServerSentEvent.<ChatTypeResponse>builder()
 				.id("message")
 				.event("finish")
@@ -533,7 +575,33 @@ public class ChatService {
 				)
 				.build()
 		);
+		return events;
 	}
+
+	/**
+	 * Serialize the retrieved chunks for the sources event: a JSON
+	 * array of the citations. A serialization failure yields an
+	 * empty array - the citations are a breadcrumb and never worth
+	 * breaking the stream over.
+	 *
+	 * @param sources the retrieved chunks
+	 * @return the JSON array as a string
+	 */
+	protected String sourcesJson(
+		List<ChatSource> sources
+	) {
+		try {
+			return SOURCES_MAPPER.writeValueAsString(sources);
+		} catch( Exception e ) {
+			return "[]";
+		}
+	}
+
+	// The sources event's payload mapper; a plain instance, as the
+	// citations are simple records and the stream must not depend on
+	// the application context's mapper being configured.
+	protected static final com.fasterxml.jackson.databind.ObjectMapper SOURCES_MAPPER =
+		new com.fasterxml.jackson.databind.ObjectMapper();
 
 	/**
 	 * 
@@ -1071,7 +1139,7 @@ public class ChatService {
 
 				if( media.isEmpty() ) {
 					spec = spec.advisors(
-						this.vectorStoreAdvisorFor(targetKb), 
+						this.vectorStoreAdvisorFor(targetKb, state.sources), 
 						this.chatMemoryAdvisorFor(targetKb), 
 						new ReReadingAdvisor().withOrder(RE2_ADVISOR_ORDER), 
 						new SuggestionGeneratingAdvisor2().withOrder(SUGG_ADVISOR_ORDER), 
@@ -1292,6 +1360,113 @@ public class ChatService {
 		} catch( Exception e ) {
 			return null;
 		}
+	}
+
+	/**
+	 * The RAG (vector store) advisor of a knowledge base whose
+	 * retrieval is recorded: every chunk the search matches is
+	 * added to the sink, which the request stores as the answer's
+	 * citations and emits as the sources event. Built per request -
+	 * the sink is per request, so the cached advisor cannot serve
+	 * it.
+	 *
+	 * @param kb the knowledge base name
+	 * @param sink the list the retrieved chunks are recorded into
+	 * @return
+	 */
+	public QuestionAnswerAdvisor vectorStoreAdvisorFor(
+		String kb,
+		List<ChatSource> sink
+	) {
+		try {
+			VectorStore vectorStore = this.kb.equals(kb)
+				? this.vectorStore()
+				: this.driverFor(kb).vectorStore();
+			if( vectorStore == null ) {
+				return null;
+			}
+			return QuestionAnswerAdvisor.builder(
+				new RecordingVectorStore(
+					vectorStore,
+					this.queryPrefixFor(kb),
+					sink
+				)
+			)
+			.searchRequest(
+				SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
+			)
+			.order(KB_ADVISOR_ORDER)
+			.build();
+		} catch( Exception e ) {
+			return null;
+		}
+	}
+
+	/**
+	 * The document chunks the conversation's answers were grounded
+	 * in, oldest first, for showing a restored conversation's
+	 * citations. An invalid conversation id and a backend without a
+	 * JDBC datasource both yield an empty list.
+	 *
+	 * @param kb the knowledge base name, possibly null
+	 * @param conversationId the chat UUID
+	 * @return
+	 */
+	public List<ChatSource> sourcesFor(
+		String kb,
+		String conversationId
+	) {
+		try {
+			UUID.fromString(conversationId);
+		} catch( IllegalArgumentException e ) {
+			return List.of();
+		}
+		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(
+			this.resolveKb(kb)
+		);
+		if( repository == null ) {
+			return List.of();
+		}
+		return repository.sourcesFor(conversationId);
+	}
+
+	/**
+	 * The most recent conversations across all configured knowledge
+	 * bases whose answers cited documents, newest first: the desktop
+	 * turns each into a folder icon listing the cited documents. A
+	 * knowledge base without a JDBC datasource contributes nothing.
+	 *
+	 * @param limit how many conversations to return at most
+	 * @return
+	 */
+	public List<ChatMatch> matches(
+		int limit
+	) {
+		List<ChatMatch> all = new ArrayList<ChatMatch>();
+		try {
+			Config config = this.configLoader.loadConfig();
+			for( KnowledgebaseConfig knowledgebase : config.getKnowledgebases() ) {
+				String name = knowledgebase.getName();
+				if( name == null ) {
+					continue;
+				}
+				JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(name);
+				if( repository == null ) {
+					continue;
+				}
+				all.addAll(repository.recentMatches(name, limit));
+			}
+		} catch( Exception e ) {
+			// an unreadable config simply yields fewer folders
+		}
+		// The ISO timestamps sort lexicographically, which is
+		// chronological order.
+		all.sort((a, b) -> {
+			String left = (a.lastTs() == null) ? "" : a.lastTs();
+			String right = (b.lastTs() == null) ? "" : b.lastTs();
+			return right.compareTo(left);
+		});
+		return (all.size() <= limit) ? all : all.subList(0, limit);
 	}
 
 	/**
