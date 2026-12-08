@@ -1320,8 +1320,34 @@ button {
 	background: transparent;
 }
 
+/* Ubuntu Mono throughout, like the Terminal; the message roots and
+   the composer's text area carry the theme's font on emotion rules,
+   so the overrides need the .app.agent specificity to win. Textareas
+   do not inherit font-family, hence the explicit slots. */
+
+.app.agent .MuiChatMessage-root,
+.app.agent [class*="MuiChatMessage-reasoningSummary"],
+.app.agent [class*="MuiChatMessage-reasoningContent"],
+.app.agent [class*="MuiChatComposer-textArea"],
+.app.agent [class*="MuiChatComposer-toolbar"],
+.app.agent [class*="MuiChatSuggestions-root"] {
+	font-family: var(--mono);
+}
+
 .agent .MuiChatMessage-root {
 	background: transparent;
+}
+
+/* the compact variant reserves an avatar column (size variable +
+   gap + inline padding) next to every message; with the avatar and
+   author label hidden that is pure indent, so collapse it and let
+   the text start near the column edge like the TUI */
+
+.app.agent .MuiChatMessage-root {
+	--MuiChatMessage-avatarSize: 0px;
+	column-gap: 0;
+	padding-left: 6px;
+	padding-right: 6px;
 }
 
 /* attribute selectors, not the readable class names: emotion puts
