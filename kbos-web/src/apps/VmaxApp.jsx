@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOS } from '../store/os';
 import { api } from '../api/client';
 import { demoDocumentText, demoDocuments } from '../api/demo';
+import TitlebarPortal from '../components/TitlebarPortal';
 
 /**
  * Vmax: a vi/vim clone. It is the Monaco editor from VS Code with
@@ -15,7 +16,8 @@ import { demoDocumentText, demoDocuments } from '../api/demo';
  * line, the cmdline for :commands, and the same document lifecycle
  * as Notes and the Editor app — :w and Ctrl/Cmd+S both save through
  * the backend, so an edit never leaves the document and its vectors
- * out of sync.
+ * out of sync. The KB and document pickers live in the window's
+ * title bar (through a portal), so the body is all editor.
  */
 export default function VmaxApp(
 	{
@@ -56,7 +58,6 @@ export default function VmaxApp(
 	const skipOpenRef = useRef(false);
 	const [docs, setDocs] = useState(null);
 	const [docName, setDocName] = useState(propName ?? '');
-	const [status, setStatus] = useState(null);
 	const [dirty, setDirty] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState(null);
@@ -177,16 +178,24 @@ export default function VmaxApp(
 		request
 			.then((res) => {
 				const text = res.text ?? '';
+				// the model registry is keyed by URI, and another
+				// window (Editor and Vmax share the registry) can
+				// have the same document open; give a duplicate a
+				// unique fragment, keeping the extension so Monaco
+				// still picks the language from the file name
+				let uri = monaco.Uri.file(name ?? doc.name ?? 'document.txt');
+				if( monaco.editor.getModel(uri) ) {
+					uri = uri.with({ fragment: `win-${win.id}` });
+				}
 				const model = monaco.editor.createModel(
 					text,
 					undefined,
-					monaco.Uri.file(name ?? doc.name ?? 'document.txt')
+					uri
 				);
 				editorRef.current.setModel(model);
 				modelRef.current = model;
 				dirtyRef.current = false;
 				setDirty(false);
-				setStatus(res.status ?? null);
 				patchWindow(win.id, { title: `Vmax — ${name ?? doc.name ?? doc.id}` });
 			})
 			.catch((e) => setError(e.message));
@@ -231,7 +240,6 @@ export default function VmaxApp(
 			}
 			dirtyRef.current = false;
 			setDirty(false);
-			setStatus('Complete');
 			notify('Document saved', `${docName} was re-ingested through the document lifecycle.`);
 		} catch( e ) {
 			notify('Save failed', e.message);
@@ -261,49 +269,53 @@ export default function VmaxApp(
 	const text = modelRef.current?.getValue() ?? '';
 	const words = (text.trim().match(/\S+/g) ?? []).length;
 
+	// The KB and document pickers ride in the window's title bar; the
+	// Save button only appears while there is something to save, since
+	// the status line already reports the vim mode and the footer the
+	// saved state. The title bar is draggable, so the controls swallow
+	// pointer and double-click.
+	const stop = (e) => e.stopPropagation();
+
 	return (
 		<div className="app vmax">
-			<div className="editor-toolbar">
-				<select
-					className="editor-kb"
-					value={kb}
-					onChange={(e) => {
-						setKb(e.target.value);
-						setDocId('');
-						setDocName('');
-					}}
-				>
-					{kbs.map((k) => (
-						<option key={k.name} value={k.name}>{k.name}</option>
-					))}
-				</select>
-				<select
-					className="editor-doc"
-					value={docId}
-					onChange={(e) => setDocId(e.target.value)}
-					disabled={!docs}
-				>
-					<option value="">
-						{docs ? `${docs.length} documents` : 'loading…'}
-					</option>
-					{(docs ?? []).map((d) => (
-						<option key={d.id} value={d.id}>{d.name}</option>
-					))}
-				</select>
-				{status && (
-					<span className={`notes-status ${status === 'Complete' ? 'ok' : 'warn'}`}>
-						{status}
-					</span>
-				)}
-				<span className="notes-toolbar-spacer" />
-				<button
-					className="primary"
-					disabled={!dirty || saving || !docId}
-					onClick={save}
-				>
-					{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}
-				</button>
-			</div>
+			<TitlebarPortal winId={win.id}>
+				<div className="titlebar-controls" onPointerDown={stop} onDoubleClick={stop}>
+					<select
+						className="editor-kb"
+						value={kb}
+						onChange={(e) => {
+							setKb(e.target.value);
+							setDocId('');
+							setDocName('');
+						}}
+					>
+						{kbs.map((k) => (
+							<option key={k.name} value={k.name}>{k.name}</option>
+						))}
+					</select>
+					<select
+						className="editor-doc"
+						value={docId}
+						onChange={(e) => setDocId(e.target.value)}
+						disabled={!docs}
+					>
+						<option value="">
+							{docs ? `${docs.length} documents` : 'loading…'}
+						</option>
+						{(docs ?? []).map((d) => (
+							<option key={d.id} value={d.id}>{d.name}</option>
+						))}
+					</select>
+					{(dirty || saving) && (
+						<button
+							disabled={saving || !dirty}
+							onClick={save}
+						>
+							{saving ? 'Saving…' : 'Save'}
+						</button>
+					)}
+				</div>
+			</TitlebarPortal>
 			{loadError ? (
 				<div className="notes-error">Vmax failed to load: {loadError}</div>
 			) : error ? (

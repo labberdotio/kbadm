@@ -98,6 +98,9 @@ export default function WindowFrame(
 			>
 				<IconTile icon={def.icon} size="title" />
 				<span className="title">{win.title || def.label}</span>
+				{/* an app can portal its own controls in here - the
+				    editors put their KB and document pickers here */}
+				<span className="titlebar-slot" data-slot={win.id} />
 				<span className="traffic">
 					<button
 						className="traffic-btn min"
