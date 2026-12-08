@@ -292,12 +292,6 @@ button {
 	display: none;
 }
 
-.desktop-divider {
-	height: 1px;
-	margin: 6px 8px;
-	background: rgba(255, 255, 255, 0.14);
-}
-
 .desktop-icon {
 	display: flex;
 	flex-direction: column;
