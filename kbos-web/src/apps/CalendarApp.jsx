@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useOS } from '../store/os';
 import { api } from '../api/client';
 import { demoDocuments } from '../api/demo';
+import TitlebarPortal from '../components/TitlebarPortal';
 
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -150,19 +151,28 @@ export default function CalendarApp(
 		setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
 	};
 
+	// The KB chooser rides in the window's title bar like the other
+	// apps' pickers; the title bar is draggable, so the controls
+	// swallow pointer and double-click.
+	const stop = (e) => e.stopPropagation();
+
 	return (
 		<div className="app calendar">
+			<TitlebarPortal winId={win.id}>
+				<div className="titlebar-controls" onPointerDown={stop} onDoubleClick={stop}>
+					<select
+						className="calendar-kb"
+						value={kb}
+						onChange={(e) => setKb(e.target.value)}
+						title="Knowledge base whose documents fill the calendar"
+					>
+						{kbs.map((k) => (
+							<option key={k.name} value={k.name}>{k.name}</option>
+						))}
+					</select>
+				</div>
+			</TitlebarPortal>
 			<div className="calendar-toolbar">
-				<select
-					className="calendar-kb"
-					value={kb}
-					onChange={(e) => setKb(e.target.value)}
-					title="Knowledge base whose documents fill the calendar"
-				>
-					{kbs.map((k) => (
-						<option key={k.name} value={k.name}>{k.name}</option>
-					))}
-				</select>
 				<span className="calendar-title">
 					{MONTHS[month]} <span className="calendar-year">{year}</span>
 				</span>
