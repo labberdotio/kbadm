@@ -63,7 +63,10 @@ and — as the project matures — MCP endpoints.
   - `chat/ChatController` + `ChatService` — `POST /api/chat/stream` streaming
     chat over SSE (JSON or form-encoded), wired with an advisor stack:
     re-reading, chat memory, question-answering against the vector store,
-    suggestion generation, and logging.
+    suggestion generation, and logging. Image attachments go to the vision
+    model; with `"saveToKb": true` in the request, every image is
+    transcribed by a dedicated vision-model call and the transcription is
+    saved to the chat's KB through the full document lifecycle.
 
 ## Document lifecycle
 
@@ -166,6 +169,12 @@ curl -X POST http://localhost:8080/ask/postgres1 \
 
 # Streaming chat (SSE)
 ./testchat.sh
+
+# Streaming chat that saves the attached image to the KB as a
+# transcribed document
+curl -N -X POST http://localhost:8080/api/chat/stream \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt": "What does this receipt say?", "saveToKb": true, "attachments": [{"name": "receipt.jpg", "mimeType": "image/jpeg", "data": "<base64>"}]}'
 ```
 
 `common.sh` holds environment/host/port variables used by the test scripts.
