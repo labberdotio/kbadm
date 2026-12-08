@@ -108,9 +108,12 @@ export default function TerminalApp(
 	const [kb, setKb] = useState(
 		win.props.kb || settings.defaultKb || kbs[0]?.name || ''
 	);
-	const [chatId, setChatId] = useState(null);
+	// The chat UUIDs live in the OS store, persisted in localStorage
+	// and keyed per knowledge base, so reopening the terminal - or
+	// switching back to a kb after `use` - resumes the same chat.
+	const setStoredChatId = useOS((s) => s.setChatId);
+	const chatId = useOS((s) => s.chatIds[kb]) || null;
 
-	const chatIdRef = useRef(null);
 	const abortRef = useRef(null);
 	const scrollRef = useRef(null);
 	const inputRef = useRef(null);
@@ -191,8 +194,7 @@ export default function TerminalApp(
 		const onEvent = ({ event, data }) => {
 			switch( event ) {
 				case 'chat-id':
-					chatIdRef.current = data;
-					setChatId(data);
+					setStoredChatId(kb, data);
 					break;
 				case 'start':
 					break;
@@ -252,7 +254,7 @@ export default function TerminalApp(
 			await streamChat({
 				prompt,
 				kb: kb || undefined,
-				chatId: chatIdRef.current,
+				chatId: useOS.getState().chatIds[kb] || null,
 				signal: abortRef.current.signal,
 				onEvent,
 			});
