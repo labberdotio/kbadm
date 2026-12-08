@@ -2019,11 +2019,10 @@ button {
 	text-decoration: underline;
 }
 
-/* The strip under the MUI X chat surfaces (Agent, Messages). */
-.agent-citations {
-	flex: none;
-	padding: 4px 12px 8px;
-	border-top: 1px solid rgba(255, 255, 255, 0.08);
+/* The citation row inside an MUI X chat bubble (Agent, Messages),
+   drawn from the answer message's source-document parts. */
+.citations-bubble {
+	margin-top: 8px;
 }
 
 /* The terminal's citation lines under each answer. */

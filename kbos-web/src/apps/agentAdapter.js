@@ -7,7 +7,9 @@
 // adapter contract against kbadm's streaming chat endpoint, mapping
 // its SSE frames to x-chat chunks; the reasoning frames become a
 // collapsible reasoning part, so a reasoning model's chain of thought
-// shows as an expandable block instead of streaming into the answer.
+// shows as an expandable block instead of streaming into the answer,
+// and the sources frames become source-document parts, so the
+// retrieval's citations ride in the answer's message itself.
 //
 // Backend contract (POST is the only verb):
 //
@@ -22,7 +24,8 @@
 //                       first text-delta, so it is ignored here
 //       text-delta*     one frame per token; content holds the token
 //       sources         the document chunks the answer was grounded
-//                       in; content is a JSON array of citations
+//                       in; content is a JSON array of citations,
+//                       mapped to one source-document part each
 //       text-end        closes the text part
 //       reasoning-start/delta/end   chain of thought for reasoning models
 //       finish          terminal event
@@ -104,20 +107,25 @@ function parseSseFrame(frame, replyId, state) {
 		case 'reasoning-end':
 			return [{ type: 'reasoning-end', id: data.messageId || 'reasoning-1' }];
 		case 'sources':
-			// the document chunks the answer was grounded in; content
-			// is a JSON array of citations handed to the caller, which
-			// attaches them to the finished answer
-			if (content && state.onSources) {
-				try {
-					const sources = JSON.parse(content);
-					if (Array.isArray(sources) && sources.length > 0) {
-						state.onSources(sources);
-					}
-				} catch {
-					// malformed citation payload, skip
-				}
+			// the document chunks the answer was grounded in become
+			// source-document parts of the reply, drawn as the
+			// citation chips under the answer (see Citations.jsx);
+			// content is a JSON array of citation records
+			if (!content) return [];
+			try {
+				const sources = JSON.parse(content);
+				if (!Array.isArray(sources)) return [];
+				return sources
+					.filter((s) => s && (s.documentId || s.documentName))
+					.map((s) => ({
+						type: 'source-document',
+						sourceId: s.documentId || s.documentName,
+						title: s.documentName || 'source',
+						text: s.excerpt ?? ''
+					}));
+			} catch {
+				return []; // malformed citation payload, skip
 			}
-			return []; // not an x-chat chunk, a side-channel event
 		case 'finish':
 			return [{ type: 'finish', messageId: replyId, finishReason: 'stop' }];
 		default:
@@ -187,10 +195,8 @@ function createChunkStream(body, replyId, state) {
  * @param options.setChatId (kb, uuid) remembers a resumed chat's UUID
  * @param options.onFinish () => void, called when a reply's stream
  * ends, however it ended
- * @param options.onSources (sources) => void, called with the JSON
- * citation array from a sources event before the stream ends
  */
-export function createKbAdapter({ baseUrl, getKb, getChatId, setChatId, onFinish, onSources }) {
+export function createKbAdapter({ baseUrl, getKb, getChatId, setChatId, onFinish }) {
 	const base = baseUrl.replace(/\/+$/, '');
 	// one AbortController per in-flight request so stop() can cancel them all
 	const controllers = new Set();
@@ -235,8 +241,7 @@ export function createKbAdapter({ baseUrl, getKb, getChatId, setChatId, onFinish
 					onChatId: (uuid) => {
 						if (kb && typeof setChatId === 'function') setChatId(kb, uuid);
 					},
-					onFinish: typeof onFinish === 'function' ? onFinish : null,
-					onSources: typeof onSources === 'function' ? onSources : null
+					onFinish: typeof onFinish === 'function' ? onFinish : null
 				}
 			);
 		} finally {
