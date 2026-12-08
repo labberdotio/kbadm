@@ -151,8 +151,10 @@ cd ../kbadmapp && mvn spring-boot:run
 ```
 
 ```sh
-# Load documents into a KB
-curl -X POST http://localhost:8080/load/postgres1
+# Load documents into a KB (JSON list of file paths; runs the full
+# ingest/validate/register lifecycle and returns each document's status)
+curl -X POST http://localhost:8080/load/kbzero \
+  -H 'Content-Type: application/json' -d '["Books/handbook.pdf"]'
 
 # Similarity search
 curl -X POST http://localhost:8080/refs/postgres1 \
