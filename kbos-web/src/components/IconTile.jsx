@@ -4,8 +4,9 @@
 //
 
 /**
- * A colourful gradient app tile with a glyph, in the spirit of the
- * reference dock. size: "desktop" | "dock" | "title" | "small".
+ * A gradient app tile with a glyph, in the spirit of the reference
+ * dock; the app registry picks the tile tone (charcoal for the apps).
+ * size: "desktop" | "dock" | "title" | "small".
  */
 export default function IconTile(
 	{

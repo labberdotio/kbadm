@@ -33,13 +33,13 @@ export const APPS = {
 
 	files: {
 		label: 'Files',
-		icon: { glyph: '🗂', tone: 'blue' },
+		icon: { glyph: '🗂', tone: 'charcoal' },
 		component: FilesApp,
 	},
 
 	notes: {
 		label: 'Notes',
-		icon: { glyph: '📝', tone: 'amber' },
+		icon: { glyph: '📝', tone: 'charcoal' },
 		component: NotesApp,
 	},
 
@@ -47,7 +47,7 @@ export const APPS = {
 	// it here stays cheap
 	editor: {
 		label: 'Editor',
-		icon: { glyph: <span className="glyph-mono">{'{ }'}</span>, tone: 'indigo' },
+		icon: { glyph: <span className="glyph-mono">{'{ }'}</span>, tone: 'charcoal' },
 		component: EditorApp,
 	},
 
@@ -55,37 +55,37 @@ export const APPS = {
 	// app, Monaco and the bindings are only fetched on first open
 	vmax: {
 		label: 'Vmax',
-		icon: { glyph: <span className="glyph-mono">:w</span>, tone: 'drive' },
+		icon: { glyph: <span className="glyph-mono">:w</span>, tone: 'charcoal' },
 		component: VmaxApp,
 	},
 
 	terminal: {
 		label: 'Terminal',
-		icon: { glyph: <span className="glyph-mono">❯_</span>, tone: 'slate' },
+		icon: { glyph: <span className="glyph-mono">❯_</span>, tone: 'charcoal' },
 		component: TerminalApp,
 	},
 
 	agent: {
 		label: 'Agent',
-		icon: { glyph: <span className="glyph-mono">✦</span>, tone: 'magenta' },
+		icon: { glyph: <span className="glyph-mono">✦</span>, tone: 'charcoal' },
 		component: AgentApp,
 	},
 
 	calendar: {
 		label: 'Calendar',
-		icon: { glyph: '📅', tone: 'red' },
+		icon: { glyph: '📅', tone: 'charcoal' },
 		component: CalendarApp,
 	},
 
 	settings: {
 		label: 'Settings',
-		icon: { glyph: '⚙️', tone: 'grey' },
+		icon: { glyph: '⚙️', tone: 'charcoal' },
 		component: SettingsApp,
 	},
 
 	guide: {
 		label: 'Guide',
-		icon: { glyph: '📖', tone: 'indigo' },
+		icon: { glyph: '📖', tone: 'charcoal' },
 		component: GuideApp,
 	},
 

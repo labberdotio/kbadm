@@ -326,6 +326,7 @@ button {
 	color: #fff;
 }
 
+.tile-charcoal { background: linear-gradient(160deg, #3f3f42, #232326); }
 .tile-blue   { background: linear-gradient(160deg, #5aa7f0, #2f6fd0); }
 .tile-amber  { background: linear-gradient(160deg, #f5c454, #d99a26); }
 .tile-slate  { background: linear-gradient(160deg, #3a3f4d, #22252f); }
