@@ -6,12 +6,17 @@
 
 package io.labber.kbadm.chat;
 
+import java.util.List;
+
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import reactor.core.publisher.Flux;
@@ -65,14 +70,46 @@ public class ChatController {
 	 * @return
 	 */
 	@PostMapping(
-		value = "/stream", 
-		consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE, 
+		value = "/stream",
+		consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE,
 		produces = MediaType.TEXT_EVENT_STREAM_VALUE
 	)
 	public Flux<ServerSentEvent<ChatTypeResponse>> formChat(
 		@ModelAttribute ChatRequest request
 	) {
 		return chatService.chat(request.getPrompt());
+	}
+
+	/**
+	 * The stored conversations of a knowledge base, most recent
+	 * first, for the session switcher in the chat apps: conversation
+	 * id, timestamps, message count and a preview of the first
+	 * question.
+	 *
+	 * @param kb the knowledge base, defaults to the configured one
+	 * @return
+	 */
+	@GetMapping("/conversations")
+	public List<ChatConversationSummary> conversations(
+		@RequestParam(name = "kb", required = false) String kb
+	) {
+		return chatService.conversationsFor(kb);
+	}
+
+	/**
+	 * The stored messages of one conversation, in write order, for
+	 * restoring a conversation in the chat apps.
+	 *
+	 * @param conversationId the chat UUID
+	 * @param kb the knowledge base the conversation belongs to
+	 * @return
+	 */
+	@GetMapping("/conversations/{conversationId}/messages")
+	public List<ChatHistoryMessage> conversationMessages(
+		@PathVariable String conversationId,
+		@RequestParam(name = "kb", required = false) String kb
+	) {
+		return chatService.messagesFor(kb, conversationId);
 	}
 
 }
