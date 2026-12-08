@@ -74,6 +74,18 @@ export const api = {
 		{ method: 'DELETE' }
 	),
 
+	// GET /api/chat/conversations?kb= - the stored conversations of
+	// a knowledge base, most recent first, for the session switcher
+	listChatSessions: (kb) => json(
+		`/api/chat/conversations?kb=${enc(kb)}`
+	),
+
+	// GET /api/chat/conversations/{id}/messages?kb= - the stored
+	// messages of one conversation, in write order
+	getChatMessages: (kb, id) => json(
+		`/api/chat/conversations/${enc(id)}/messages?kb=${enc(kb)}`
+	),
+
 };
 
 /**

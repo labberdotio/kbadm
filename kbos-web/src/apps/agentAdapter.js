@@ -121,9 +121,22 @@ function createChunkStream(body, replyId, state) {
 	const enqueueFrame = (frame, controller) => {
 		if (!frame.trim() || state.finished) return;
 		parseSseFrame(frame, replyId, state).forEach((chunk) => {
-			if (chunk.type === 'finish') state.finished = true;
+			if (chunk.type === 'finish' && !state.finished) {
+				state.finished = true;
+				if (typeof state.onFinish === 'function') state.onFinish();
+			}
 			controller.enqueue(chunk);
 		});
+	};
+
+	// Emit the terminal finish chunk once, however the stream ended,
+	// and let the caller know the exchange is over (it stores the
+	// conversation then, so lists of conversations can refresh).
+	const finish = (controller) => {
+		if (state.finished) return;
+		state.finished = true;
+		controller.enqueue({ type: 'finish', messageId: replyId, finishReason: 'stop' });
+		if (typeof state.onFinish === 'function') state.onFinish();
 	};
 
 	return new ReadableStream({
@@ -132,10 +145,7 @@ function createChunkStream(body, replyId, state) {
 			if (done) {
 				buffer += decoder.decode(); // flush decoder tail
 				enqueueFrame(buffer, controller);
-				if (!state.finished) {
-					state.finished = true;
-					controller.enqueue({ type: 'finish', messageId: replyId, finishReason: 'stop' });
-				}
+				finish(controller);
 				controller.close();
 				return;
 			}
@@ -158,8 +168,10 @@ function createChunkStream(body, replyId, state) {
  * @param options.getKb () => kb name to answer from, read per send
  * @param options.getChatId (kb) => chat UUID to resume for that kb, or null
  * @param options.setChatId (kb, uuid) remembers a resumed chat's UUID
+ * @param options.onFinish () => void, called when a reply's stream
+ * ends, however it ended
  */
-export function createKbAdapter({ baseUrl, getKb, getChatId, setChatId }) {
+export function createKbAdapter({ baseUrl, getKb, getChatId, setChatId, onFinish }) {
 	const base = baseUrl.replace(/\/+$/, '');
 	// one AbortController per in-flight request so stop() can cancel them all
 	const controllers = new Set();
@@ -203,7 +215,8 @@ export function createKbAdapter({ baseUrl, getKb, getChatId, setChatId }) {
 					finished: false,
 					onChatId: (uuid) => {
 						if (kb && typeof setChatId === 'function') setChatId(kb, uuid);
-					}
+					},
+					onFinish: typeof onFinish === 'function' ? onFinish : null
 				}
 			);
 		} finally {
