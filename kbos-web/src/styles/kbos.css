@@ -279,17 +279,26 @@ button {
 	top: calc(var(--menubar-h) + 14px);
 	left: 10px;
 	bottom: 110px;
-	width: 92px;
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
+	/* a grid of columns side by side: the drives, chat-match and
+	   tag folders stay readable on a crowded desktop, wrapping
+	   into more columns and scrolling when it outgrows them */
+	width: 296px;
+	display: grid;
+	grid-template-columns: repeat(3, 92px);
+	grid-auto-rows: min-content;
+	gap: 6px 4px;
 	overflow-y: auto;
-	scrollbar-width: none;
+	scrollbar-width: thin;
 	z-index: 1;
 }
 
 .desktop-icons::-webkit-scrollbar {
-	display: none;
+	width: 6px;
+}
+
+.desktop-icons::-webkit-scrollbar-thumb {
+	background: rgba(255, 255, 255, 0.25);
+	border-radius: 3px;
 }
 
 .desktop-icon {
