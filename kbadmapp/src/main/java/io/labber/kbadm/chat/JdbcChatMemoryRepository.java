@@ -174,6 +174,82 @@ public class JdbcChatMemoryRepository implements org.springframework.ai.chat.mem
 	}
 
 	/**
+	 * Summaries of all stored conversations, most recent first: the
+	 * conversation id, the time of its first and last message, the
+	 * message count, and a preview - the first user message - to
+	 * label the conversation in a session switcher.
+	 *
+	 * @return
+	 */
+	public List<ChatConversationSummary> conversationSummaries() {
+
+		String SQL = "SELECT c.conversation_id, c.first_ts, c.last_ts, c.message_count,"
+			+ " (SELECT m.content FROM " + TABLE_NAME + " m"
+			+ "   WHERE m.conversation_id = c.conversation_id"
+			+ "     AND lower(m.role) = 'user'"
+			+ "   ORDER BY m.seq LIMIT 1) AS preview"
+			+ " FROM (SELECT conversation_id,"
+			+ "   MIN(ts) AS first_ts, MAX(ts) AS last_ts,"
+			+ "   COUNT(*) AS message_count"
+			+ "   FROM " + TABLE_NAME
+			+ "   GROUP BY conversation_id) c"
+			+ " ORDER BY c.last_ts DESC";
+
+		return this.jdbcTemplate.query(
+			SQL,
+			(rs, rowNum) -> new ChatConversationSummary(
+				rs.getString("conversation_id"),
+				timestamp(rs, "first_ts"),
+				timestamp(rs, "last_ts"),
+				rs.getInt("message_count"),
+				rs.getString("preview")
+			)
+		);
+
+	}
+
+	/**
+	 * The stored messages of one conversation, in write order,
+	 * reasoning included - for displaying a restored conversation,
+	 * as opposed to findByConversationId which replays the prompt
+	 * context without it.
+	 *
+	 * @param conversationId the chat UUID
+	 * @return
+	 */
+	public List<ChatHistoryMessage> history(
+		String conversationId
+	) {
+		return this.jdbcTemplate.query(
+			"SELECT role, content, reasoning, ts FROM " + TABLE_NAME + " WHERE conversation_id = ? ORDER BY seq",
+			(rs, rowNum) -> new ChatHistoryMessage(
+				rs.getString("role"),
+				rs.getString("content"),
+				rs.getString("reasoning"),
+				timestamp(rs, "ts")
+			),
+			UUID.fromString(conversationId)
+		);
+	}
+
+	/**
+	 * A timestamp column as an ISO-8601 local date-time string,
+	 * null for a null column.
+	 *
+	 * @param rs the result set
+	 * @param column the column name
+	 * @return
+	 * @throws SQLException
+	 */
+	protected static String timestamp(
+		ResultSet rs,
+		String column
+	) throws SQLException {
+		Timestamp ts = rs.getTimestamp(column);
+		return (ts == null) ? null : ts.toLocalDateTime().toString();
+	}
+
+	/**
 	 * Maps a stored chat message row to a Spring AI message by its
 	 * role; unknown roles map to nothing and are dropped.
 	 *

@@ -9,6 +9,7 @@ import { api, streamChat, eventText } from '../api/client';
 import { demoStreamChat } from '../api/demo';
 import { APPS, APP_ORDER } from './registry';
 import TitlebarPortal from '../components/TitlebarPortal';
+import ChatSessionPicker from '../components/ChatSessionPicker';
 
 const BANNER = [
 	'KBOS Terminal — a chat interface to your knowledge bases.',
@@ -115,7 +116,12 @@ export default function TerminalApp(
 	// and keyed per knowledge base, so reopening the terminal - or
 	// switching back to a kb after `use` - resumes the same chat.
 	const setStoredChatId = useOS((s) => s.setChatId);
+	const clearStoredChatId = useOS((s) => s.clearChatId);
 	const chatId = useOS((s) => s.chatIds[kb]) || null;
+
+	// Bumped when an exchange finishes, so the session dropdown's
+	// list picks up the conversation that just got stored.
+	const [sessionTick, setSessionTick] = useState(0);
 
 	const abortRef = useRef(null);
 	const scrollRef = useRef(null);
@@ -129,6 +135,61 @@ export default function TerminalApp(
 		inputRef.current?.focus();
 		return () => abortRef.current?.abort();
 	}, []);
+
+	// Reopen (or `use` back to) a kb: show its continued chat's
+	// stored transcript, if any. A failed restore is quiet here -
+	// the banner stays - while picking from the dropdown reports.
+	useEffect(() => {
+		const id = useOS.getState().chatIds[kb];
+		if( id && !demo ) restoreSession(kb, id, true);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [kb]);
+
+	/**
+	 * Replace the transcript with a stored conversation's messages.
+	 *
+	 * @param kbName the knowledge base the conversation belongs to
+	 * @param id the conversation UUID
+	 * @param quiet leave the banner and stay silent when the fetch
+	 * fails (used for the automatic restore on open)
+	 */
+	const restoreSession = async (kbName, id, quiet = false) => {
+		try {
+			const messages = await api.getChatMessages(kbName, id);
+			const restored = [{ kind: 'output', text: BANNER }];
+			messages.forEach((m) => {
+				if( m.reasoning ) {
+					restored.push({ kind: 'reasoning', text: m.reasoning });
+				}
+				if( m.role === 'user' ) {
+					restored.push({ kind: 'user', text: m.content ?? '' });
+				} else if( m.role === 'assistant' ) {
+					restored.push({ kind: 'answer', text: m.content ?? '' });
+				}
+			});
+			setLines(restored);
+		} catch( e ) {
+			if( !quiet ) {
+				append({ kind: 'error', text: `could not load the conversation: ${e.message}` });
+			}
+		}
+	};
+
+	/**
+	 * The dropdown picked a session: remember its id (or forget the
+	 * chat for a new one) and swap the transcript to that
+	 * conversation.
+	 */
+	const pickSession = (id) => {
+		if( id ) {
+			setStoredChatId(kb, id);
+			restoreSession(kb, id);
+		} else {
+			clearStoredChatId(kb);
+			setLines([{ kind: 'output', text: BANNER }]);
+			append({ kind: 'output', text: 'new chat - the next question starts a new conversation' });
+		}
+	};
 
 	const append = (line) => setLines((l) => [...l, line]);
 
@@ -276,6 +337,7 @@ export default function TerminalApp(
 			setLines((l) => l.map((line) =>
 				line.streaming ? { ...line, streaming: false } : line
 			));
+			setSessionTick((t) => t + 1);
 			inputRef.current?.focus();
 		}
 
@@ -314,6 +376,14 @@ export default function TerminalApp(
 							<option key={k.name} value={k.name}>{k.name}</option>
 						))}
 					</select>
+					{!demo && (
+						<ChatSessionPicker
+							kb={kb}
+							chatId={chatId}
+							onPick={pickSession}
+							refreshToken={sessionTick}
+						/>
+					)}
 				</div>
 			</TitlebarPortal>
 			<div className="terminal-scroll" ref={scrollRef}>

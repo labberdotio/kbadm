@@ -3,15 +3,16 @@
 // All rights reserved.
 //
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import { ChatBox } from '@mui/x-chat';
 
 import { useOS } from '../store/os';
-import { API_ROOT } from '../api/client';
+import { API_ROOT, api } from '../api/client';
 import { createKbAdapter, createDemoAdapter } from './agentAdapter';
 import TitlebarPortal from '../components/TitlebarPortal';
+import ChatSessionPicker from '../components/ChatSessionPicker';
 
 const MEMBERS = [
 	{ id: 'kbos-user', displayName: 'You', role: 'user' },
@@ -77,6 +78,76 @@ export default function AgentApp(
 	const kbRef = useRef(kb);
 	kbRef.current = kb || null;
 
+	// The conversation switcher: the dropdown remembers the picked
+	// conversation id in the OS store, and the restored thread is
+	// rendered by remounting the ChatBox with the stored messages -
+	// initialMessages is only read on mount, so the remount is the
+	// way in. threadKey forces that remount.
+	const chatId = useOS((s) => s.chatIds[kb]) || null;
+	const clearChatId = useOS((s) => s.clearChatId);
+	const [history, setHistory] = useState(null);
+	const [threadKey, setThreadKey] = useState(0);
+	// Bumped when a reply finishes, so the dropdown's list picks up
+	// the conversation that just got stored.
+	const [sessionTick, setSessionTick] = useState(0);
+
+	/**
+	 * Load a stored conversation into the thread: the messages
+	 * become x-chat messages (reasoning as a reasoning part, so it
+	 * shows as the collapsible block) and the ChatBox remounts on
+	 * them.
+	 */
+	const restoreSession = async (kbName, id) => {
+		try {
+			const messages = await api.getChatMessages(kbName, id);
+			setHistory(
+				messages.map((m, i) => ({
+					id: `restored-${i}`,
+					role: m.role === 'user' ? 'user' : 'assistant',
+					parts: [
+						...(m.reasoning
+							? [{ type: 'reasoning', text: m.reasoning }]
+							: []),
+						{ type: 'text', text: m.content ?? '' },
+					],
+					createdAt: m.ts ?? undefined,
+					status: 'sent',
+				}))
+			);
+			setThreadKey((k) => k + 1);
+		} catch( e ) {
+			// the thread stays as it is; the store still has the id
+		}
+	};
+
+	// Reopen (or switch kb) with a continued chat: show its stored
+	// thread; without one, start the thread empty.
+	useEffect(() => {
+		const id = useOS.getState().chatIds[kb];
+		if( id && !demo ) {
+			restoreSession(kb, id);
+		} else {
+			setHistory(null);
+			setThreadKey((k) => k + 1);
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [kb]);
+
+	/**
+	 * The dropdown picked a session: remember its id (or forget the
+	 * chat for a new one) and swap the thread to that conversation.
+	 */
+	const pickSession = (id) => {
+		if( id ) {
+			setChatId(kb, id);
+			restoreSession(kb, id);
+		} else {
+			clearChatId(kb);
+			setHistory([]);
+			setThreadKey((k) => k + 1);
+		}
+	};
+
 	const adapter = useMemo(
 		() => demo
 			? createDemoAdapter({ getKb: () => kbRef.current })
@@ -87,7 +158,11 @@ export default function AgentApp(
 				// must see the latest persisted ids
 				getChatId: (name) => useOS.getState().chatIds[name] || null,
 				setChatId: (name, uuid) => setChatId(name, uuid),
+				// the exchange is stored when the stream ends; refresh
+				// the session dropdown's conversation list then
+				onFinish: () => setSessionTick((t) => t + 1),
 			}),
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[demo, setChatId]
 	);
 
@@ -111,14 +186,23 @@ export default function AgentApp(
 								<option key={k.name} value={k.name}>{k.name}</option>
 							))}
 						</select>
+						{!demo && (
+							<ChatSessionPicker
+								kb={kb}
+								chatId={chatId}
+								onPick={pickSession}
+								refreshToken={sessionTick}
+							/>
+						)}
 					</div>
 				</TitlebarPortal>
 				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
 					<ChatBox
+						key={threadKey}
 						adapter={adapter}
 						initialConversations={[{ id: CONVERSATION_ID, title: 'Agent' }]}
 						initialActiveConversationId={CONVERSATION_ID}
-						initialMessages={[]}
+						initialMessages={history ?? []}
 						members={MEMBERS}
 						variant="compact"
 						suggestions={SUGGESTIONS}

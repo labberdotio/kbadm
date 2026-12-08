@@ -1136,6 +1136,54 @@ public class ChatService {
 	}
 
 	/**
+	 * The stored conversations of a knowledge base, most recent
+	 * first, for the session switcher in the chat apps. A backend
+	 * without a JDBC datasource has no stored conversations.
+	 *
+	 * @param kb the knowledge base name, possibly null
+	 * @return
+	 */
+	public List<ChatConversationSummary> conversationsFor(
+		String kb
+	) {
+		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(
+			this.resolveKb(kb)
+		);
+		if( repository == null ) {
+			return List.of();
+		}
+		return repository.conversationSummaries();
+	}
+
+	/**
+	 * The stored messages of one conversation, in write order, for
+	 * restoring a conversation in the chat apps. An invalid
+	 * conversation id and a backend without a JDBC datasource both
+	 * yield an empty list.
+	 *
+	 * @param kb the knowledge base name, possibly null
+	 * @param conversationId the chat UUID
+	 * @return
+	 */
+	public List<ChatHistoryMessage> messagesFor(
+		String kb,
+		String conversationId
+	) {
+		try {
+			UUID.fromString(conversationId);
+		} catch( IllegalArgumentException e ) {
+			return List.of();
+		}
+		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(
+			this.resolveKb(kb)
+		);
+		if( repository == null ) {
+			return List.of();
+		}
+		return repository.history(conversationId);
+	}
+
+	/**
 	 * Resolve the knowledge base for a chat request: a
 	 * client-supplied kb names the knowledge base to answer from,
 	 * anything else falls back to the configured default

@@ -586,6 +586,13 @@ button {
 	max-width: 170px;
 }
 
+/* the session switcher lists conversations ("Dec 8, 14:32 · first
+   question…"), so it gets the most room of the title bar selects */
+
+.titlebar-controls .chat-session {
+	max-width: 230px;
+}
+
 .titlebar-controls button {
 	background: var(--accent);
 	border: none;

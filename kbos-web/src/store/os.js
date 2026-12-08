@@ -85,6 +85,20 @@ export const useOS = create((set, get) => ({
 		set({ chatIds });
 	},
 
+	// forget the kb's current chat, so the next question starts a
+	// fresh server-side conversation
+	clearChatId: (kb) => {
+		if( !kb ) return;
+		const chatIds = { ...get().chatIds };
+		delete chatIds[kb];
+		try {
+			localStorage.setItem(CHAT_IDS_KEY, JSON.stringify(chatIds));
+		} catch( e ) {
+			// private browsing; keep the session-only ids
+		}
+		set({ chatIds });
+	},
+
 	// ---- windows ----------------------------------------------------
 
 	windows: [],
