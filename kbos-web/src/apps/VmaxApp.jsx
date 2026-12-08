@@ -6,18 +6,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOS } from '../store/os';
 import { api } from '../api/client';
-import { demoDocumentText, demoDocuments } from '../api/demo';
+import { demoDocumentText } from '../api/demo';
 import TitlebarPortal from '../components/TitlebarPortal';
 
 /**
  * Vmax: a vi/vim clone. It is the Monaco editor from VS Code with
- * vim keybindings on top (the monaco-vim plugin), on a knowledge
+ * vim keybindings on top (the monaco-vim plugin), on one knowledge
  * base's documents: modal editing with the mode shown in the status
  * line, the cmdline for :commands, and the same document lifecycle
  * as Notes and the Editor app — :w and Ctrl/Cmd+S both save through
- * the backend, so an edit never leaves the document and its vectors
- * out of sync. The KB and document pickers live in the window's
- * title bar (through a portal), so the body is all editor.
+ * the backend. A window is bound to a single document - Files opens
+ * a document into it - and the KB picker, the status and the Save
+ * button ride in the window's title bar. Opened with no document it
+ * composes a new one: the window title is an editable field naming
+ * it, the KB picker chooses where it lands, and saving creates it
+ * through the document lifecycle.
  */
 export default function VmaxApp(
 	{
@@ -48,17 +51,18 @@ export default function VmaxApp(
 	const dirtyRef = useRef(false);
 	const saveRef = useRef(null);
 
+	// a save re-registers the document under a fresh UUID; the id is
+	// tracked separately so the next save does not hit a stale one
+	const [docId, setDocId] = useState(propId ?? '');
+	// no document yet: the window composes a new one - its title is
+	// the editable window title and the KB picker chooses where the
+	// save creates it
+	const composing = !docId;
 	const [kb, setKb] = useState(
 		propKb || settings.defaultKb || kbs[0]?.name || ''
 	);
-	const [docId, setDocId] = useState(propId ?? '');
-	// a save re-registers the document under a fresh UUID; this flag
-	// keeps the picker's change from reopening the document that was
-	// just saved (the content is already in the editor)
-	const skipOpenRef = useRef(false);
-	const [docs, setDocs] = useState(null);
-	const [docName, setDocName] = useState(propName ?? '');
-	const [dirty, setDirty] = useState(false);
+	const [status, setStatus] = useState(composing ? 'Draft' : null);
+	const [dirty, setDirty] = useState(composing);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState(null);
 	// bumped on every content change so the footer's word and
@@ -84,23 +88,6 @@ export default function VmaxApp(
 			.catch((e) => setLoadError(e.message));
 		return () => { live = false; };
 	}, []);
-
-	// the KB's document list for the picker
-	useEffect(() => {
-		let live = true;
-		setDocs(null);
-		if( !kb ) {
-			setDocs([]);
-			return () => { live = false; };
-		}
-		const request = demo
-			? Promise.resolve(demoDocuments[kb] ?? [])
-			: api.listDocuments(kb);
-		request
-			.then((list) => { if( live ) setDocs(list ?? []); })
-			.catch((e) => { if( live ) setError(e.message); });
-		return () => { live = false; };
-	}, [kb, demo, win.id]);
 
 	// create the editor once Monaco, its vim bindings and the host
 	// div are all ready
@@ -162,28 +149,44 @@ export default function VmaxApp(
 		if( vim.VimMode.commands.save == null ) {
 			vim.VimMode.commands.save = saveCmdRef.current;
 		}
+		// composing: a blank document to type into, named by the
+		// (editable) window title on the first save
+		if( composing ) {
+			const uri = monaco.Uri
+				.file('new-document.txt')
+				.with({ fragment: `win-${win.id}` });
+			const model = monaco.editor.createModel('', undefined, uri);
+			editor.setModel(model);
+			modelRef.current = model;
+			patchWindow(win.id, { title: '', titleEditable: true });
+		}
 		editorRef.current = editor;
+		// the window's props do not change under an open window
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [monaco, vim]);
 
-	// open a document into the editor: a fresh model per document,
-	// with the file name as its URI so Monaco picks the language from
-	// the extension like it does for files on disk
-	const openDoc = useCallback((doc, name) => {
-		const m = editorRef.current?.getModel();
-		if( m ) m.dispose();
+	// open the prop-bound document into the editor: a fresh model,
+	// with the document name as its URI so Monaco picks the language
+	// from the extension like it does for files on disk
+	useEffect(() => {
+		if( !monaco || !propId || !editorRef.current ) {
+			return;
+		}
+		let live = true;
 		setError(null);
 		const request = demo
-			? Promise.resolve({ text: demoDocumentText(doc.id), status: 'Complete' })
-			: api.getDocument(kb, doc.id);
+			? Promise.resolve({ text: demoDocumentText(propId), status: 'Complete' })
+			: api.getDocument(kb, propId);
 		request
 			.then((res) => {
+				if( !live ) return;
 				const text = res.text ?? '';
 				// the model registry is keyed by URI, and another
-				// window (Editor and Vmax share the registry) can
-				// have the same document open; give a duplicate a
-				// unique fragment, keeping the extension so Monaco
-				// still picks the language from the file name
-				let uri = monaco.Uri.file(name ?? doc.name ?? 'document.txt');
+				// window can have the same document open; give a
+				// duplicate a unique fragment, keeping the
+				// extension so Monaco still picks the language
+				// from the file name
+				let uri = monaco.Uri.file(propName ?? 'document.txt');
 				if( monaco.editor.getModel(uri) ) {
 					uri = uri.with({ fragment: `win-${win.id}` });
 				}
@@ -196,28 +199,31 @@ export default function VmaxApp(
 				modelRef.current = model;
 				dirtyRef.current = false;
 				setDirty(false);
-				patchWindow(win.id, { title: `Vmax — ${name ?? doc.name ?? doc.id}` });
+				setStatus(res.status ?? 'Complete');
+				patchWindow(win.id, {
+					title: propName ?? 'document',
+					titleEditable: false,
+				});
 			})
-			.catch((e) => setError(e.message));
-	}, [demo, kb, monaco, patchWindow, win.id]);
-
-	// open the document from the picker, or the prop-opened one
-	useEffect(() => {
-		if( !monaco || !docs ) {
-			return;
-		}
-		if( skipOpenRef.current ) {
-			skipOpenRef.current = false;
-			return;
-		}
-		const doc = docs.find((d) => d.id === docId);
-		if( doc ) {
-			openDoc(doc);
-		}
-	}, [monaco, docs, docId, openDoc]);
+			.catch((e) => { if( live ) setError(e.message); });
+		return () => { live = false; };
+		// the KB is fixed for a bound document; it must not
+		// re-open the document on every render
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [monaco, propId]);
 
 	const save = useCallback(async () => {
-		if( saving || !dirtyRef.current || !modelRef.current || !docId ) {
+		if( saving || !modelRef.current ) {
+			return;
+		}
+		// while composing the title - the editable window title -
+		// names the document the save creates
+		const title = (win.title ?? '').trim();
+		if( composing && !title ) {
+			notify('Save failed', 'The document needs a title.');
+			return;
+		}
+		if( !composing && !dirtyRef.current ) {
 			return;
 		}
 		setSaving(true);
@@ -226,30 +232,51 @@ export default function VmaxApp(
 			let res = null;
 			if( demo ) {
 				await new Promise((r) => setTimeout(r, 300));
+				res = composing ? { id: `demo-${Date.now()}`, name: title } : null;
+			} else if( composing ) {
+				// composing: the save creates the document through
+				// the lifecycle in the picked KB
+				res = await api.createDocument(kb, { name: title, text });
 			} else {
 				res = await api.saveDocument(kb, docId, text);
 			}
-			// the save re-registers the document under a fresh UUID;
-			// follow it so the next save does not hit a stale id
-			if( res?.id && res.id !== docId ) {
-				skipOpenRef.current = true;
+			if( res?.id ) {
+				// follow the fresh UUID and the title it names
 				setDocId(res.id);
-				setDocs((list) => (list ?? []).map((d) => (
-					d.id === docId ? { ...d, id: res.id } : d
-				)));
+				patchWindow(win.id, {
+					title: res.name ?? title,
+					titleEditable: false,
+				});
 			}
 			dirtyRef.current = false;
 			setDirty(false);
-			notify('Document saved', `${docName} was re-ingested through the document lifecycle.`);
+			setStatus('Complete');
+			notify(
+				composing ? 'Document created' : 'Document saved',
+				`${title || propName} was ${composing ? 'created' : 're-ingested'} through the document lifecycle.`
+			);
 		} catch( e ) {
 			notify('Save failed', e.message);
 		} finally {
 			setSaving(false);
 		}
-	}, [demo, kb, docId, docName, saving, notify]);
+	}, [demo, kb, docId, composing, win.title, win.id, propName, patchWindow, notify, saving]);
 
 	// the save closure the keybindings call
 	saveRef.current = save;
+
+	// the close guard: the window asks before closing when there are
+	// changes to lose - an untouched or empty compose window closes
+	// silently. The dirty flag flips on every keystroke, so the model
+	// is read fresh here.
+	useEffect(() => {
+		patchWindow(win.id, {
+			unsaved: dirty && (
+				(modelRef.current?.getValue() ?? '').trim() !== '' ||
+				(win.title ?? '').trim() !== ''
+			),
+		});
+	}, [dirty, win.title, win.id, patchWindow]);
 
 	// tear the editor, the vim adapter and its model down when the
 	// window closes; the adapter's save hook goes with it so it does
@@ -269,51 +296,49 @@ export default function VmaxApp(
 	const text = modelRef.current?.getValue() ?? '';
 	const words = (text.trim().match(/\S+/g) ?? []).length;
 
-	// The KB and document pickers ride in the window's title bar; the
-	// Save button only appears while there is something to save, since
-	// the status line already reports the vim mode and the footer the
-	// saved state. The title bar is draggable, so the controls swallow
-	// pointer and double-click.
+	// The KB picker, the status and the Save button ride in the
+	// window's title bar. The title bar is draggable, so the controls
+	// swallow pointer and double-click.
 	const stop = (e) => e.stopPropagation();
 
 	return (
 		<div className="app vmax">
 			<TitlebarPortal winId={win.id}>
 				<div className="titlebar-controls" onPointerDown={stop} onDoubleClick={stop}>
+					{/* the KB picker says where the document lives;
+					    while composing it picks the KB the save
+					    creates the document in */}
 					<select
 						className="editor-kb"
 						value={kb}
-						onChange={(e) => {
-							setKb(e.target.value);
-							setDocId('');
-							setDocName('');
-						}}
+						disabled={!composing}
+						title={
+							composing
+								? 'The knowledge base this document will be created in'
+								: 'The knowledge base this document lives in'
+						}
+						onChange={(e) => setKb(e.target.value)}
 					>
 						{kbs.map((k) => (
 							<option key={k.name} value={k.name}>{k.name}</option>
 						))}
 					</select>
-					<select
-						className="editor-doc"
-						value={docId}
-						onChange={(e) => setDocId(e.target.value)}
-						disabled={!docs}
+					<span className={`titlebar-status ${status === 'Complete' ? 'ok' : 'warn'}`}>
+						{status ?? '…'}
+					</span>
+					<button
+						disabled={
+							saving || (composing ? !(win.title ?? '').trim() : !dirty)
+						}
+						title={
+							composing
+								? 'Create the document in the selected knowledge base'
+								: 'Save the edited text through the document lifecycle'
+						}
+						onClick={save}
 					>
-						<option value="">
-							{docs ? `${docs.length} documents` : 'loading…'}
-						</option>
-						{(docs ?? []).map((d) => (
-							<option key={d.id} value={d.id}>{d.name}</option>
-						))}
-					</select>
-					{(dirty || saving) && (
-						<button
-							disabled={saving || !dirty}
-							onClick={save}
-						>
-							{saving ? 'Saving…' : 'Save'}
-						</button>
-					)}
+						{saving ? 'Saving…' : 'Save'}
+					</button>
 				</div>
 			</TitlebarPortal>
 			{loadError ? (
@@ -326,11 +351,11 @@ export default function VmaxApp(
 			{/* monaco-vim renders the mode and the cmdline into this */}
 			<div className="vim-statusbar" ref={statusRef} />
 			<div className="editor-footer">
-				{docId
-					? `${words} words · ${text.length} characters · ${
+				{composing
+					? 'New document — type the title into the title bar, pick the knowledge base and write; :w or Save creates the document.'
+					: `${words} words · ${text.length} characters · ${
 							saving ? 'saving…' : dirty ? 'unsaved changes' : 'saved'
-						} · :w or Ctrl/Cmd+S saves${demo ? ' · demo mode' : ''}`
-					: 'Pick a document to edit it here.'}
+						} · :w or Ctrl/Cmd+S saves${demo ? ' · demo mode' : ''}`}
 			</div>
 		</div>
 	);

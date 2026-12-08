@@ -24,7 +24,7 @@ export default function WindowFrame(
 ) {
 
 	const focusWindow = useOS((s) => s.focusWindow);
-	const closeWindow = useOS((s) => s.closeWindow);
+	const requestClose = useOS((s) => s.requestClose);
 	const toggleMinimize = useOS((s) => s.toggleMinimize);
 	const toggleMaximize = useOS((s) => s.toggleMaximize);
 	const patchWindow = useOS((s) => s.patchWindow);
@@ -97,7 +97,28 @@ export default function WindowFrame(
 				onDoubleClick={() => toggleMaximize(win.id)}
 			>
 				<IconTile icon={def.icon} size="title" />
-				<span className="title">{win.title || def.label}</span>
+				{/* an app that is composing a document (Notes and the
+				    editors, before its first save) makes the title an
+				    editable field: it names the document the save
+				    creates. It swallows the drag and the
+				    double-click-maximise so typing never moves
+				    the window. */}
+				{win.titleEditable ? (
+					<input
+						className="title title-input"
+						value={win.title ?? ''}
+						placeholder="Document title"
+						title="The document's title - the save creates it under this name"
+						spellCheck={false}
+						onPointerDown={(e) => e.stopPropagation()}
+						onDoubleClick={(e) => e.stopPropagation()}
+						onChange={(e) =>
+							patchWindow(win.id, { title: e.target.value })
+						}
+					/>
+				) : (
+					<span className="title">{win.title || def.label}</span>
+				)}
 				{/* an app can portal its own controls in here - the
 				    editors put their KB and document pickers here */}
 				<span className="titlebar-slot" data-slot={win.id} />
@@ -122,7 +143,9 @@ export default function WindowFrame(
 						className="traffic-btn close"
 						title="Close"
 						onPointerDown={(e) => e.stopPropagation()}
-						onClick={() => closeWindow(win.id)}
+						// the store asks first when the window
+						// carries unsaved changes
+						onClick={() => requestClose(win.id)}
 					>
 						×
 					</button>

@@ -161,6 +161,64 @@ export const useOS = create((set, get) => ({
 		windows: s.windows.filter((w) => w.appId !== appId),
 	})),
 
+	// ---- the unsaved-changes guard --------------------------------
+	//
+	// Apps patch their window's `unsaved` flag while there are changes
+	// that closing would lose; the close paths go through
+	// requestClose/requestCloseApp, which raise the confirmation
+	// dialog (the `confirm` record ConfirmDialog renders) instead of
+	// closing straight away.
+
+	// The pending confirmation: { title, body, confirmLabel,
+	// cancelLabel, onConfirm }, or null when none is showing.
+	confirm: null,
+
+	requestConfirm: (opts) => set({ confirm: opts }),
+
+	// Resolve the pending confirmation; the dialog renders it.
+	resolveConfirm: (accepted) => {
+		const { confirm } = get();
+		set({ confirm: null });
+		if( accepted ) {
+			confirm?.onConfirm?.();
+		}
+	},
+
+	// Close one window, asking first when it carries unsaved changes.
+	requestClose: (id) => {
+		const win = get().windows.find((w) => w.id === id);
+		if( win?.unsaved ) {
+			get().requestConfirm({
+				title: 'Unsaved changes',
+				body: `"${(win.title ?? '').trim() || 'Untitled'}" has unsaved changes. Close it anyway?`,
+				confirmLabel: 'Close',
+				onConfirm: () => get().closeWindow(id),
+			});
+			return;
+		}
+		get().closeWindow(id);
+	},
+
+	// Close every window of one app, asking first when any of them
+	// carries unsaved changes.
+	requestCloseApp: (appId) => {
+		const { windows } = get();
+		const unsaved = windows.filter(
+			(w) => w.appId === appId && w.unsaved
+		);
+		if( unsaved.length > 0 ) {
+			const n = unsaved.length;
+			get().requestConfirm({
+				title: 'Unsaved changes',
+				body: `${n} ${appId} window${n === 1 ? '' : 's'} ${n === 1 ? 'has' : 'have'} unsaved changes. Close ${n === 1 ? 'it' : 'them'} anyway?`,
+				confirmLabel: n === 1 ? 'Close' : 'Close all',
+				onConfirm: () => get().closeAppWindows(appId),
+			});
+			return;
+		}
+		get().closeAppWindows(appId);
+	},
+
 	focusWindow: (id) => set((s) => ({
 		windows: s.windows.map((w) =>
 			w.id === id ? { ...w, z: ++zTop, minimized: false } : w

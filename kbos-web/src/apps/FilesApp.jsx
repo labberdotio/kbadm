@@ -156,10 +156,12 @@ export default function FilesApp(
 			? Promise.resolve(demoDocuments[kb] ?? [])
 			: api.listDocuments(kb);
 		// a launch tag shows up in the window title so the tag
-		// folder view reads as such even with many windows open
+		// folder view reads as such even with many windows open;
+		// the title is the folder's own name - the KB, or the tag
+		// - without the app's, which the menu bar already says
 		const tagSuffix = Array.isArray(win.props.tags)
 			&& win.props.tags.length > 0
-			? ` · ${win.props.tags.join('+')}`
+			? win.props.tags.join('+')
 			: '';
 		request
 			.then((list) => {
@@ -170,9 +172,11 @@ export default function FilesApp(
 						: all
 				);
 				patchWindow(win.id, {
-					title: `Files — ${kb}`
-						+ (documentIds ? ' · cited' : '')
-						+ tagSuffix,
+					title: tagSuffix
+						? `${kb} · ${tagSuffix}`
+						: documentIds
+							? `${kb} · cited`
+							: kb ?? '',
 				});
 			})
 			.catch((e) => {
@@ -338,6 +342,26 @@ export default function FilesApp(
 					id: menu.doc.id,
 					name: menu.doc.name,
 					key: `${kb}:${menu.doc.id}-${Date.now()}`,
+				}),
+			},
+			// one window per document: opening it again refocuses
+			// the existing Editor or Vmax window for it
+			{
+				label: 'Open in Editor',
+				action: () => openWindow('editor', {
+					kb,
+					id: menu.doc.id,
+					name: menu.doc.name,
+					key: `editor:${kb}:${menu.doc.id}`,
+				}),
+			},
+			{
+				label: 'Open in Vmax',
+				action: () => openWindow('vmax', {
+					kb,
+					id: menu.doc.id,
+					name: menu.doc.name,
+					key: `vmax:${kb}:${menu.doc.id}`,
 				}),
 			},
 			{

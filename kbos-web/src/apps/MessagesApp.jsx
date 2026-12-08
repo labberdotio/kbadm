@@ -19,6 +19,7 @@ import { demoDerive } from '../api/demo';
 import { createKbAdapter, createDemoAdapter } from './agentAdapter';
 import TitlebarPortal from '../components/TitlebarPortal';
 import { citationPartRenderer, citationParts } from '../components/Citations';
+import { sessionName } from '../utils/session';
 
 const MEMBERS = [
 	{ id: 'kbos-user', displayName: 'You', role: 'user' },
@@ -78,6 +79,7 @@ export default function MessagesApp(
 	const setStoredChatId = useOS((s) => s.setChatId);
 	const openWindow = useOS((s) => s.openWindow);
 	const notify = useOS((s) => s.notify);
+	const patchWindow = useOS((s) => s.patchWindow);
 
 	// ||, not ??: an unset defaultKb is an empty string, which ??
 	// would happily keep, leaving Messages without a knowledge base.
@@ -199,6 +201,15 @@ export default function MessagesApp(
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [listTick]);
+
+	// The window title is the picked session's: its first question,
+	// the way a Messages thread reads. A new chat (nothing picked)
+	// leaves the title empty and the title bar falls back to the
+	// app's name.
+	useEffect(() => {
+		const s = sessions.find((x) => x.id === selectedId);
+		patchWindow(win.id, { title: sessionName(s) });
+	}, [sessions, selectedId, win.id, patchWindow]);
 
 	/**
 	 * The sidebar picked a conversation: show its thread. Picking the

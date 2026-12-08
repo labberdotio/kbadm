@@ -40,10 +40,10 @@ export default function Desktop() {
 	const settings = useOS((s) => s.settings);
 	const openWindow = useOS((s) => s.openWindow);
 	const focusWindow = useOS((s) => s.focusWindow);
-	const closeWindow = useOS((s) => s.closeWindow);
+	const requestClose = useOS((s) => s.requestClose);
 	const toggleMinimize = useOS((s) => s.toggleMinimize);
 	const toggleMaximize = useOS((s) => s.toggleMaximize);
-	const closeAppWindows = useOS((s) => s.closeAppWindows);
+	const requestCloseApp = useOS((s) => s.requestCloseApp);
 	const saveSettings = useOS((s) => s.saveSettings);
 	const setLauncherOpen = useOS((s) => s.setLauncherOpen);
 
@@ -162,13 +162,13 @@ export default function Desktop() {
 			},
 			{
 				label: 'Close Window',
-				action: () => closeWindow(focused.id),
+				action: () => requestClose(focused.id),
 			},
 		];
 		if( siblings.length > 1 ) {
 			items.push({
 				label: 'Close All',
-				action: () => closeAppWindows(focused.appId),
+				action: () => requestCloseApp(focused.appId),
 			});
 		}
 		return items;
@@ -274,7 +274,7 @@ export default function Desktop() {
 			});
 			items.push({
 				label: 'Close All',
-				action: () => closeAppWindows(iconMenu.id),
+				action: () => requestCloseApp(iconMenu.id),
 			});
 		}
 		return items;

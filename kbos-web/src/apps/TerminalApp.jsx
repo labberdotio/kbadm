@@ -11,6 +11,7 @@ import { APPS, APP_ORDER } from './registry';
 import TitlebarPortal from '../components/TitlebarPortal';
 import ChatSessionPicker from '../components/ChatSessionPicker';
 import Citations from '../components/Citations';
+import { sessionName } from '../utils/session';
 
 const BANNER = [
 	'KBOS Terminal — a chat interface to your knowledge bases.',
@@ -121,6 +122,7 @@ export default function TerminalApp(
 	// sessions instead of following each other's dropdown.
 	const setStoredChatId = useOS((s) => s.setChatId);
 	const clearStoredChatId = useOS((s) => s.clearChatId);
+	const patchWindow = useOS((s) => s.patchWindow);
 	const [chatId, setChatId] = useState(
 		() => useOS.getState().chatIds[kb] || null
 	);
@@ -128,6 +130,34 @@ export default function TerminalApp(
 	// Bumped when an exchange finishes, so the session dropdown's
 	// list picks up the conversation that just got stored.
 	const [sessionTick, setSessionTick] = useState(0);
+
+	// The window title is the session's: the continued conversation's
+	// first question, the way a Messages thread reads. A new chat
+	// (no id yet) or an unknown preview leaves the title empty and
+	// the title bar falls back to the app's name.
+	useEffect(() => {
+		let live = true;
+		if( demo || !chatId ) {
+			patchWindow(win.id, { title: '' });
+			return;
+		}
+		api.listChatSessions(kb)
+			.then((list) => {
+				if( !live ) return;
+				const s = (list ?? []).find((x) => x.id === chatId);
+				patchWindow(win.id, { title: sessionName(s) });
+			})
+			.catch(() => {
+				// the title is a convenience; a failed fetch just
+				// leaves it as it is
+			});
+		return () => {
+			live = false;
+		};
+		// sessionTick refreshes the title once the conversation the
+		// window just continued is stored
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [demo, kb, chatId, sessionTick, win.id, patchWindow]);
 
 	const abortRef = useRef(null);
 	const scrollRef = useRef(null);

@@ -14,6 +14,7 @@ import { createKbAdapter, createDemoAdapter } from './agentAdapter';
 import TitlebarPortal from '../components/TitlebarPortal';
 import ChatSessionPicker from '../components/ChatSessionPicker';
 import { citationPartRenderer, citationParts } from '../components/Citations';
+import { sessionName } from '../utils/session';
 
 const MEMBERS = [
 	{ id: 'kbos-user', displayName: 'You', role: 'user' },
@@ -93,11 +94,40 @@ export default function AgentApp(
 	const chatIdRef = useRef(chatId);
 	chatIdRef.current = chatId;
 	const clearChatId = useOS((s) => s.clearChatId);
+	const patchWindow = useOS((s) => s.patchWindow);
 	const [history, setHistory] = useState(null);
 	const [threadKey, setThreadKey] = useState(0);
 	// Bumped when a reply finishes, so the dropdown's list picks up
 	// the conversation that just got stored.
 	const [sessionTick, setSessionTick] = useState(0);
+
+	// The window title is the session's: the conversation's first
+	// question, the way a Messages thread reads. A new chat (no id
+	// yet) or an unknown preview leaves the title empty and the
+	// title bar falls back to the app's name.
+	useEffect(() => {
+		let live = true;
+		if( demo || !chatId ) {
+			patchWindow(win.id, { title: '' });
+			return;
+		}
+		api.listChatSessions(kb)
+			.then((list) => {
+				if( !live ) return;
+				const s = (list ?? []).find((x) => x.id === chatId);
+				patchWindow(win.id, { title: sessionName(s) });
+			})
+			.catch(() => {
+				// the title is a convenience; a failed fetch just
+				// leaves it as it is
+			});
+		return () => {
+			live = false;
+		};
+		// sessionTick refreshes the title once the conversation the
+		// window just continued is stored
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [demo, kb, chatId, sessionTick, win.id, patchWindow]);
 
 	/**
 	 * Load a stored conversation into the thread: the messages
