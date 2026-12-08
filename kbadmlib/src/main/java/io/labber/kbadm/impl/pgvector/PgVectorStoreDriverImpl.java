@@ -7,11 +7,13 @@
 package io.labber.kbadm.impl.pgvector;
 
 import java.sql.Connection;
+import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Collection;
+import java.util.UUID;
 
 import javax.sql.DataSource;
 
@@ -599,6 +601,97 @@ public class PgVectorStoreDriverImpl extends Driver {
 		} catch( SQLException e ) {
 			throw new KBException(e);
 		}
+	}
+
+	/**
+	 * Insert a document row into the document store, registering the
+	 * document with its validator verdict. Uses a prepared statement
+	 * with bound parameters.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void insertDocument(
+		Document document
+	) throws KBException {
+
+		if( document == null ) {
+			throw new KBException("Document is invalid, skip insert");
+		}
+
+		if( document.getId() == null ) {
+			throw new KBException("Document is invalid, skip insert");
+		}
+
+		if( document.getName() == null ) {
+			throw new KBException("Document is invalid, skip insert");
+		}
+
+		String SQL_INSERT = "INSERT INTO document_store(id, name, description, chunks, total, status, reason, created, modified, timestamp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+		try {
+
+			Date date = new Date(System.currentTimeMillis());
+
+			this.jdbcTemplate.update(
+				SQL_INSERT, 
+				UUID.fromString(document.getId()), 
+				document.getName(), 
+				document.getDescription(), 
+				document.getChunks(), 
+				document.getTotal(), 
+				document.getStatus(), 
+				document.getReason(), 
+				date, 
+				date, 
+				date
+			);
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
+	/**
+	 * Insert one document chunk link row, linking a document to one of
+	 * its vector chunks. Uses a prepared statement with bound
+	 * parameters.
+	 *
+	 * @param documentChunk
+	 * @throws KBException
+	 */
+	public void insertDocumentChunk(
+		DocumentChunk documentChunk
+	) throws KBException {
+
+		if( documentChunk == null ) {
+			throw new KBException("Document chunk is invalid, skip insert");
+		}
+
+		if( documentChunk.getDocumentId() == null ) {
+			throw new KBException("Document chunk is invalid, skip insert");
+		}
+
+		if( documentChunk.getVectorId() == null ) {
+			throw new KBException("Document chunk is invalid, skip insert");
+		}
+
+		String SQL_INSERT = "INSERT INTO document_chunk(document_id, vector_id, timestamp) VALUES(?, ?, ?)";
+
+		try {
+
+			this.jdbcTemplate.update(
+				SQL_INSERT, 
+				UUID.fromString(documentChunk.getDocumentId()), 
+				UUID.fromString(documentChunk.getVectorId()), 
+				new Date(System.currentTimeMillis())
+			);
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
 	}
 
 }
