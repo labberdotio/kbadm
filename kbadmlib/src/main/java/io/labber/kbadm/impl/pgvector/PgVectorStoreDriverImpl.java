@@ -694,4 +694,102 @@ public class PgVectorStoreDriverImpl extends Driver {
 
 	}
 
+	/**
+	 * Delete the document row from the document store. Uses a prepared
+	 * statement with a bound parameter.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void deleteDocument(
+		Document document
+	) throws KBException {
+
+		if( document == null ) {
+			throw new KBException("Document is invalid, skip delete");
+		}
+
+		if( document.getId() == null ) {
+			throw new KBException("Document is invalid, skip delete");
+		}
+
+		String SQL_DELETE = "DELETE FROM document_store WHERE id = ?";
+
+		try {
+
+			this.jdbcTemplate.update(
+				SQL_DELETE, 
+				UUID.fromString(document.getId())
+			);
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
+	/**
+	 * Delete the document chunk link rows of a document. Uses a
+	 * prepared statement with a bound parameter.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void deleteDocumentChunks(
+		Document document
+	) throws KBException {
+
+		if( document == null ) {
+			throw new KBException("Document is invalid, skip delete");
+		}
+
+		if( document.getId() == null ) {
+			throw new KBException("Document is invalid, skip delete");
+		}
+
+		String SQL_DELETE = "DELETE FROM document_chunk WHERE document_id = ?";
+
+		try {
+
+			this.jdbcTemplate.update(
+				SQL_DELETE, 
+				UUID.fromString(document.getId())
+			);
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
+	/**
+	 * Delete the vector chunk rows stamped with the given source
+	 * document name. Uses a prepared statement with a bound parameter.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void deleteChunks(
+		String document
+	) throws KBException {
+
+		if( document == null ) {
+			throw new KBException("Document is invalid, skip delete");
+		}
+
+		String SQL_DELETE = "DELETE FROM vector_store WHERE metadata->>'source' = ?";
+
+		try {
+
+			this.jdbcTemplate.update(
+				SQL_DELETE, 
+				document
+			);
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
 }
