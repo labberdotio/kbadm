@@ -338,7 +338,7 @@ export default function Desktop() {
 							showIconMenu(e, { kind: 'chat', match: m })
 						}
 					>
-						<IconTile icon={{ glyph: <FolderIcon fontSize="inherit" />, tone: 'amber' }} size="desktop" />
+						<IconTile icon={{ glyph: <FolderIcon fontSize="inherit" />, tone: 'accent' }} size="desktop" />
 						<span className="desktop-icon-label">{matchLabel(m.preview)}</span>
 					</div>
 				))}

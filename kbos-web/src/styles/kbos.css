@@ -340,11 +340,11 @@ button {
 
 .tile-charcoal { background: linear-gradient(160deg, #3f3f42, #232326); }
 .tile-blue   { background: linear-gradient(160deg, #5aa7f0, #2f6fd0); }
-.tile-amber  { background: linear-gradient(160deg, #f5c454, #d99a26); }
+.tile-accent { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 70%, #ffffff), var(--accent)); }
 .tile-slate  { background: linear-gradient(160deg, #3a3f4d, #22252f); }
 .tile-grey   { background: linear-gradient(160deg, #9aa0ac, #6a707c); }
 .tile-indigo { background: linear-gradient(160deg, #7d8ef2, #4c5ad0); }
-.tile-drive  { background: linear-gradient(160deg, #4cc38a, #1f8a5b); }
+.tile-drive  { background: linear-gradient(160deg, #55565c, #35363c); }
 
 /* ---- dock ---- */
 
