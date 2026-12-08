@@ -12,6 +12,7 @@ import Desktop from './components/Desktop';
 import WindowFrame from './components/Window';
 import Notifications from './components/Notifications';
 import Launcher from './components/Launcher';
+import ConfirmDialog from './components/ConfirmDialog';
 
 export default function App() {
 
@@ -96,6 +97,7 @@ export default function App() {
 			})}
 			<Notifications />
 			<Launcher />
+			<ConfirmDialog />
 		</div>
 	);
 

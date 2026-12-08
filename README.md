@@ -107,23 +107,31 @@ small operating system, served by the Spring app at `/llm/kbos/`:
   (`GET /api/kbs/tags`), opening a Files view filtered to the
   documents carrying that tag.
 - **Files** — knowledge bases as drives, their documents Finder-style with
-  their lifecycle status; open, delete, or ask a KB; the sidebar lists the
+  their lifecycle status; open, delete, or ask a KB, or open a document
+  into the Editor or Vmax app (one window per document); the sidebar lists the
   tags found in the current document set and filters by them, and the
   document's context menu lists every tag in the KB with check marks,
   toggling a document's tags through the tags endpoint above.
 - **Notes** — view and edit a document; saving uses the
-  `PUT /api/kbs/{kb}/documents/{id}` lifecycle above. Markdown is
-  auto-detected and offered as a rendered preview (drafts open
-  rendered); the toolbar toggle forces either view, and the
+  `PUT /api/kbs/{kb}/documents/{id}` lifecycle above. Opened with no
+  document it composes one: the title bar turns into an editable
+  field naming the new document, a KB picker chooses where it lands,
+  and Save creates it through `POST /api/kbs/{kb}/documents`.
+  Markdown is auto-detected and offered as a rendered preview (drafts
+  open rendered); the toolbar toggle forces either view, and the
   renderer escapes its input so imported text can never inject HTML.
-  A draft's title is editable before its first save — it names the
-  document that save creates; a registered document keeps its title.
-- **Editor** — the Monaco editor from VS Code on a KB's documents,
-  with extension-based syntax highlighting; saving runs the same
-  lifecycle as Notes. Monaco is lazily loaded on first open.
+- **Editor** — the Monaco editor from VS Code, bound to one document
+  per window (Files opens documents into it); saving runs the same
+  lifecycle as Notes. Opened with no document it composes a new one
+  like Notes does. Monaco is lazily loaded on first open.
 - **Vmax** — a vi/vim clone: Monaco with the monaco-vim keybindings,
   modal editing with a mode status line and a `:` cmdline; `:w` and
-  `Ctrl/Cmd+S` save through the same document lifecycle.
+  `Ctrl/Cmd+S` save through the same document lifecycle. One document
+  per window like the Editor; opened empty it composes a new one.
+- All three editors share one chrome: the document's title sits in
+  the window title bar, next to the KB it lives in (a picker while
+  composing), its lifecycle status pill and the Save button. Closing
+  a window with unsaved changes asks first.
 - **Terminal** — a chat interface: anything that is not a local command is
   streamed back from `POST /api/chat/stream`, resuming the chat by its id.
 - **Agent** — the MUI X chat surface styled after the OpenCode TUI: the

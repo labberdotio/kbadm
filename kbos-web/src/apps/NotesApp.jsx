@@ -9,6 +9,7 @@ import { Label as TagIcon } from '@mui/icons-material';
 import { useOS } from '../store/os';
 import { api } from '../api/client';
 import { looksLikeMarkdown, renderMarkdown } from '../utils/markdown';
+import TitlebarPortal from '../components/TitlebarPortal';
 
 /**
  * Notes: view and edit one document of a knowledge base. Saving goes
@@ -16,9 +17,10 @@ import { looksLikeMarkdown, renderMarkdown } from '../utils/markdown';
  * are reconciled against the new text - so an edit never leaves the
  * document and its vectors out of sync.
  *
- * Opened with a draft (derived content from a chat, say) instead of
- * a document it is a compose window: the text is editable from the
- * start and saving creates the document through the lifecycle.
+ * Opened with a draft (derived content from a chat, say), or with no
+ * document at all, it is a compose window: the text is editable from
+ * the start, the window title is an editable field naming the
+ * document, and saving creates it through the lifecycle.
  */
 export default function NotesApp(
 	{
@@ -26,36 +28,58 @@ export default function NotesApp(
 	}
 ) {
 
+	const kbs = useOS((s) => s.kbs);
+	const settings = useOS((s) => s.settings);
 	const notify = useOS((s) => s.notify);
 	const patchWindow = useOS((s) => s.patchWindow);
 
-	const { kb, id, name } = win.props;
+	const { id, name } = win.props;
 	// the unsaved draft: { title, text, description, tags }
 	const draft = win.props.draft ?? null;
 
 	// a save re-registers the document under a fresh UUID; the current
 	// id is tracked separately so the next save does not hit a stale one
 	const [docId, setDocId] = useState(id ?? null);
-	// the document title: editable while composing (a draft's title
-	// names the document its first save creates), read-only once the
-	// document is registered - renaming one is not supported
-	const [title, setTitle] = useState(draft?.title ?? name ?? '');
-	const [text, setText] = useState(draft ? draft.text : null);
+	// while composing there is no document yet: the title rides in the
+	// (editable) window title and the KB the save lands in is picked
+	// here - a prop-opened window knows both already.
+	// ||, not ??: an unset defaultKb is an empty string, which ??
+	// would happily keep, leaving the save without a knowledge base.
+	const composing = !docId;
+	const [kb, setKb] = useState(
+		win.props.kb || settings.defaultKb || kbs[0]?.name || ''
+	);
+	// null while an opened document loads ("Opening…"), '' when
+	// composing an empty one
+	const [text, setText] = useState(draft ? draft.text : (id ? null : ''));
 	// the rendered preview: null follows the auto-detection on the
 	// text, true/false force the view until the text changes again.
 	// A draft is model-generated markdown by construction, so it
 	// opens rendered.
 	const [preview, setPreview] = useState(draft ? true : null);
-	const [status, setStatus] = useState(draft ? 'Draft' : null);
+	const [status, setStatus] = useState(composing ? 'Draft' : null);
 	const [tags, setTags] = useState(draft?.tags ?? []);
 	const [error, setError] = useState(null);
 	const [saving, setSaving] = useState(false);
-	const [dirty, setDirty] = useState(!!draft);
+	const [dirty, setDirty] = useState(composing);
 	const textareaRef = useRef(null);
 
+	// the window title is the document's while composing: seed the
+	// editable field from the draft (or leave it for the user to
+	// type into)
+	useEffect(() => {
+		if( composing ) {
+			patchWindow(win.id, {
+				title: draft?.title ?? '',
+				titleEditable: true,
+			});
+		}
+		// the window's props do not change under an open window
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
+
 	const load = useCallback(() => {
-		// A Notes window opened straight from the icon has no document
-		// yet; Files is where documents get opened into Notes.
+		// a compose window has nothing to load
 		if( !id ) {
 			return;
 		}
@@ -71,9 +95,11 @@ export default function NotesApp(
 				setPreview(null);
 				setStatus(doc.status ?? null);
 				setTags(doc.tags ?? []);
-				setTitle(doc.name ?? name ?? '');
 				setDirty(false);
-				patchWindow(win.id, { title: `Notes — ${doc.name ?? name}` });
+				patchWindow(win.id, {
+					title: doc.name ?? name ?? '',
+					titleEditable: false,
+				});
 			})
 			.catch((e) => setError(e.message));
 	}, [kb, id, name, win.id, patchWindow]);
@@ -84,11 +110,10 @@ export default function NotesApp(
 		if( saving || !dirty || (text === null) ) {
 			return;
 		}
-		if( !draft && !docId ) {
-			return;
-		}
-		if( draft && !title.trim() ) {
-			// the title names the document its first save creates
+		// while composing the title - the editable window title -
+		// names the document the save creates
+		const title = (win.title ?? '').trim();
+		if( composing && !title ) {
 			notify('Save failed', 'The document needs a title.');
 			return;
 		}
@@ -98,35 +123,37 @@ export default function NotesApp(
 			if( docId ) {
 				res = await api.saveDocument(kb, docId, text);
 			} else {
-				// a draft: saving creates the document through the
-				// lifecycle under its (possibly edited) title,
-				// carrying its provenance and tags
+				// composing: the save creates the document through
+				// the lifecycle under its title, carrying the
+				// draft's provenance and tags when it has them
 				res = await api.createDocument(kb, {
-					name: title.trim(),
-					description: draft.description,
+					name: title,
+					description: draft?.description ?? null,
 					text,
-					tags: draft.tags,
+					tags: draft?.tags ?? [],
 				});
 			}
 			if( res?.id ) {
-				// follow the fresh UUID (a draft's new document, or
-				// the re-registration's) and the title it names
+				// follow the fresh UUID (a new document's, or the
+				// re-registration's) and the title it names
 				setDocId(res.id);
-				setTitle(res.name ?? title);
-				patchWindow(win.id, { title: `Notes — ${res.name ?? title}` });
+				patchWindow(win.id, {
+					title: res.name ?? title,
+					titleEditable: false,
+				});
 			}
 			setDirty(false);
 			setStatus('Complete');
 			notify(
-				docId || !draft ? 'Document saved' : 'Document created',
-				`${title} was ${docId ? 're-ingested' : 'created through the document lifecycle'}.`
+				docId ? 'Document saved' : 'Document created',
+				`${title || name} was ${docId ? 're-ingested' : 'created through the document lifecycle'}.`
 			);
 		} catch( e ) {
 			notify('Save failed', e.message);
 		} finally {
 			setSaving(false);
 		}
-	}, [kb, docId, draft, title, text, dirty, saving, win.id, patchWindow, notify]);
+	}, [kb, docId, draft, win.title, composing, text, dirty, saving, name, win.id, patchWindow, notify]);
 
 	// Cmd/Ctrl+S saves from inside the textarea.
 	const onKeyDown = (e) => {
@@ -135,6 +162,18 @@ export default function NotesApp(
 			save();
 		}
 	};
+
+	// the close guard: the window asks before closing when there are
+	// changes to lose - an untouched or empty compose window closes
+	// silently
+	useEffect(() => {
+		patchWindow(win.id, {
+			unsaved: dirty && (
+				(text ?? '').trim() !== '' ||
+				(win.title ?? '').trim() !== ''
+			),
+		});
+	}, [dirty, text, win.title, win.id, patchWindow]);
 
 	const words = text
 		? (text.trim().match(/\S+/g) ?? []).length
@@ -148,16 +187,6 @@ export default function NotesApp(
 		() => (rendered ? renderMarkdown(text) : ''),
 		[rendered, text]
 	);
-
-	if( !id && !draft ) {
-		return (
-			<div className="app notes">
-				<div className="notes-loading">
-					Open a document from the Files app to edit it here.
-				</div>
-			</div>
-		);
-	}
 
 	if( error ) {
 		return (
@@ -177,10 +206,47 @@ export default function NotesApp(
 
 	return (
 		<div className="app notes">
+			{/* the KB picker (while composing), the status and the
+			    Save button ride in the window's title bar, like the
+			    other editors. The title bar is draggable, so the
+			    controls swallow pointer and double-click. */}
+			<TitlebarPortal winId={win.id}>
+				<div
+					className="titlebar-controls"
+					onPointerDown={(e) => e.stopPropagation()}
+					onDoubleClick={(e) => e.stopPropagation()}
+				>
+					{composing && (
+						<select
+							className="editor-kb"
+							value={kb}
+							title="The knowledge base this document will be created in"
+							onChange={(e) => setKb(e.target.value)}
+						>
+							{kbs.map((k) => (
+								<option key={k.name} value={k.name}>{k.name}</option>
+							))}
+						</select>
+					)}
+					<span className={`titlebar-status ${status === 'Complete' ? 'ok' : 'warn'}`}>
+						{status ?? '…'}
+					</span>
+					<button
+						disabled={
+							!dirty || saving || (composing && !(win.title ?? '').trim())
+						}
+						title={
+							composing
+								? 'Create the document in the selected knowledge base'
+								: 'Save the edited text through the document lifecycle'
+						}
+						onClick={save}
+					>
+						{saving ? 'Saving…' : 'Save'}
+					</button>
+				</div>
+			</TitlebarPortal>
 			<div className="notes-toolbar">
-				<span className={`notes-status ${status === 'Complete' ? 'ok' : 'warn'}`}>
-					{status ?? '…'}
-				</span>
 				{tags.length > 0 && (
 					<span className="notes-tags">
 						{tags.map((tag) => (
@@ -211,37 +277,6 @@ export default function NotesApp(
 				>
 					{rendered ? 'Text' : 'Preview'}
 				</button>
-				<button
-					className="primary"
-					disabled={!dirty || saving || (draft && !title.trim())}
-					onClick={save}
-				>
-					{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}
-				</button>
-			</div>
-			<div className="notes-titlebar">
-				{/* editable until the document exists: a draft's
-				    title names its first save, a registered
-				    document keeps it */}
-				<input
-					className="notes-title"
-					value={title}
-					placeholder="Title"
-					disabled={!!docId}
-					title={
-						docId
-							? 'A registered document keeps its title; delete and re-create it to change the name'
-							: 'The document title'
-					}
-					onChange={(e) => {
-						setTitle(e.target.value);
-						if( draft ) {
-							setDirty(true);
-						}
-					}}
-					onKeyDown={onKeyDown}
-					spellCheck={false}
-				/>
 			</div>
 			{rendered ? (
 				<div

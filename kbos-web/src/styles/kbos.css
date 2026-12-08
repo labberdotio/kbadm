@@ -601,6 +601,219 @@ button {
 }
 
 /* ==================================================================
+ * Confirmation dialog
+ * ================================================================== */
+
+/* the unsaved-changes guard's sheet: a small card over a dimmed
+   backdrop, centred on the desktop */
+
+.confirm-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 800;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(10, 10, 14, 0.45);
+	backdrop-filter: blur(2px);
+}
+
+.confirm-dialog {
+	width: min(360px, calc(100vw - 48px));
+	padding: 16px 18px 14px;
+	border-radius: 12px;
+	background: rgba(28, 28, 36, 0.97);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+	animation: confirm-in 0.18s ease;
+}
+
+@keyframes confirm-in {
+	from { transform: scale(0.96); opacity: 0; }
+	to   { transform: scale(1); opacity: 1; }
+}
+
+.confirm-title {
+	font-weight: 700;
+	font-size: 13.5px;
+	margin-bottom: 6px;
+}
+
+.confirm-body {
+	font-size: 12.5px;
+	color: var(--text-dim);
+	line-height: 1.5;
+	user-select: text;
+}
+
+.confirm-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.confirm-actions button {
+	border: 1px solid var(--border);
+	border-radius: 7px;
+	background: #ffffff0d;
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 600;
+	padding: 5px 14px;
+	cursor: pointer;
+}
+
+.confirm-actions button:hover {
+	background: #ffffff1a;
+}
+
+.confirm-actions .confirm-btn {
+	background: var(--accent);
+	border-color: transparent;
+	color: #14121a;
+}
+
+.confirm-actions .confirm-btn:hover {
+	filter: brightness(1.1);
+}
+
+/* ==================================================================
+ * Window title bar: status and controls
+ * ================================================================== */
+
+/* the app-owned controls riding on the right of the title bar: the
+   KB picker, the status pill and the Save button. The buttons keep
+   the shell's titlebar button look. */
+.titlebar-controls {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-left: auto;
+	padding-left: 10px;
+}
+
+.titlebar-controls button {
+	border: 1px solid var(--border);
+	border-radius: 7px;
+	background: #ffffff14;
+	color: var(--text);
+	font-size: 11.5px;
+	font-weight: 600;
+	padding: 3px 12px;
+	cursor: pointer;
+}
+
+.titlebar-controls button:hover:not(:disabled) {
+	background: #ffffff26;
+}
+
+.titlebar-controls button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+/* the KB the document lives in / will be created in */
+.editor-kb {
+	border: 1px solid var(--border);
+	border-radius: 7px;
+	background: #ffffff14;
+	color: var(--text);
+	font-size: 11.5px;
+	font-weight: 600;
+	padding: 3px 6px;
+	cursor: pointer;
+	max-width: 140px;
+}
+
+.editor-kb:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+/* the draft/complete verdict pill */
+.titlebar-status {
+	font-size: 11px;
+	font-weight: 600;
+	padding: 2px 9px;
+	border-radius: 999px;
+	white-space: nowrap;
+}
+
+.titlebar-status.ok   { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
+.titlebar-status.warn { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+
+/* ==================================================================
+ * Confirmation dialog
+ * ================================================================== */
+
+/* the unsaved-changes guard: a small sheet over a dimmed backdrop */
+
+.confirm-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 900;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(8, 8, 12, 0.5);
+	backdrop-filter: blur(2px);
+}
+
+.confirm-dialog {
+	width: min(360px, calc(100vw - 48px));
+	border-radius: 14px;
+	background: rgba(30, 30, 38, 0.97);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+	padding: 18px 20px 16px;
+}
+
+.confirm-title {
+	font-size: 14px;
+	font-weight: 700;
+	margin-bottom: 6px;
+}
+
+.confirm-body {
+	font-size: 12.5px;
+	color: var(--text-dim);
+	line-height: 1.5;
+}
+
+.confirm-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 16px;
+}
+
+.confirm-actions button {
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: #ffffff12;
+	color: var(--text);
+	font-size: 12.5px;
+	font-weight: 600;
+	padding: 6px 16px;
+	cursor: pointer;
+}
+
+.confirm-actions button:hover {
+	background: #ffffff24;
+}
+
+.confirm-actions .confirm-btn {
+	background: var(--accent);
+	border-color: transparent;
+	color: #14121a;
+}
+
+.confirm-actions .confirm-btn:hover {
+	filter: brightness(1.1);
+}
+
+/* ==================================================================
  * Windows
  * ================================================================== */
 
@@ -642,6 +855,28 @@ button {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+/* the editable window title: the plain one's look plus a caret and
+   a focus tint, so it reads as a field while composing a document */
+
+.title-input {
+	background: transparent;
+	border: none;
+	outline: none;
+	font: inherit;
+	padding: 0;
+	caret-color: var(--accent);
+	user-select: text;
+	cursor: text;
+}
+
+.title-input:focus {
+	color: var(--text);
+}
+
+.title-input::placeholder {
+	color: var(--text-faint);
 }
 
 /* The app-controlled title bar slot: apps portal their own controls
@@ -1155,49 +1390,16 @@ button {
 	border-bottom: 1px solid var(--border);
 }
 
-/* the document title: editable while composing a draft - its title
-   names the document the first save creates - read-only once the
-   document is registered */
-.notes-titlebar {
-	flex: none;
-	padding: 10px 16px 0;
-}
+/* the draft/complete status pill in the editors' title bars */
 
-.notes-title {
-	width: 100%;
-	border: none;
-	outline: none;
-	background: transparent;
-	color: var(--text);
-	font-size: 18px;
-	font-weight: 600;
-	padding: 2px 0 8px;
-	border-bottom: 1px solid transparent;
-	user-select: text;
-}
-
-.notes-title:not(:disabled):focus {
-	border-bottom-color: var(--accent);
-}
-
-.notes-title:disabled {
-	opacity: 1;
-	-webkit-text-fill-color: var(--text);
-	cursor: default;
-}
-
-.notes-title::placeholder {
-	color: var(--text-faint);
-}
-
-.notes-status {
+.titlebar-status {
 	font-size: 11.5px;
 	padding: 2px 9px;
 	border-radius: 999px;
 }
 
-.notes-status.ok   { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
-.notes-status.warn { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+.titlebar-status.ok   { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
+.titlebar-status.warn { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
 
 /* the document's tags next to its verdict in the toolbar */
 .notes-tags {

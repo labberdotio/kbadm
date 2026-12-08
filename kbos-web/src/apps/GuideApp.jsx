@@ -49,7 +49,7 @@ const PAGES = [
 					lifecycle.
 				</p>
 				<ul>
-					<li><strong>Open</strong> or double-click a document to open it in Notes.</li>
+					<li><strong>Open</strong> or double-click a document to open it in Notes; the context menu also opens it into the Editor or Vmax app — one window per document, like any OS.</li>
 					<li><strong>Delete</strong> removes the document: its chunk links, its vector rows and its document row.</li>
 					<li><strong>Ask</strong> opens a Terminal already pointed at that knowledge base.</li>
 				</ul>
@@ -65,7 +65,9 @@ const PAGES = [
 				<p>
 					Notes views and edits one document at a time. The text is
 					reconstructed from the document's stored chunks, ordered by
-					chunk index.
+					chunk index. Opened with no document, it composes one:
+					type the title into the title bar, pick the knowledge
+					base and write.
 				</p>
 				<p>
 					Saving (<kbd>Ctrl</kbd>+<kbd>S</kbd>) goes through the full
@@ -74,6 +76,11 @@ const PAGES = [
 					sets, re-ingests what changed and re-validates — so the
 					document row and its vectors never drift apart.
 				</p>
+				<ul>
+					<li>The title bar carries the document's name, the KB it lives in, its lifecycle status and the Save button.</li>
+					<li>While composing, the title bar's title is an editable field naming the document the first save creates.</li>
+					<li>Closing a window with unsaved changes asks first.</li>
+				</ul>
 			</>
 		),
 	},
@@ -90,7 +97,7 @@ const PAGES = [
 					document's file extension.
 				</p>
 				<ul>
-					<li>Opened from the dock, pick a KB and a document in the toolbar.</li>
+					<li>Each window is bound to one document — open one from the Files app. Opened with no document it composes a new one: type the title into the title bar, pick the KB and write.</li>
 					<li>
 						Saving (<kbd>Ctrl</kbd>+<kbd>S</kbd>) runs the same
 						document lifecycle as Notes — the edit is re-ingested
@@ -125,8 +132,9 @@ const PAGES = [
 						reconciles the vectors.
 					</li>
 					<li>
-						Opened from the dock, pick a KB and a document in the
-						toolbar, like the Editor app.
+						One document per window, like the Editor app — open one
+						from Files; opened with no document it composes a new
+						one.
 					</li>
 					<li>
 						Monaco and the vim bindings are only fetched the first
@@ -287,8 +295,9 @@ const PAGES = [
 			<ul>
 				<li><kbd>Ctrl</kbd>+<kbd>Space</kbd> — open / close the launcher</li>
 				<li><kbd>Esc</kbd> — close the launcher or a context menu</li>
-				<li><kbd>Ctrl</kbd>+<kbd>S</kbd> — save the document in Notes</li>
+				<li><kbd>Ctrl</kbd>+<kbd>S</kbd> — save the document in Notes, the Editor or Vmax</li>
 				<li><kbd>Ctrl</kbd>+<kbd>C</kbd> — stop a streaming chat answer in the Terminal</li>
+				<li><kbd>Esc</kbd> — dismiss the unsaved-changes dialog</li>
 				<li>Double-click a title bar — maximise / restore a window</li>
 			</ul>
 		),
