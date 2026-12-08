@@ -197,7 +197,9 @@ export default function TerminalApp(
 		const onEvent = ({ event, data }) => {
 			switch( event ) {
 				case 'chat-id':
-					setStoredChatId(kb, data);
+					// the frame is a ChatTypeResponse JSON whose
+					// content is the chat UUID, not the bare UUID
+					setStoredChatId(kb, eventText(data));
 					break;
 				case 'start':
 					break;
