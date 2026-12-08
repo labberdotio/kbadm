@@ -214,6 +214,17 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 				knowledgebase.getConfig().get("model").toString()
 			).timeout(
 				timeout
+			// Hybrid-thinking models (qwen3 on llama.cpp) only stream
+			// reasoning_content when chat_template_kwargs.thinking is
+			// true; extraBody is forwarded as additional request body
+			// properties by the OpenAI client.
+			).extraBody(
+				Map.of("chat_template_kwargs", Map.of("thinking", true))
+			// Keep reasoning content out of the replayed history; the
+			// llama.cpp template does not need past thinking and it
+			// bloats every follow-up request.
+			).replayReasoningContent(
+				false
 			).build()
 		).build();
 
