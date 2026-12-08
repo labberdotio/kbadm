@@ -33,7 +33,8 @@ See `README.md` for the full overview.
 - `kbadmapp/` — Spring Boot web app (`io.labber:kbadmapp`, war) built on the
   lib: `KBController` (`/load/{kb}`, `/refs/{kb}`, `/ask/{kb}`),
   `chat/ChatController` (`POST /api/chat/stream`, SSE), `ChatService`
-  (advisor stack), `Application`, Spring config classes.
+  (advisor stack), `JdbcChatMemoryRepository` (chat history in the
+  `chat_message` table), `Application`, Spring config classes.
 - Root scripts: `common.sh` (env vars for hosts/ports used by test scripts),
   `testchat.sh` (smoke-test the streaming chat endpoint).
 
@@ -123,7 +124,15 @@ reconciled (`DocumentSynchronizer.reconcileDocument()`): the validator and
 with the stored chunks — identical data is left alone, broken links are
 repaired by re-registration, and changed or broken chunk sets are dropped and
 re-ingested (via the driver `deleteDocument`/`deleteDocumentChunks`/
-`deleteChunks`). When building upload/save features, route them through
+`deleteChunks`). Chat history works the same way: every chat has a UUID
+(reported to the client as the stream's first `chat-id` event; send it back
+as `"chatId"` to resume), and the full exchange — prompt, answer, and
+reasoning — is stored per message in the `chat_message` table via
+`JdbcChatMemoryRepository`, which also feeds the memory advisor the resumed
+chat's context. `ChatService.saveChatHistory()` writes the rows when the
+stream ends; the repository's `saveAll()` is a deliberate no-op so the
+windowed memory cannot truncate the stored record. When building
+upload/save features, route them through
 `DocumentSynchronizer` rather than adding another path that skips the
 three-table lifecycle. The reference write path also lives in
 `kbadmlib/src/test/java/io/labber/jdbc/JdbcTest4.java` and the end-to-end
