@@ -78,6 +78,33 @@ const PAGES = [
 		),
 	},
 	{
+		id: 'editor',
+		label: 'Editor',
+		title: 'The Editor app',
+		body: (
+			<>
+				<p>
+					Editor is the Monaco editor from VS Code, on the
+					knowledge bases' documents: line numbers, find and
+					replace, and syntax highlighting picked from the
+					document's file extension.
+				</p>
+				<ul>
+					<li>Opened from the dock, pick a KB and a document in the toolbar.</li>
+					<li>
+						Saving (<kbd>Ctrl</kbd>+<kbd>S</kbd>) runs the same
+						document lifecycle as Notes — the edit is re-ingested
+						and the vectors reconciled.
+					</li>
+					<li>
+						Monaco is only fetched the first time the app opens,
+						so the rest of the desktop stays light.
+					</li>
+				</ul>
+			</>
+		),
+	},
+	{
 		id: 'terminal',
 		label: 'Terminal',
 		title: 'The Terminal',
