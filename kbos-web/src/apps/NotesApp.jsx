@@ -3,11 +3,12 @@
 // All rights reserved.
 //
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Label as TagIcon } from '@mui/icons-material';
 
 import { useOS } from '../store/os';
 import { api } from '../api/client';
+import { looksLikeMarkdown, renderMarkdown } from '../utils/markdown';
 
 /**
  * Notes: view and edit one document of a knowledge base. Saving goes
@@ -36,6 +37,11 @@ export default function NotesApp(
 	// id is tracked separately so the next save does not hit a stale one
 	const [docId, setDocId] = useState(id ?? null);
 	const [text, setText] = useState(draft ? draft.text : null);
+	// the rendered preview: null follows the auto-detection on the
+	// text, true/false force the view until the text changes again.
+	// A draft is model-generated markdown by construction, so it
+	// opens rendered.
+	const [preview, setPreview] = useState(draft ? true : null);
 	const [status, setStatus] = useState(draft ? 'Draft' : null);
 	const [tags, setTags] = useState(draft?.tags ?? []);
 	const [error, setError] = useState(null);
@@ -56,6 +62,9 @@ export default function NotesApp(
 		request
 			.then((doc) => {
 				setText(doc.text ?? '');
+				// the freshly loaded document decides its own view
+				// again unless the user has forced one
+				setPreview(null);
 				setStatus(doc.status ?? null);
 				setTags(doc.tags ?? []);
 				setDirty(false);
@@ -116,6 +125,15 @@ export default function NotesApp(
 		? (text.trim().match(/\S+/g) ?? []).length
 		: 0;
 
+	// the auto-detected view: markdown structure earns a rendered
+	// preview, plain imported text stays raw
+	const markdown = useMemo(() => looksLikeMarkdown(text), [text]);
+	const rendered = preview ?? markdown;
+	const html = useMemo(
+		() => (rendered ? renderMarkdown(text) : ''),
+		[rendered, text]
+	);
+
 	if( !id && !draft ) {
 		return (
 			<div className="app notes">
@@ -163,6 +181,21 @@ export default function NotesApp(
 					</span>
 				)}
 				<span className="notes-toolbar-spacer" />
+				{/* the view toggle is always there: the auto-detection
+				    picks the default, either view can be forced */}
+				<button
+					className={rendered ? 'active' : ''}
+					title={
+						rendered
+							? 'Show the raw text'
+							: 'Render the markdown preview'
+					}
+					onClick={() =>
+						setPreview(rendered ? false : true)
+					}
+				>
+					{rendered ? 'Text' : 'Preview'}
+				</button>
 				<button
 					className="primary"
 					disabled={!dirty || saving}
@@ -171,19 +204,34 @@ export default function NotesApp(
 					{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}
 				</button>
 			</div>
-			<textarea
-				ref={textareaRef}
-				className="notes-editor"
-				value={text}
-				onChange={(e) => {
-					setText(e.target.value);
-					setDirty(true);
-				}}
-				onKeyDown={onKeyDown}
-				spellCheck={false}
-			/>
+			{rendered ? (
+				<div
+					className="notes-preview"
+					onDoubleClick={() => setPreview(false)}
+					title="Double-click to edit the text"
+				>
+					{/* the renderer escapes its input up front, so
+					    the markup it builds is safe to inject */}
+					<div dangerouslySetInnerHTML={{ __html: html }} />
+				</div>
+			) : (
+				<textarea
+					ref={textareaRef}
+					className="notes-editor"
+					value={text}
+					onChange={(e) => {
+						setText(e.target.value);
+						setDirty(true);
+					}}
+					onKeyDown={onKeyDown}
+					spellCheck={false}
+				/>
+			)}
 			<div className="notes-footer">
 				{words} words · {text.length} characters ·{' '}
+				{rendered && preview === null
+					? 'markdown detected · '
+					: ''}
 				{saving ? 'saving…' : dirty ? 'unsaved changes' : 'saved'}
 			</div>
 		</div>
