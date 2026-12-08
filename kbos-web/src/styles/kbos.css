@@ -250,17 +250,36 @@ button {
 	z-index: 500;
 }
 
-.menubar-logo {
-	color: var(--accent);
-	font-size: 13px;
-}
+/* The GNOME-style menu bar buttons: Activities and the focused
+   app's menu (icon + name + caret), both plain text until hovered. */
 
-.menubar-os {
+.menubar-activities,
+.menubar-app-menu {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	background: none;
+	border: none;
+	border-radius: 6px;
+	padding: 4px 10px;
+	font: inherit;
 	font-weight: 700;
 	letter-spacing: 0.3px;
+	color: var(--text);
+	cursor: pointer;
+}
+
+.menubar-activities:hover,
+.menubar-app-menu:hover {
+	background: rgba(255, 255, 255, 0.1);
 }
 
 .menubar-app {
+	color: var(--text-dim);
+}
+
+.menubar-caret {
+	font-size: 9px;
 	color: var(--text-dim);
 }
 
@@ -470,6 +489,20 @@ button {
 
 .context-menu button:hover {
 	background: var(--accent-soft);
+}
+
+/* Label with an optional icon tile in front (Activities menu). */
+
+.context-item-text {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	min-width: 0;
+}
+
+.context-menu-glyph {
+	display: inline-flex;
+	flex: none;
 }
 
 .context-shortcut {
