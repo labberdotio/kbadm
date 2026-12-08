@@ -79,8 +79,9 @@ and — as the project matures — MCP endpoints.
     `GET /api/kbs` (the configured knowledge bases),
     `GET /api/kbs/{kb}/documents` (registered documents with their
     validator status), `GET`/`PUT`/`DELETE /api/kbs/{kb}/documents/{id}`
-    (read the document text — reconstructed from its ordered chunks —
-    save an edit, or delete the document with its chunks and vectors),
+    (fetch the whole document — verdict, tags, timestamps and its
+    text reconstructed from its ordered chunks — save an edit, or
+    delete the document with its chunks and vectors),
     `PUT /api/kbs/{kb}/documents/{id}/tags` (replace a document's tag
     set, rewriting both the document row's tag column and the store's
     normalized tag tables).
