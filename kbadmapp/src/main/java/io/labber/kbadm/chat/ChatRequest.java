@@ -6,6 +6,8 @@
 
 package io.labber.kbadm.chat;
 
+import java.util.List;
+
 /**
  * 
  * @author john
@@ -14,6 +16,8 @@ package io.labber.kbadm.chat;
 public class ChatRequest {
 
 	private String prompt;
+
+	private List<ChatAttachment> attachments;
 
 	/**
 	 * 
@@ -31,6 +35,26 @@ public class ChatRequest {
 		String prompt
 	) {
 		this.prompt = prompt;
+	}
+
+	/**
+	 * The files attached to the prompt (images the vision model reads
+	 * directly); may be null or empty.
+	 * 
+	 * @return
+	 */
+	public List<ChatAttachment> getAttachments() {
+		return attachments;
+	}
+
+	/**
+	 * 
+	 * @param attachments
+	 */
+	public void setAttachments(
+		List<ChatAttachment> attachments
+	) {
+		this.attachments = attachments;
 	}
 
 	/**
