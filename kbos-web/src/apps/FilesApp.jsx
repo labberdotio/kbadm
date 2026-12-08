@@ -198,6 +198,17 @@ export default function FilesApp(
 				: [...list, tag]);
 	};
 
+	// every tag found anywhere in the knowledge base's documents,
+	// alphabetical: the document menu offers all of them, not just
+	// the ones the current view happens to show
+	const allTags = useMemo(() => {
+		const set = new Set();
+		(docs ?? []).forEach((d) => {
+			(d.tags ?? []).forEach((t) => set.add(t));
+		});
+		return [...set].sort((a, b) => a.localeCompare(b));
+	}, [docs]);
+
 	// the visible rows: the searched set narrowed by the picked tags
 	// (a document matches when it carries any of them), then sorted
 	const rows = useMemo(() => {
@@ -256,11 +267,41 @@ export default function FilesApp(
 
 	const closeMenu = () => setMenu(null);
 
+	// the menu's document, looked up fresh from the list so a tag
+	// toggle updates the check marks while the menu stays open
+	const menuDoc = menu
+		? (docs ?? []).find((d) => d.id === menu.doc.id) ?? menu.doc
+		: null;
+
+	// Add or remove one tag on the menu's document: the local list
+	// flips the check mark right away, and the new tag set is
+	// persisted through the tags endpoint; a failure restores the
+	// previous set.
+	const toggleDocTag = async (tag) => {
+		const doc = menuDoc;
+		if( !doc ) {
+			return;
+		}
+		const current = doc.tags ?? [];
+		const next = current.includes(tag)
+			? current.filter((t) => t !== tag)
+			: [...current, tag];
+		setDocs((list) => (list ?? []).map((d) =>
+			d.id === doc.id ? { ...d, tags: next } : d));	
+		try {
+			await api.setDocumentTags(kb, doc.id, next);
+		} catch( e ) {
+			notify('Tag update failed', e.message);
+			setDocs((list) => (list ?? []).map((d) =>
+				d.id === doc.id ? { ...d, tags: current } : d));
+		}
+	};
+
 	const docMenuItems = () => {
 		if( !menu ) {
 			return [];
 		}
-		return [
+		const items = [
 			{
 				label: 'Open',
 				action: () => openDoc(menu.doc),
@@ -283,6 +324,20 @@ export default function FilesApp(
 				action: removeDoc,
 			},
 		];
+		if( allTags.length > 0 ) {
+			const docTags = menuDoc?.tags ?? [];
+			items.push({ heading: true, label: 'Tags' });
+			allTags.forEach((tag) => {
+				items.push({
+					label: tag,
+					glyph: <TagIcon className="files-menu-tag-icon" fontSize="small" />,
+					checked: docTags.includes(tag),
+					keepOpen: true,
+					action: () => toggleDocTag(tag),
+				});
+			});
+		}
+		return items;
 	};
 
 	const emptyNote = error
