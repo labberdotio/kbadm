@@ -93,6 +93,9 @@ small operating system, served by the Spring app at `/llm/kbos/`:
 - **Editor** — the Monaco editor from VS Code on a KB's documents,
   with extension-based syntax highlighting; saving runs the same
   lifecycle as Notes. Monaco is lazily loaded on first open.
+- **Vmax** — a vi/vim clone: Monaco with the monaco-vim keybindings,
+  modal editing with a mode status line and a `:` cmdline; `:w` and
+  `Ctrl/Cmd+S` save through the same document lifecycle.
 - **Terminal** — a chat interface: anything that is not a local command is
   streamed back from `POST /api/chat/stream`, resuming the chat by its id.
 - **Agent** — the MUI X chat surface styled after the OpenCode TUI: the
