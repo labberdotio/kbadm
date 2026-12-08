@@ -64,8 +64,9 @@ export default function AgentApp(
 	const settings = useOS((s) => s.settings);
 	// The chat UUIDs live in the OS store, persisted in localStorage,
 	// so closing and reopening the Agent resumes the same conversation
-	// instead of starting a fresh one.
-	const setChatId = useOS((s) => s.setChatId);
+	// instead of starting a fresh one. The store only seeds new
+	// windows: two agents open on the same kb keep their own sessions.
+	const setStoredChatId = useOS((s) => s.setChatId);
 
 	// ||, not ??: an unset defaultKb is an empty string, which ??
 	// would happily keep, leaving the agent without a knowledge base.
@@ -82,7 +83,13 @@ export default function AgentApp(
 	// rendered by remounting the ChatBox with the stored messages -
 	// initialMessages is only read on mount, so the remount is the
 	// way in. threadKey forces that remount.
-	const chatId = useOS((s) => s.chatIds[kb]) || null;
+	const [chatId, setChatId] = useState(
+		() => useOS.getState().chatIds[kb] || null
+	);
+	// the adapter is built once and must see this window's current
+	// chat id without being rebuilt: ref only
+	const chatIdRef = useRef(chatId);
+	chatIdRef.current = chatId;
 	const clearChatId = useOS((s) => s.clearChatId);
 	const [history, setHistory] = useState(null);
 	const [threadKey, setThreadKey] = useState(0);
@@ -122,7 +129,8 @@ export default function AgentApp(
 	// Reopen (or switch kb) with a continued chat: show its stored
 	// thread; without one, start the thread empty.
 	useEffect(() => {
-		const id = useOS.getState().chatIds[kb];
+		const id = useOS.getState().chatIds[kb] || null;
+		setChatId(id);
 		if( id ) {
 			restoreSession(kb, id);
 		} else {
@@ -138,9 +146,11 @@ export default function AgentApp(
 	 */
 	const pickSession = (id) => {
 		if( id ) {
-			setChatId(kb, id);
+			setChatId(id);
+			setStoredChatId(kb, id);
 			restoreSession(kb, id);
 		} else {
+			setChatId(null);
 			clearChatId(kb);
 			setHistory([]);
 			setThreadKey((k) => k + 1);
@@ -152,16 +162,22 @@ export default function AgentApp(
 			createKbAdapter({
 				baseUrl: API_ROOT,
 				getKb: () => kbRef.current,
-				// read through getState(): the adapter is built once but
-				// must see the latest persisted ids
-				getChatId: (name) => useOS.getState().chatIds[name] || null,
-				setChatId: (name, uuid) => setChatId(name, uuid),
+				// this window's current chat, via the ref: the
+				// adapter is built once and must not follow other
+				// windows' session switches in the store
+				getChatId: () => chatIdRef.current,
+				// a new chat id from the server becomes this
+				// window's chat and the kb's resumed chat
+				setChatId: (name, uuid) => {
+					setStoredChatId(name, uuid);
+					if( name === kbRef.current ) setChatId(uuid);
+				},
 				// the exchange is stored when the stream ends; refresh
 				// the session dropdown's conversation list then
 				onFinish: () => setSessionTick((t) => t + 1),
 			}),
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[setChatId]
+		[setStoredChatId]
 	);
 
 	// The KB chooser rides in the window's title bar; the title bar
