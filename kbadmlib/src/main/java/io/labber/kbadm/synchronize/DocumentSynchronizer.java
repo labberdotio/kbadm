@@ -9,6 +9,7 @@ package io.labber.kbadm.synchronize;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -24,8 +25,12 @@ import io.labber.kbadm.model.Chunk;
 import io.labber.kbadm.model.Document;
 import io.labber.kbadm.model.DocumentChunk;
 import io.labber.kbadm.model.Metadata;
+import io.labber.kbadm.model.Status;
 import io.labber.kbadm.store.IStore;
+import io.labber.kbadm.validator.DocumentRepairer;
 import io.labber.kbadm.validator.DocumentValidator;
+import io.labber.kbadm.validator.RepairStatus;
+import io.labber.kbadm.validator.ValidationStatus;
 
 /**
  * 
@@ -92,7 +97,9 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	/**
 	 * Synchronize a document into the store from a file: ingest the
 	 * file into the vector store when the document is not yet
-	 * registered, then validate its chunks and register the document
+	 * registered, reconcile the stored document against the file when
+	 * it is (repairing or re-ingesting as the validator and repairer
+	 * require), then validate its chunks and register the document
 	 * row with its chunk links. Returns the validated document with
 	 * its status/reason verdict.
 	 *
@@ -123,11 +130,19 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		String document = file.getName();
 
 		// Ingest the file into the vector store when the document is
-		// not yet registered in the document store; re-uploads skip
-		// the ingest until repair-on-reupload lands.
+		// not yet registered in the document store; a registered
+		// document is reconciled against the file instead, which
+		// leaves matching documents alone and repairs or re-ingests
+		// the ones that drifted.
 		Collection<Document> documents = this.getDriver().getDocuments(document);
 		if( (documents == null) || (documents.size() == 0) ) {
 			this.ingestDocument(file);
+		} else {
+			this.reconcileDocument(
+				documents.iterator().next(), 
+				null, 
+				file
+			);
 		}
 
 		// Validate the document's chunks against the vector store and
@@ -208,6 +223,34 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		File file
 	) throws KBException {
 
+		String text = this.extractText(file);
+
+		String document = file.getName();
+
+		if( text.trim().isEmpty() ) {
+			// An empty file has no text to embed; like a document
+			// without chunks, it stays unregistered.
+			System.out.println(" Document " + document + " is empty, skip ingest");
+			return;
+		}
+
+		this.ingestText(document, text);
+
+	}
+
+	/**
+	 * Extract the text of a file with Tika, concatenating the texts
+	 * of the extracted documents. An empty file extracts to the
+	 * empty string.
+	 *
+	 * @param file
+	 * @return
+	 * @throws KBException
+	 */
+	protected String extractText(
+		File file
+	) throws KBException {
+
 		if( file == null ) {
 			throw new KBException("File does not exist.");
 		}
@@ -224,16 +267,11 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 			throw new KBException("File " + file.getAbsolutePath() + " is not readable.");
 		}
 
-		String document = file.getName();
-
 		if( file.length() == 0 ) {
-			// An empty file has no text to embed; like a document
-			// without chunks, it stays unregistered.
-			System.out.println(" Document " + document + " is empty, skip ingest");
-			return;
+			// An empty file has no text to extract.
+			return "";
 		}
 
-		// Extract the text with Tika.
 		List<org.springframework.ai.document.Document> documents = new TikaDocumentReader(
 			new FileSystemResource(file)
 		).get();
@@ -253,7 +291,48 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 			}
 		}
 
-		this.ingestText(document, text.toString());
+		return text.toString();
+
+	}
+
+	/**
+	 * Split text into chunks with the configured text splitter; a
+	 * chunkSize of zero or less selects the TokenTextSplitter
+	 * defaults. Empty text splits into no chunks.
+	 *
+	 * @param text
+	 * @return
+	 */
+	protected List<org.springframework.ai.document.Document> splitText(
+		String text
+	) {
+
+		List<org.springframework.ai.document.Document> splitDocuments = new ArrayList<org.springframework.ai.document.Document>();
+
+		if( (text == null) || (text.trim().isEmpty()) ) {
+			return splitDocuments;
+		}
+
+		TextSplitter textSplitter = new TokenTextSplitter();
+		if( this.chunkSize > 0 ) {
+			textSplitter = TokenTextSplitter.builder()
+				.withChunkSize(this.chunkSize)
+				.withMinChunkSizeChars(this.minChunkSizeChars)
+				.withMinChunkLengthToEmbed(this.minChunkLengthToEmbed)
+				.withMaxNumChunks(this.maxNumChunks)
+				.withKeepSeparator(this.keepSeparator)
+				.build();
+		}
+
+		splitDocuments.addAll(
+			textSplitter.apply(
+				List.of(
+					new org.springframework.ai.document.Document(text)
+				)
+			)
+		);
+
+		return splitDocuments;
 
 	}
 
@@ -288,22 +367,7 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		String documentId = UUID.randomUUID().toString();
 
 		// Split the text into chunks.
-		TextSplitter textSplitter = new TokenTextSplitter();
-		if( this.chunkSize > 0 ) {
-			textSplitter = TokenTextSplitter.builder()
-				.withChunkSize(this.chunkSize)
-				.withMinChunkSizeChars(this.minChunkSizeChars)
-				.withMinChunkLengthToEmbed(this.minChunkLengthToEmbed)
-				.withMaxNumChunks(this.maxNumChunks)
-				.withKeepSeparator(this.keepSeparator)
-				.build();
-		}
-
-		List<org.springframework.ai.document.Document> splitDocuments = textSplitter.apply(
-			List.of(
-				new org.springframework.ai.document.Document(text)
-			)
-		);
+		List<org.springframework.ai.document.Document> splitDocuments = this.splitText(text);
 
 		if( splitDocuments.isEmpty() ) {
 			System.out.println(" Document " + document + " has no chunks, skip ingest");
@@ -327,11 +391,163 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	}
 
 	/**
+	 * Reconcile a re-synchronized document against what is already
+	 * stored. The validator judges the registered document, its
+	 * chunks, and its links; the fresh content is split and compared
+	 * with the stored chunks. When the document validates Complete
+	 * and the fresh content produces the same chunks, the document
+	 * is left alone. Otherwise the repairer decides: a document
+	 * whose chunks are intact but whose links are broken is repaired
+	 * by dropping the document row and its links, which the
+	 * registration step rebuilds from the stored chunks; a stale or
+	 * broken chunk set is dropped entirely and re-ingested from the
+	 * fresh content.
+	 *
+	 * Exactly one of text and file must carry the fresh content: the
+	 * file is extracted with Tika when text is null.
+	 *
+	 * @param document the registered document
+	 * @param text the fresh text, or null to extract from the file
+	 * @param file the file to re-ingest from, or null for text
+	 * @throws KBException
+	 */
+	protected void reconcileDocument(
+		Document document, 
+		String text, 
+		File file
+	) throws KBException {
+
+		IDriver driver = this.getDriver();
+
+		String name = document.getName();
+
+		if( (text == null) && (file == null) ) {
+			throw new KBException("No fresh content to reconcile with.");
+		}
+
+		if( text == null ) {
+			text = this.extractText(file);
+		}
+
+		Collection<Chunk> chunks = driver.getChunks(name);
+		Collection<DocumentChunk> documentChunks = driver.getDocumentChunks(document);
+
+		ValidationStatus validation = new DocumentValidator(
+			document, 
+			chunks, 
+			documentChunks
+		).status();
+
+		boolean complete = (validation.getStatus() == Status.COMPLETE);
+		boolean same = this.chunksMatch(chunks, text);
+
+		if( complete && same ) {
+			// The document validates Complete and the fresh content
+			// produces the same chunks that are already stored;
+			// leave the document alone.
+			System.out.println(" Document " + name + " matches the store, leave alone");
+			return;
+		}
+
+		RepairStatus repair = new DocumentRepairer(
+			document, 
+			chunks, 
+			documentChunks
+		).status();
+
+		System.out.println(" Document " + name + " needs repair: " + repair.getStatus().getStatus() + ", " + repair.getReason());
+
+		if( same && repair.isRepaired() ) {
+			// The chunks are intact and unchanged; only the document
+			// row and its chunk links are broken. Drop them; the
+			// registration step rebuilds both from the stored chunks.
+			// The chunk links go first: document_chunk references
+			// both document_store and vector_store.
+			driver.deleteDocumentChunks(document);
+			driver.deleteDocument(document);
+			return;
+		}
+
+		// The content changed or the chunks themselves are broken:
+		// drop everything stored for this document and re-ingest the
+		// fresh content. The chunk links go first: document_chunk
+		// references both document_store and vector_store.
+		driver.deleteDocumentChunks(document);
+		driver.deleteChunks(name);
+		driver.deleteDocument(document);
+
+		if( file != null ) {
+			this.ingestDocument(file);
+		} else {
+			this.ingestText(name, text);
+		}
+
+	}
+
+	/**
+	 * Compare the stored chunks against the chunks the fresh content
+	 * produces: the text is split with the same configuration and
+	 * the chunk texts must match the stored chunk contents, in chunk
+	 * index order.
+	 *
+	 * @param chunks the stored chunks, by source name
+	 * @param text the fresh content text
+	 * @return
+	 * @throws KBException
+	 */
+	protected boolean chunksMatch(
+		Collection<Chunk> chunks, 
+		String text
+	) throws KBException {
+
+		List<org.springframework.ai.document.Document> splitDocuments = this.splitText(text);
+
+		if( (chunks == null) || (chunks.isEmpty()) ) {
+			return splitDocuments.isEmpty();
+		}
+
+		if( chunks.size() != splitDocuments.size() ) {
+			return false;
+		}
+
+		// The store does not guarantee any order; compare the chunks
+		// in chunk index order.
+		List<Chunk> ordered = new ArrayList<Chunk>(chunks);
+		ordered.sort(
+			Comparator.comparingInt(
+				chunk -> {
+					try {
+						return new Metadata(chunk).getChunkIndex();
+					} catch( KBException e ) {
+						// An unreadable metadata sorts last; the
+						// comparison fails on content anyway.
+						return Integer.MAX_VALUE;
+					}
+				}
+			)
+		);
+
+		for( int i = 0; i < ordered.size(); i++ ) {
+			String stored = ordered.get(i).getContent();
+			String fresh = splitDocuments.get(i).getText();
+			if( (stored == null) ? (fresh != null) : !stored.equals(fresh) ) {
+				return false;
+			}
+		}
+
+		return true;
+
+	}
+
+	/**
 	 * Synchronize a text document into the store: when the document
 	 * is not yet registered, ingest the text (split, stamp metadata,
-	 * embed), then validate its chunks and register the document row
-	 * with its chunk links, like synchronize(File) does for files.
-	 * Returns the validated document with its status/reason verdict.
+	 * embed); when it is, reconcile the stored document against the
+	 * text, leaving matching documents alone and repairing or
+	 * re-ingesting the ones that drifted. Then validate the chunks
+	 * and register the document row with its chunk links, like
+	 * synchronize(File) does for files. Returns the validated
+	 * document with its status/reason verdict.
 	 *
 	 * @param document the document name, which doubles as the source
 	 * @param text the document text
@@ -348,11 +564,17 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		}
 
 		// Ingest the text when the document is not yet registered in
-		// the document store; re-uploads skip the ingest until
-		// repair-on-reupload lands.
+		// the document store; a registered document is reconciled
+		// against the text instead.
 		Collection<Document> documents = this.getDriver().getDocuments(document);
 		if( (documents == null) || (documents.size() == 0) ) {
 			this.ingestText(document, text);
+		} else {
+			this.reconcileDocument(
+				documents.iterator().next(), 
+				text, 
+				null
+			);
 		}
 
 		// Validate the document's chunks against the vector store and
