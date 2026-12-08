@@ -10,6 +10,15 @@
 import { create } from 'zustand';
 
 const SETTINGS_KEY = 'kbos.settings.v1';
+const CHAT_IDS_KEY = 'kbos.chatIds.v1';
+
+function loadChatIds() {
+	try {
+		return JSON.parse(localStorage.getItem(CHAT_IDS_KEY)) || {};
+	} catch( e ) {
+		return {};
+	}
+}
 
 const DEFAULT_SETTINGS = {
 	wallpaper: 'aurora',
@@ -52,6 +61,28 @@ export const useOS = create((set, get) => ({
 			// private browsing; keep the session-only settings
 		}
 		set({ settings });
+	},
+
+	// ---- chat ids ---------------------------------------------------
+
+	/**
+	 * The chat UUIDs the backend reported, one per knowledge base
+	 * name. Persisted in localStorage like the settings, so closing
+	 * an app window - or reloading the page - does not lose the
+	 * conversation: reopening the Agent resumes the same server-side
+	 * chat memory instead of starting a fresh one.
+	 */
+	chatIds: loadChatIds(),
+
+	setChatId: (kb, uuid) => {
+		if( !kb || !uuid ) return;
+		const chatIds = { ...get().chatIds, [kb]: uuid };
+		try {
+			localStorage.setItem(CHAT_IDS_KEY, JSON.stringify(chatIds));
+		} catch( e ) {
+			// private browsing; keep the session-only ids
+		}
+		set({ chatIds });
 	},
 
 	// ---- windows ----------------------------------------------------

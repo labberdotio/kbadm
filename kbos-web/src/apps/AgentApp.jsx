@@ -60,6 +60,10 @@ export default function AgentApp(
 	const kbs = useOS((s) => s.kbs);
 	const demo = useOS((s) => s.demo);
 	const settings = useOS((s) => s.settings);
+	// The chat UUIDs live in the OS store, persisted in localStorage,
+	// so closing and reopening the Agent resumes the same conversation
+	// instead of starting a fresh one.
+	const setChatId = useOS((s) => s.setChatId);
 
 	// ||, not ??: an unset defaultKb is an empty string, which ??
 	// would happily keep, leaving the agent without a knowledge base.
@@ -70,8 +74,6 @@ export default function AgentApp(
 	// the adapter must see the latest kb without rebuilding: refs only
 	const kbRef = useRef(kb);
 	kbRef.current = kb || null;
-	// chat UUIDs reported by the backend, one per kb name
-	const chatIdsRef = useRef({});
 
 	const adapter = useMemo(
 		() => demo
@@ -79,12 +81,12 @@ export default function AgentApp(
 			: createKbAdapter({
 				baseUrl: API_ROOT,
 				getKb: () => kbRef.current,
-				getChatId: (name) => chatIdsRef.current[name] || null,
-				setChatId: (name, uuid) => {
-					chatIdsRef.current[name] = uuid;
-				},
+				// read through getState(): the adapter is built once but
+				// must see the latest persisted ids
+				getChatId: (name) => useOS.getState().chatIds[name] || null,
+				setChatId: (name, uuid) => setChatId(name, uuid),
 			}),
-		[demo]
+		[demo, setChatId]
 	);
 
 	return (
