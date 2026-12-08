@@ -81,21 +81,23 @@ public class KbAdminController {
 	}
 
 	/**
-	 * Get the text of a registered document: its chunks read from
-	 * the vector store, ordered by their chunk_index metadata and
-	 * concatenated, with the document's verdict alongside.
+	 * Get one registered document in full: the document row with
+	 * all of its fields (verdict, tags, timestamps, content hash)
+	 * plus its text - its chunks read from the vector store,
+	 * ordered by their chunk_index metadata and concatenated. The
+	 * editing UIs open a document through this one call.
 	 *
 	 * @param kb the knowledge base name
 	 * @param id the document UUID
-	 * @return the document's id, name, status, chunk count and text
+	 * @return the whole document, its text under "text"
 	 * @throws Exception
 	 */
 	@GetMapping("/{kb}/documents/{id}")
-	public Map<String, Object> documentText(
+	public Map<String, Object> document(
 		@PathVariable("kb") String kb, 
 		@PathVariable("id") String id
 	) throws Exception {
-		return this.kbService.getDocumentText(kb, id);
+		return this.kbService.getDocument(kb, id);
 	}
 
 	/**
