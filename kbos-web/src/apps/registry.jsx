@@ -9,6 +9,7 @@ import EditorApp from './EditorApp';
 import VmaxApp from './VmaxApp';
 import TerminalApp from './TerminalApp';
 import AgentApp from './AgentApp';
+import MessagesApp from './MessagesApp';
 import CalendarApp from './CalendarApp';
 import SettingsApp from './SettingsApp';
 import GuideApp from './GuideApp';
@@ -71,6 +72,12 @@ export const APPS = {
 		component: AgentApp,
 	},
 
+	messages: {
+		label: 'Messages',
+		icon: { glyph: '💬', tone: 'charcoal' },
+		component: MessagesApp,
+	},
+
 	calendar: {
 		label: 'Calendar',
 		icon: { glyph: '📅', tone: 'charcoal' },
@@ -91,7 +98,7 @@ export const APPS = {
 
 };
 
-export const APP_ORDER = ['files', 'notes', 'editor', 'vmax', 'terminal', 'agent', 'calendar', 'settings', 'guide'];
+export const APP_ORDER = ['files', 'notes', 'editor', 'vmax', 'terminal', 'agent', 'messages', 'calendar', 'settings', 'guide'];
 
 export const WALLPAPERS = [
 	{ id: 'aurora', label: 'Aurora', url: aurora },

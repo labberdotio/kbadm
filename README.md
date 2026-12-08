@@ -101,6 +101,10 @@ small operating system, served by the Spring app at `/llm/kbos/`:
 - **Agent** — the MUI X chat surface styled after the OpenCode TUI: the
   answer streams under a collapsible reasoning block, the chat id is
   remembered per KB, and the KB selector picks what it answers from.
+- **Messages** — a macOS Messages-style browser of the stored chats:
+  the picked conversation's thread (from `GET /api/chat/conversations`)
+  in the MUI X chat window, the KB's session list in a sidebar; pick a
+  conversation to continue it or compose a new one.
 - **Calendar** — a macOS-style month view of a KB's documents on the days
   they were created or modified; double-click a document to open it in
   Notes.
