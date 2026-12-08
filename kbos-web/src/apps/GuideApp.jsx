@@ -193,9 +193,10 @@ const PAGES = [
 						repeating yourself.
 					</li>
 					<li>
-						The strip under the chat lists the documents the
-						latest answer was grounded in; a chip opens the
-						document, <em>show all</em> opens them in Files.
+						Answers grounded in documents carry their
+						citations in the message: chips under the
+						answer&rsquo;s text - a chip opens the document,
+						<em>show all</em> opens them in Files.
 					</li>
 				</ul>
 			</>
@@ -228,8 +229,8 @@ const PAGES = [
 						conversations are listed; the newest opens first.
 					</li>
 					<li>
-						A restored thread shows the citations of its latest
-						answer under the chat, like the Agent&rsquo;s.
+						Restored answers carry their citations as chips
+						under the text, like the Agent&rsquo;s.
 					</li>
 				</ul>
 			</>

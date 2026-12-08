@@ -12,7 +12,7 @@ import { useOS } from '../store/os';
 import { API_ROOT, api } from '../api/client';
 import { createKbAdapter, createDemoAdapter } from './agentAdapter';
 import TitlebarPortal from '../components/TitlebarPortal';
-import Citations from '../components/Citations';
+import { citationPartRenderer, citationParts } from '../components/Citations';
 
 const MEMBERS = [
 	{ id: 'kbos-user', displayName: 'You', role: 'user' },
@@ -97,41 +97,32 @@ export default function MessagesApp(
 	// a new conversation) and on kb change
 	const [listTick, setListTick] = useState(0);
 
-	// The citations of the latest answer, from the live sources
-	// event or the conversation's /sources endpoint when
-	// restoring; shown in the strip under the thread.
-	const [sources, setSources] = useState(null);
-
 	/**
 	 * Load one conversation into the thread: the stored messages
 	 * become x-chat messages (reasoning as a reasoning part, so it
-	 * shows as the collapsible block) and the ChatBox remounts on
-	 * them.
+	 * shows as the collapsible block; each answer's citations as
+	 * source-document parts, drawn as the chip row under the
+	 * answer) and the ChatBox remounts on them.
 	 */
 	const restoreConversation = async (kbName, id) => {
 		try {
 			const messages = await api.getChatMessages(kbName, id);
-			// the last assistant message's citations, so the strip
-			// under the thread matches the answer shown on top
+			// the citations per stored assistant message, grouped by
+			// the message they cite
+			let sourcesByMessage = new Map();
 			try {
 				const sources = await api.getChatSources(kbName, id);
-				const byMessage = new Map();
+				sourcesByMessage = new Map();
 				for( const s of sources ?? [] ) {
 					if( !s.messageId ) continue;
-					if( !byMessage.has(s.messageId) ) {
-						byMessage.set(s.messageId, []);
+					if( !sourcesByMessage.has(s.messageId) ) {
+						sourcesByMessage.set(s.messageId, []);
 					}
-					byMessage.get(s.messageId).push(s);
+					sourcesByMessage.get(s.messageId).push(s);
 				}
-				let cited = null;
-				for( const m of messages ) {
-					if( m.role !== 'user' && byMessage.has(m.id) ) {
-						cited = byMessage.get(m.id);
-					}
-				}
-				setSources(cited);
 			} catch {
-				setSources(null);
+				// an unreachable /sources endpoint just leaves the
+				// restored answers uncited
 			}
 			setHistory(
 				messages.map((m, i) => ({
@@ -142,6 +133,7 @@ export default function MessagesApp(
 							? [{ type: 'reasoning', text: m.reasoning }]
 							: []),
 						{ type: 'text', text: m.content ?? '' },
+						...citationParts(sourcesByMessage.get(m.id)),
 					],
 					createdAt: m.ts ?? undefined,
 					status: 'sent',
@@ -160,7 +152,6 @@ export default function MessagesApp(
 		setSessions([]);
 		setSelectedId(null);
 		setHistory([]);
-		setSources(null);
 		setThreadKey((k) => k + 1);
 		if( demo || !kb ) return;
 		api.listChatSessions(kb)
@@ -219,7 +210,6 @@ export default function MessagesApp(
 		if( selectedId === null ) return;
 		setSelectedId(null);
 		setHistory([]);
-		setSources(null);
 		setThreadKey((k) => k + 1);
 	};
 
@@ -227,7 +217,7 @@ export default function MessagesApp(
 		if( demo ) {
 			return createDemoAdapter({ getKb: () => kbRef.current });
 		}
-		const base = createKbAdapter({
+		return createKbAdapter({
 			baseUrl: API_ROOT,
 			getKb: () => kbRef.current,
 			// this window's picked conversation, via the ref: a
@@ -243,21 +233,16 @@ export default function MessagesApp(
 			// the exchange is stored when the stream ends;
 			// refresh the session list then
 			onFinish: () => setListTick((t) => t + 1),
-			// the retrieval's citations replace the strip's
-			// as the answer streams in
-			onSources: (list) => setSources(list),
 		});
-		// each new question clears the strip until its own
-		// sources event arrives
-		return {
-			...base,
-			sendMessage: async (args) => {
-				setSources(null);
-				return base.sendMessage(args);
-			},
-		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [demo, setStoredChatId]
+	);
+
+	// The answer's citation parts are drawn as the chip row under
+	// its text; the renderer needs the kb the chips open in.
+	const partRenderers = useMemo(
+		() => ({ 'source-document': citationPartRenderer(kb) }),
+		[kb]
 	);
 
 	// The KB chooser rides in the window's title bar; the title bar
@@ -326,6 +311,7 @@ export default function MessagesApp(
 							initialActiveConversationId={CONVERSATION_ID}
 							initialMessages={history ?? []}
 							members={MEMBERS}
+							partRenderers={partRenderers}
 							variant="compact"
 							features={{
 								conversationList: false,
@@ -334,11 +320,6 @@ export default function MessagesApp(
 							}}
 							sx={{ flex: 1, minHeight: 0 }}
 						/>
-						{sources?.length > 0 && (
-							<div className="agent-citations">
-								<Citations sources={sources} kb={kb} />
-							</div>
-						)}
 					</Box>
 				</div>
 			</div>

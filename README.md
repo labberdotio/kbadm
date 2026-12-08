@@ -154,12 +154,13 @@ alongside the exchange in the `chat_message_source` table, linked to the
 stored assistant message; a restored conversation reads them back through
 `GET /api/chat/conversations/{id}/sources`.
 
-The KBOS chat apps show the citations as chips under the answer — one per
-document, opening it in Notes, with a *show all* action opening a Files
-window listing exactly the cited documents — and the desktop grows a folder
-per recent conversation that cited documents (`GET /api/chat/matches`),
-labelled with the conversation's first question and opening that filtered
-Files view.
+The KBOS chat apps carry the citations in the answer's message itself —
+as `source-document` message parts — drawn as chips under the answer's
+text: one per document, opening it in Notes, with a *show all* action
+opening a Files window listing exactly the cited documents — and the
+desktop grows a folder per recent conversation that cited documents
+(`GET /api/chat/matches`), labelled with the conversation's first
+question and opening that filtered Files view.
 
 ## Document lifecycle
 
