@@ -112,7 +112,10 @@ small operating system, served by the Spring app at `/llm/kbos/`:
   document's context menu lists every tag in the KB with check marks,
   toggling a document's tags through the tags endpoint above.
 - **Notes** — view and edit a document; saving uses the
-  `PUT /api/kbs/{kb}/documents/{id}` lifecycle above.
+  `PUT /api/kbs/{kb}/documents/{id}` lifecycle above. Markdown is
+  auto-detected and offered as a rendered preview (drafts open
+  rendered); the toolbar toggle forces either view, and the
+  renderer escapes its input so imported text can never inject HTML.
 - **Editor** — the Monaco editor from VS Code on a KB's documents,
   with extension-based syntax highlighting; saving runs the same
   lifecycle as Notes. Monaco is lazily loaded on first open.
