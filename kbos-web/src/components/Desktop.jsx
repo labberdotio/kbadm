@@ -23,13 +23,18 @@ export default function Desktop() {
 	const settings = useOS((s) => s.settings);
 	const openWindow = useOS((s) => s.openWindow);
 	const focusWindow = useOS((s) => s.focusWindow);
+	const closeWindow = useOS((s) => s.closeWindow);
 	const toggleMinimize = useOS((s) => s.toggleMinimize);
+	const toggleMaximize = useOS((s) => s.toggleMaximize);
 	const closeAppWindows = useOS((s) => s.closeAppWindows);
 	const saveSettings = useOS((s) => s.saveSettings);
 	const setLauncherOpen = useOS((s) => s.setLauncherOpen);
 
 	const [menu, setMenu] = useState(null);
 	const [iconMenu, setIconMenu] = useState(null);
+	// the menu bar dropdowns: "apps" (Activities) or "app" (the
+	// focused app's menu), anchored under the clicked button
+	const [barMenu, setBarMenu] = useState(null);
 
 	const focused = focusedWindow(windows);
 	const activeApp = focused ? APPS[focused.appId] : null;
@@ -53,6 +58,60 @@ export default function Desktop() {
 	};
 
 	const closeIconMenu = () => setIconMenu(null);
+
+	/** Open a menu bar dropdown under the button that was clicked. */
+	const showBarMenu = (e, kind) => {
+		const r = e.currentTarget.getBoundingClientRect();
+		setBarMenu({ kind, x: r.left, y: r.bottom + 4 });
+	};
+
+	const closeBarMenu = () => setBarMenu(null);
+
+	// The Activities dropdown: every app with its tile, GNOME style.
+	const activitiesItems = APP_ORDER.map((appId) => ({
+		label: APPS[appId].label,
+		glyph: <IconTile icon={APPS[appId].icon} size="small" />,
+		action: () => openApp(appId),
+	}));
+
+	// The focused app's dropdown: window management, GNOME style.
+	const appMenuItems = () => {
+
+		if( !focused || !activeApp ) {
+			return [];
+		}
+
+		const siblings = windows.filter((w) => w.appId === focused.appId);
+		const items = [
+			{
+				label: 'New Window',
+				action: () =>
+					openWindow(focused.appId, {
+						key: newWindowKey(focused.appId),
+					}),
+			},
+			{
+				label: 'Minimize',
+				action: () => toggleMinimize(focused.id),
+			},
+			{
+				label: focused.maximized ? 'Restore' : 'Maximize',
+				action: () => toggleMaximize(focused.id),
+			},
+			{
+				label: 'Close Window',
+				action: () => closeWindow(focused.id),
+			},
+		];
+		if( siblings.length > 1 ) {
+			items.push({
+				label: 'Close All',
+				action: () => closeAppWindows(focused.appId),
+			});
+		}
+		return items;
+
+	};
 
 	/** The menu entries that make sense for the right-clicked icon. */
 	const iconMenuItems = () => {
@@ -147,9 +206,26 @@ export default function Desktop() {
 		<div className="desktop-layer" onContextMenu={onDesktopContextMenu}>
 
 			<div className="menubar">
-				<span className="menubar-logo">◈</span>
-				<span className="menubar-os">KBOS</span>
-				<span className="menubar-app">{activeApp?.label ?? 'Desktop'}</span>
+				<button
+					className="menubar-activities"
+					title="All applications"
+					onClick={(e) => showBarMenu(e, 'apps')}
+				>
+					Activities
+				</button>
+				{activeApp ? (
+					<button
+						className="menubar-app-menu"
+						title={`${activeApp.label} menu`}
+						onClick={(e) => showBarMenu(e, 'app')}
+					>
+						<IconTile icon={activeApp.icon} size="title" />
+						<span className="menubar-app-label">{activeApp.label}</span>
+						<span className="menubar-caret">▾</span>
+					</button>
+				) : (
+					<span className="menubar-app">Desktop</span>
+				)}
 				<span className="menubar-spacer" />
 				<button
 					className="menubar-search"
@@ -230,6 +306,26 @@ export default function Desktop() {
 					y={menu.y}
 					items={desktopMenuItems}
 					onClose={() => setMenu(null)}
+				/>
+			)}
+
+			{barMenu?.kind === 'apps' && (
+				<ContextMenu
+					x={barMenu.x}
+					y={barMenu.y}
+					title="Activities"
+					items={activitiesItems}
+					onClose={closeBarMenu}
+				/>
+			)}
+
+			{barMenu?.kind === 'app' && (
+				<ContextMenu
+					x={barMenu.x}
+					y={barMenu.y}
+					title={activeApp?.label}
+					items={appMenuItems()}
+					onClose={closeBarMenu}
 				/>
 			)}
 

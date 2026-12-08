@@ -13,8 +13,10 @@ import { createPortal } from 'react-dom';
  * triggered it. It opens next to the given point and is nudged back
  * into the viewport when it would overflow an edge.
  *
- * `items` is a list of { label, action }; `title` optionally heads
- * the menu (the Files app uses it for the document name).
+ * `items` is a list of { label, action, glyph?, shortcut? }; `title`
+ * optionally heads the menu (the Files app uses it for the document
+ * name). `glyph` is optional icon art shown before the label - the
+ * Activities menu uses it for the app tiles.
  */
 export default function ContextMenu(
 	{
@@ -72,7 +74,12 @@ export default function ContextMenu(
 							onClose();
 						}}
 					>
-						{item.label}
+						<span className="context-item-text">
+							{item.glyph && (
+								<span className="context-menu-glyph">{item.glyph}</span>
+							)}
+							{item.label}
+						</span>
 						{item.shortcut && (
 							<span className="context-shortcut">
 								{item.shortcut}
