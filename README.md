@@ -80,7 +80,10 @@ and — as the project matures — MCP endpoints.
     `GET /api/kbs/{kb}/documents` (registered documents with their
     validator status), `GET`/`PUT`/`DELETE /api/kbs/{kb}/documents/{id}`
     (read the document text — reconstructed from its ordered chunks —
-    save an edit, or delete the document with its chunks and vectors).
+    save an edit, or delete the document with its chunks and vectors),
+    `PUT /api/kbs/{kb}/documents/{id}/tags` (replace a document's tag
+    set, rewriting both the document row's tag column and the store's
+    normalized tag tables).
     Saving goes through the document lifecycle: the stored chunks are
     reconciled against the new text and changed content is re-ingested,
     so a document and its vectors never drift apart.
@@ -95,7 +98,10 @@ small operating system, served by the Spring app at `/llm/kbos/`:
   folder per recent chat that cited documents, opening a Files view of
   exactly the cited documents.
 - **Files** — knowledge bases as drives, their documents Finder-style with
-  their lifecycle status; open, delete, or ask a KB.
+  their lifecycle status; open, delete, or ask a KB; the sidebar lists the
+  tags found in the current document set and filters by them, and the
+  document's context menu lists every tag in the KB with check marks,
+  toggling a document's tags through the tags endpoint above.
 - **Notes** — view and edit a document; saving uses the
   `PUT /api/kbs/{kb}/documents/{id}` lifecycle above.
 - **Terminal** — a chat interface: anything that is not a local command is
