@@ -1429,15 +1429,8 @@ button {
 	background: #232425;
 }
 
-.agent-toolbar {
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 6px 12px;
-	border-bottom: 1px solid var(--border);
-	background: var(--panel);
-}
+/* The KB chooser lives in the title bar now (.titlebar-controls);
+   this is just its own look. */
 
 .agent-kb {
 	flex: none;
@@ -1449,12 +1442,6 @@ button {
 	font-size: 11px;
 	padding: 3px 6px;
 	max-width: 140px;
-}
-
-.agent-toolbar-note {
-	font-size: 11px;
-	color: var(--text-faint);
-	font-family: var(--mono);
 }
 
 /* the MUI X chat surfaces, restyled OpenCode: dark canvas, the

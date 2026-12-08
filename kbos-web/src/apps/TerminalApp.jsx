@@ -8,6 +8,7 @@ import { useOS } from '../store/os';
 import { api, streamChat, eventText } from '../api/client';
 import { demoStreamChat } from '../api/demo';
 import { APPS, APP_ORDER } from './registry';
+import TitlebarPortal from '../components/TitlebarPortal';
 
 const BANNER = [
 	'KBOS Terminal — a chat interface to your knowledge bases.',
@@ -293,8 +294,26 @@ export default function TerminalApp(
 		abortRef.current?.abort();
 	};
 
+	// The KB chooser rides in the window's title bar; the title bar
+	// is draggable, so the control swallows pointer and double-click.
+	const swallow = (e) => e.stopPropagation();
+
 	return (
 		<div className="app terminal" onClick={() => inputRef.current?.focus()}>
+			<TitlebarPortal winId={win.id}>
+				<div className="titlebar-controls" onPointerDown={swallow} onDoubleClick={swallow}>
+					<select
+						className="terminal-kb"
+						value={kb}
+						onChange={(e) => setKb(e.target.value)}
+						title="Knowledge base this terminal talks to"
+					>
+						{kbs.map((k) => (
+							<option key={k.name} value={k.name}>{k.name}</option>
+						))}
+					</select>
+				</div>
+			</TitlebarPortal>
 			<div className="terminal-scroll" ref={scrollRef}>
 				{lines.map((line, i) => {
 					if( line.kind === 'user' ) {
@@ -349,16 +368,6 @@ export default function TerminalApp(
 					spellCheck={false}
 					autoFocus
 				/>
-				<select
-					className="terminal-kb"
-					value={kb}
-					onChange={(e) => setKb(e.target.value)}
-					title="Knowledge base this terminal talks to"
-				>
-					{kbs.map((k) => (
-						<option key={k.name} value={k.name}>{k.name}</option>
-					))}
-				</select>
 			</div>
 			<div className="terminal-footer">
 				{chatId ? `chat ${chatId.slice(0, 8)}…` : 'new chat'}

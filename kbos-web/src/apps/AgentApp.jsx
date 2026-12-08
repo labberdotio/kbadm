@@ -11,6 +11,7 @@ import { ChatBox } from '@mui/x-chat';
 import { useOS } from '../store/os';
 import { API_ROOT } from '../api/client';
 import { createKbAdapter, createDemoAdapter } from './agentAdapter';
+import TitlebarPortal from '../components/TitlebarPortal';
 
 const MEMBERS = [
 	{ id: 'kbos-user', displayName: 'You', role: 'user' },
@@ -48,7 +49,8 @@ const agentTheme = createTheme({
  * Agent: the conversation surface, OpenCode-style. The MUI X chat
  * renders the stream - including a reasoning model's chain of thought
  * as an expandable block - over the kbadm chat endpoint; the knowledge
- * base selector picks what the model answers from, and the chat id is
+ * base selector - which lives in the window's title bar, through a
+ * portal - picks what the model answers from, and the chat id is
  * remembered so the conversation resumes with its stored history.
  */
 export default function AgentApp(
@@ -89,26 +91,28 @@ export default function AgentApp(
 		[demo, setChatId]
 	);
 
+	// The KB chooser rides in the window's title bar; the title bar
+	// is draggable, so the control swallows pointer and double-click.
+	// (The demo state is already shown by the menu bar's pill.)
+	const stop = (e) => e.stopPropagation();
+
 	return (
 		<ThemeProvider theme={agentTheme}>
 			<div className="app agent">
-				<div className="agent-toolbar">
-					<select
-						className="agent-kb"
-						value={kb}
-						onChange={(e) => setKb(e.target.value)}
-						title="Knowledge base the agent answers from"
-					>
-						{kbs.map((k) => (
-							<option key={k.name} value={k.name}>{k.name}</option>
-						))}
-					</select>
-					<span className="agent-toolbar-note">
-						{demo
-							? 'demo mode - canned answers'
-							: 'answers from the selected knowledge base'}
-					</span>
-				</div>
+				<TitlebarPortal winId={win.id}>
+					<div className="titlebar-controls" onPointerDown={stop} onDoubleClick={stop}>
+						<select
+							className="agent-kb"
+							value={kb}
+							onChange={(e) => setKb(e.target.value)}
+							title="Knowledge base the agent answers from"
+						>
+							{kbs.map((k) => (
+								<option key={k.name} value={k.name}>{k.name}</option>
+							))}
+						</select>
+					</div>
+				</TitlebarPortal>
 				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
 					<ChatBox
 						adapter={adapter}
