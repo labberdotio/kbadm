@@ -14,7 +14,9 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -827,7 +829,47 @@ public class PgVectorStoreDriverImpl extends Driver {
 	}
 
 	/**
-	 * 
+	 * The tags registered in this store's tag table, each with the
+	 * number of documents linked to it, keyed by tag name. Every
+	 * registered tag is counted, including the ones no document
+	 * carries any more. Uses a prepared statement.
+	 *
+	 * @return tag name to document count
+	 * @throws KBException
+	 */
+	public Map<String, Long> tagCounts(
+	) throws KBException {
+
+		String SQL_SELECT = "SELECT t.name, COUNT(dt.document_id) AS documents FROM " +
+			this.getTagTableName() + " t LEFT JOIN " +
+			this.getDocumentTagTableName() + " dt ON dt.tag = t.name " +
+			"GROUP BY t.name ORDER BY t.name";
+
+		try {
+
+			Map<String, Long> counts = new LinkedHashMap<String, Long>();
+
+			this.jdbcTemplate.query(
+				SQL_SELECT,
+				(rs, rowNum) -> {
+					counts.put(
+						rs.getString("name"),
+						rs.getLong("documents")
+					);
+					return null;
+				}
+			);
+
+			return counts;
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
+	/**
+	 *
 	 * @param document
 	 * @return
 	 * @throws KBException

@@ -51,6 +51,11 @@ export const api = {
 	// GET /api/kbs - the configured knowledge bases
 	listKbs: () => json('/api/kbs'),
 
+	// GET /api/kbs/tags - every tag across the knowledge bases,
+	// each naming its kb and its document count, for the desktop's
+	// tag folders
+	listTags: () => json('/api/kbs/tags'),
+
 	// GET /api/kbs/{kb}/documents - registered documents, newest first
 	listDocuments: (kb) => json(`/api/kbs/${enc(kb)}/documents`),
 
