@@ -112,4 +112,37 @@ public class ChatController {
 		return chatService.messagesFor(kb, conversationId);
 	}
 
+	/**
+	 * The document chunks the conversation's answers were grounded
+	 * in, oldest first, each naming the assistant message it belongs
+	 * to - the citation trail behind the answers.
+	 *
+	 * @param conversationId the chat UUID
+	 * @param kb the knowledge base the conversation belongs to
+	 * @return
+	 */
+	@GetMapping("/conversations/{conversationId}/sources")
+	public List<ChatSource> conversationSources(
+		@PathVariable String conversationId,
+		@RequestParam(name = "kb", required = false) String kb
+	) {
+		return chatService.sourcesFor(kb, conversationId);
+	}
+
+	/**
+	 * The most recent conversations across the knowledge bases whose
+	 * answers cited documents, newest first, each with its preview
+	 * and the distinct documents cited: the desktop's chat-match
+	 * folders.
+	 *
+	 * @param limit how many conversations to return at most
+	 * @return
+	 */
+	@GetMapping("/matches")
+	public List<ChatMatch> matches(
+		@RequestParam(name = "limit", defaultValue = "6") int limit
+	) {
+		return chatService.matches(limit);
+	}
+
 }
