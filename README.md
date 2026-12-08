@@ -90,6 +90,9 @@ small operating system, served by the Spring app at `/llm/kbos/`:
   their lifecycle status; open, delete, or ask a KB.
 - **Notes** — view and edit a document; saving uses the
   `PUT /api/kbs/{kb}/documents/{id}` lifecycle above.
+- **Editor** — the Monaco editor from VS Code on a KB's documents,
+  with extension-based syntax highlighting; saving runs the same
+  lifecycle as Notes. Monaco is lazily loaded on first open.
 - **Terminal** — a chat interface: anything that is not a local command is
   streamed back from `POST /api/chat/stream`, resuming the chat by its id.
 - **Agent** — the MUI X chat surface styled after the OpenCode TUI: the
