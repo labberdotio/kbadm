@@ -158,6 +158,24 @@ export function demoDocumentTags(
 	return doc?.tags ?? [];
 }
 
+// The tag folders for the desktop, mirroring the shape of the real
+// /api/kbs/tags endpoint: one row per (kb, tag) pair with the number
+// of documents linked to it.
+export function demoTagFolders() {
+	const rows = [];
+	for( const [kb, docs] of Object.entries(demoDocuments) ) {
+		const counts = new Map();
+		docs.forEach((d) =>
+			(d.tags ?? []).forEach((t) =>
+				counts.set(t, (counts.get(t) ?? 0) + 1)));
+		[...counts.entries()]
+			.sort((a, b) => a[0].localeCompare(b[0]))
+			.forEach(([tag, n]) =>
+				rows.push({ tag, kb, documents: n }));
+	}
+	return rows;
+}
+
 /**
  * Mimic the chat stream: the same event sequence the real endpoint
  * emits (chat-id, start, text-start, text-deltas, text-end, finish),

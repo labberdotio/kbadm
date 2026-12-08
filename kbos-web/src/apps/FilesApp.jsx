@@ -137,8 +137,14 @@ export default function FilesApp(
 	const [sortDir, setSortDir] = useState(1);
 
 	// the tags picked in the sidebar; a document matches when it
-	// carries any of them, and the set is empty for "no filter"
-	const [tagFilter, setTagFilter] = useState([]);
+	// carries any of them, and the set is empty for "no filter".
+	// Opened from a desktop tag folder, it starts filtered to that
+	// tag's documents.
+	const [tagFilter, setTagFilter] = useState(
+		Array.isArray(win.props.tags) && win.props.tags.length > 0
+			? win.props.tags
+			: []
+	);
 
 	const load = useCallback(() => {
 		if( !kb ) {
@@ -149,6 +155,12 @@ export default function FilesApp(
 		const request = demo
 			? Promise.resolve(demoDocuments[kb] ?? [])
 			: api.listDocuments(kb);
+		// a launch tag shows up in the window title so the tag
+		// folder view reads as such even with many windows open
+		const tagSuffix = Array.isArray(win.props.tags)
+			&& win.props.tags.length > 0
+			? ` · ${win.props.tags.join('+')}`
+			: '';
 		request
 			.then((list) => {
 				const all = list ?? [];
@@ -158,9 +170,9 @@ export default function FilesApp(
 						: all
 				);
 				patchWindow(win.id, {
-					title: documentIds
-						? `Files — ${kb} · cited`
-						: `Files — ${kb}`,
+					title: `Files — ${kb}`
+						+ (documentIds ? ' · cited' : '')
+						+ tagSuffix,
 				});
 			})
 			.catch((e) => {

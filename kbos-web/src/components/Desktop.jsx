@@ -6,10 +6,12 @@
 import { useEffect, useState } from 'react';
 import {
 	Folder as FolderIcon,
+	Label as TagIcon,
 	Storage as StorageIcon,
 } from '@mui/icons-material';
 import { useOS, focusedWindow } from '../store/os';
 import { api } from '../api/client';
+import { demoTagFolders } from '../api/demo';
 import { APPS, APP_ORDER, WALLPAPERS } from '../apps/registry';
 import IconTile from './IconTile';
 import Clock from './Clock';
@@ -67,6 +69,29 @@ export default function Desktop() {
 			.catch(() => {
 				// an unreachable backend just leaves the desktop
 				// without chat folders
+			});
+		return () => {
+			live = false;
+		};
+	}, [demo]);
+
+	// The tags registered across the knowledge bases, one per
+	// desktop folder: opening one shows Files with only the
+	// documents carrying that tag.
+	const [tags, setTags] = useState([]);
+	useEffect(() => {
+		if( demo ) {
+			setTags(demoTagFolders());
+			return undefined;
+		}
+		let live = true;
+		api.listTags()
+			.then((list) => {
+				if( live ) setTags(list ?? []);
+			})
+			.catch(() => {
+				// an unreachable backend just leaves the desktop
+				// without tag folders
 			});
 		return () => {
 			live = false;
@@ -208,6 +233,29 @@ export default function Desktop() {
 			];
 		}
 
+		if( iconMenu.kind === 'tag' ) {
+			const t = iconMenu.tag;
+			const props = {
+				kb: t.kb,
+				tags: [t.tag],
+				key: `tag:${t.kb}:${t.tag}`,
+			};
+			return [
+				{
+					label: 'Open',
+					action: () => openWindow('files', props),
+				},
+				{
+					label: 'New Window',
+					action: () =>
+						openWindow('files', {
+							...props,
+							key: newWindowKey(`tag:${t.kb}:${t.tag}`),
+						}),
+				},
+			];
+		}
+
 		// an application icon
 		const open = windows.filter((w) => w.appId === iconMenu.id);
 		const items = [];
@@ -340,6 +388,26 @@ export default function Desktop() {
 					>
 						<IconTile icon={{ glyph: <FolderIcon fontSize="inherit" />, tone: 'accent' }} size="desktop" />
 						<span className="desktop-icon-label">{matchLabel(m.preview)}</span>
+					</div>
+				))}
+				{tags.map((t) => (
+					<div
+						key={`${t.kb}:${t.tag}`}
+						className="desktop-icon"
+						title={`${t.tag} — ${t.documents} document${t.documents === 1 ? '' : 's'} in ${t.kb}`}
+						onDoubleClick={() =>
+							openWindow('files', {
+								kb: t.kb,
+								tags: [t.tag],
+								key: `tag:${t.kb}:${t.tag}`,
+							})
+						}
+						onContextMenu={(e) =>
+							showIconMenu(e, { kind: 'tag', tag: t })
+						}
+					>
+						<IconTile icon={{ glyph: <TagIcon fontSize="inherit" />, tone: 'magenta' }} size="desktop" />
+						<span className="desktop-icon-label">{t.tag}</span>
 					</div>
 				))}
 			</div>
