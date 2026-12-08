@@ -34,7 +34,8 @@ const doc = (
 	chunks,
 	status,
 	modified,
-	description
+	description,
+	tags
 ) => ({
 	id,
 	name,
@@ -46,24 +47,27 @@ const doc = (
 	created: modified,
 	modified,
 	timestamp: modified,
+	// the real API derives tags from the import path; the demo data
+	// carries a few so the Files app's tag filter is explorable
+	tags: tags ?? [],
 });
 
 export const demoDocuments = {
 
 	kbzero: [
-		doc('d1000000-0000-0000-0000-000000000001', 'readme.txt', 3, 'Complete', '2026-11-09T14:02:11Z', 'What this KB is about'),
-		doc('d1000000-0000-0000-0000-000000000002', 'handbook.md', 12, 'Complete', '2026-11-08T09:41:52Z', 'Reference handbook'),
-		doc('d1000000-0000-0000-0000-000000000003', 'meeting-notes.txt', 2, 'Inconsistent', '2026-11-07T17:20:03Z', 'Chunk links drifted'),
+		doc('d1000000-0000-0000-0000-000000000001', 'readme.txt', 3, 'Complete', '2026-11-09T14:02:11Z', 'What this KB is about', ['kbos']),
+		doc('d1000000-0000-0000-0000-000000000002', 'handbook.md', 12, 'Complete', '2026-11-08T09:41:52Z', 'Reference handbook', ['kbos', 'reference']),
+		doc('d1000000-0000-0000-0000-000000000003', 'meeting-notes.txt', 2, 'Inconsistent', '2026-11-07T17:20:03Z', 'Chunk links drifted', ['notes']),
 	],
 
 	intervaldata: [
-		doc('d2000000-0000-0000-0000-000000000001', 'interval-training-plan.md', 8, 'Complete', '2026-11-09T07:15:44Z', 'Weekly plan'),
-		doc('d2000000-0000-0000-0000-000000000002', 'recovery-protocols.txt', 5, 'Complete', '2026-11-05T21:30:10Z', 'Rest and rehab notes'),
+		doc('d2000000-0000-0000-0000-000000000001', 'interval-training-plan.md', 8, 'Complete', '2026-11-09T07:15:44Z', 'Weekly plan', ['training']),
+		doc('d2000000-0000-0000-0000-000000000002', 'recovery-protocols.txt', 5, 'Complete', '2026-11-05T21:30:10Z', 'Rest and rehab notes', ['training', 'health']),
 	],
 
 	fables: [
-		doc('d3000000-0000-0000-0000-000000000001', 'the-kaleido-garden.txt', 6, 'Complete', '2026-11-09T03:20:00Z', 'A short fable'),
-		doc('d3000000-0000-0000-0000-000000000002', 'seed-words.md', 1, 'Complete', '2026-11-09T03:19:00Z', 'One word grows a world'),
+		doc('d3000000-0000-0000-0000-000000000001', 'the-kaleido-garden.txt', 6, 'Complete', '2026-11-09T03:20:00Z', 'A short fable', ['fables']),
+		doc('d3000000-0000-0000-0000-000000000002', 'seed-words.md', 1, 'Complete', '2026-11-09T03:19:00Z', 'One word grows a world', ['fables']),
 	],
 
 };
