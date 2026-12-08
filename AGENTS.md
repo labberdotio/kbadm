@@ -106,15 +106,20 @@ A working reference library lives in `kbzero` on `pgsql02` (`pgvector_db`,
 `public` schema; reach it via `ssh lab` + `psql -h pgsql02.localdomain -U
 postgres -d pgvector_db`) — inspect it before changing document/chunk models.
 
-**Current gap:** the ingest-*write* half of this pipeline is not wired into
-main. `DocumentSynchronizer` only performs the check/validate half (its
-ingest code is commented out), nothing in main stamps the chunk metadata or
-inserts `document_store`/`document_chunk` rows, and `KBService.loadDocuments`
-bypasses all of it with a naive `vectorStore().add()`. The reference write
-path exists in tests: `kbadmlib/src/test/java/io/labber/jdbc/JdbcTest4.java`
-(`checkDocument()` / `insertDocument()`). When building upload/save features,
-promote that logic into the lib rather than adding another path that skips
-the three-table lifecycle.
+**Current state:** the lib-side write path exists —
+`DocumentSynchronizer.ingestDocument()` extracts (Tika), splits
+(`TokenTextSplitter`), stamps chunk metadata, and embeds via the driver's
+`VectorStore`, and `synchronize(File)` then registers the
+`document_store` row and `document_chunk` links through
+`synchronizeDocument()`. What is still missing: nothing in the app calls it
+yet — `KBService.loadDocuments` still bypasses all of it with a naive
+`vectorStore().add()`, the chat scan path does not save anything to the KB,
+and re-uploads of a registered document skip instead of attempting repair
+via `DocumentRepairer`. When building upload/save features, route them
+through `DocumentSynchronizer` rather than adding another path that skips
+the three-table lifecycle. The reference write path also lives in
+`kbadmlib/src/test/java/io/labber/jdbc/JdbcTest4.java` and the end-to-end
+ingest tests in `SynchronizerTest` (clean `testkb_*` namespaces).
 
 ## Gotchas and current state
 
