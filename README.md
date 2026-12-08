@@ -259,7 +259,7 @@ Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`
 | `datasources` | JDBC connections to existing databases |
 | `textsplitters` | Chunking options (chunk size, minimums, keep separator) |
 | `vectorstores` | Where vectors live: datasource + schema/table, index type, distance type, dimensions |
-| `knowledgebases` | A named KB binding an endpoint + vectorstore + splitter |
+| `knowledgebases` | A named KB binding an endpoint + vectorstore + splitter; its `config` block overrides the splitter's values key for key (e.g. `defaultChunkSize`), so a KB can size its chunks to its embedding model without naming a splitter of its own |
 
 Adding a knowledge base is then just: add a `vectorstores` entry (its own
 schema in an existing database), a `knowledgebases` entry referencing it, and

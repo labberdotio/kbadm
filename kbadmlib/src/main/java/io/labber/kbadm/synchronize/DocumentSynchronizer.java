@@ -20,6 +20,8 @@ import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.core.io.FileSystemResource;
 
 import io.labber.kbadm.KBException;
+import io.labber.kbadm.config.KnowledgebaseConfig;
+import io.labber.kbadm.config.TextsplitterConfig;
 import io.labber.kbadm.driver.IDriver;
 import io.labber.kbadm.model.Chunk;
 import io.labber.kbadm.model.Document;
@@ -92,6 +94,108 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		this.minChunkLengthToEmbed = minChunkLengthToEmbed;
 		this.maxNumChunks = maxNumChunks;
 		this.keepSeparator = keepSeparator;
+	}
+
+	/**
+	 * Build a synchronizer for a knowledge base from its named
+	 * textsplitter configuration, with the knowledge base's own
+	 * config block overriding the splitter values key for key. A
+	 * KB can thus size its chunks to its embedding model - the
+	 * mxbai embedding models stop at 512 tokens - without having
+	 * to name a splitter of its own.
+	 *
+	 * @param store
+	 * @param driver
+	 * @param knowledgebase the knowledge base's config, may be null
+	 * @param textsplitter the named textsplitter config, may be null
+	 * @return
+	 */
+	public static DocumentSynchronizer forKnowledgebase(
+		IStore store,
+		IDriver driver,
+		KnowledgebaseConfig knowledgebase,
+		TextsplitterConfig textsplitter
+	) {
+
+		return new DocumentSynchronizer(
+			store,
+			driver,
+			intValue(knowledgebase, textsplitter, "defaultChunkSize", 0),
+			intValue(knowledgebase, textsplitter, "minimumChunkSize", 0),
+			intValue(knowledgebase, textsplitter, "minimumChunkLenght", 0),
+			intValue(knowledgebase, textsplitter, "maximumNumberChunks", 0),
+			booleanValue(knowledgebase, textsplitter, "keepSeparator", true)
+		);
+
+	}
+
+	/**
+	 * Read an integer splitter value: the knowledge base's own
+	 * config wins over the named textsplitter's, which wins over
+	 * the fallback.
+	 *
+	 * @param knowledgebase
+	 * @param textsplitter
+	 * @param key
+	 * @param fallback
+	 * @return
+	 */
+	private static int intValue(
+		KnowledgebaseConfig knowledgebase,
+		TextsplitterConfig textsplitter,
+		String key,
+		int fallback
+	) {
+
+		Object value = (knowledgebase != null)
+			&& (knowledgebase.getConfig() != null)
+				? knowledgebase.getConfig().get(key)
+				: null;
+
+		if( value != null ) {
+			try {
+				return Integer.parseInt(value.toString());
+			} catch( NumberFormatException e ) {
+				// Fall through to the textsplitter value.
+			}
+		}
+
+		return (textsplitter != null)
+			? textsplitter.getIntValue(key, fallback)
+			: fallback;
+
+	}
+
+	/**
+	 * Read a boolean splitter value with the knowledge base's own
+	 * config winning over the named textsplitter's.
+	 *
+	 * @param knowledgebase
+	 * @param textsplitter
+	 * @param key
+	 * @param fallback
+	 * @return
+	 */
+	private static boolean booleanValue(
+		KnowledgebaseConfig knowledgebase,
+		TextsplitterConfig textsplitter,
+		String key,
+		boolean fallback
+	) {
+
+		Object value = (knowledgebase != null)
+			&& (knowledgebase.getConfig() != null)
+				? knowledgebase.getConfig().get(key)
+				: null;
+
+		if( value != null ) {
+			return Boolean.parseBoolean(value.toString());
+		}
+
+		return (textsplitter != null)
+			? textsplitter.getBooleanValue(key, fallback)
+			: fallback;
+
 	}
 
 	/**
