@@ -105,6 +105,38 @@ const PAGES = [
 		),
 	},
 	{
+		id: 'vmax',
+		label: 'Vmax',
+		title: 'The Vmax app',
+		body: (
+			<>
+				<p>
+					Vmax is a vi/vim clone: the Monaco editor from VS Code
+					with vim keybindings on top. The current mode shows in
+					the status line — <code>--NORMAL--</code>,
+					<code>--INSERT--</code>, <code>--VISUAL--</code> — and
+					the cmdline takes <code>:commands</code>.
+				</p>
+				<ul>
+					<li>
+						Saving runs the same document lifecycle as Notes and
+						the Editor: <code>:w</code> or
+						<kbd>Ctrl</kbd>+<kbd>S</kbd> re-ingests the edit and
+						reconciles the vectors.
+					</li>
+					<li>
+						Opened from the dock, pick a KB and a document in the
+						toolbar, like the Editor app.
+					</li>
+					<li>
+						Monaco and the vim bindings are only fetched the first
+						time the app opens.
+					</li>
+				</ul>
+			</>
+		),
+	},
+	{
 		id: 'terminal',
 		label: 'Terminal',
 		title: 'The Terminal',

@@ -6,6 +6,7 @@
 import FilesApp from './FilesApp';
 import NotesApp from './NotesApp';
 import EditorApp from './EditorApp';
+import VmaxApp from './VmaxApp';
 import TerminalApp from './TerminalApp';
 import AgentApp from './AgentApp';
 import CalendarApp from './CalendarApp';
@@ -50,6 +51,14 @@ export const APPS = {
 		component: EditorApp,
 	},
 
+	// Vmax is Monaco with vim keybindings on top; like the Editor
+	// app, Monaco and the bindings are only fetched on first open
+	vmax: {
+		label: 'Vmax',
+		icon: { glyph: <span className="glyph-mono">:w</span>, tone: 'drive' },
+		component: VmaxApp,
+	},
+
 	terminal: {
 		label: 'Terminal',
 		icon: { glyph: <span className="glyph-mono">❯_</span>, tone: 'slate' },
@@ -82,7 +91,7 @@ export const APPS = {
 
 };
 
-export const APP_ORDER = ['files', 'notes', 'editor', 'terminal', 'agent', 'calendar', 'settings', 'guide'];
+export const APP_ORDER = ['files', 'notes', 'editor', 'vmax', 'terminal', 'agent', 'calendar', 'settings', 'guide'];
 
 export const WALLPAPERS = [
 	{ id: 'aurora', label: 'Aurora', url: aurora },
