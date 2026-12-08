@@ -1431,10 +1431,13 @@ public class ChatService {
 	}
 
 	/**
-	 * The most recent conversations across all configured knowledge
-	 * bases whose answers cited documents, newest first: the desktop
-	 * turns each into a folder icon listing the cited documents. A
-	 * knowledge base without a JDBC datasource contributes nothing.
+	 * The most recent conversations whose answers cited documents,
+	 * newest first: the desktop turns each into a folder icon
+	 * listing the cited documents. Every configured knowledge
+	 * base is asked through its chat memory repository; knowledge
+	 * bases sharing a datasource share their chat history table,
+	 * so a conversation is only reported once, under the first
+	 * knowledge base that surfaces it.
 	 *
 	 * @param limit how many conversations to return at most
 	 * @return
@@ -1466,7 +1469,17 @@ public class ChatService {
 			String right = (b.lastTs() == null) ? "" : b.lastTs();
 			return right.compareTo(left);
 		});
-		return (all.size() <= limit) ? all : all.subList(0, limit);
+		// Knowledge bases on one datasource share the chat history
+		// table, so the same conversation surfaces once per such
+		// knowledge base; keep the first (newest-sorted) sighting.
+		List<ChatMatch> distinct = new ArrayList<ChatMatch>();
+		java.util.Set<String> seen = new java.util.HashSet<String>();
+		for( ChatMatch match : all ) {
+			if( seen.add(match.conversationId()) ) {
+				distinct.add(match);
+			}
+		}
+		return (distinct.size() <= limit) ? distinct : distinct.subList(0, limit);
 	}
 
 	/**

@@ -10,6 +10,7 @@ import { demoStreamChat } from '../api/demo';
 import { APPS, APP_ORDER } from './registry';
 import TitlebarPortal from '../components/TitlebarPortal';
 import ChatSessionPicker from '../components/ChatSessionPicker';
+import Citations from '../components/Citations';
 
 const BANNER = [
 	'KBOS Terminal — a chat interface to your knowledge bases.',
@@ -162,6 +163,23 @@ export default function TerminalApp(
 	const restoreSession = async (kbName, id, quiet = false) => {
 		try {
 			const messages = await api.getChatMessages(kbName, id);
+			// the citations, grouped by the assistant message they
+			// belong to, so each restored answer gets its sources
+			let sourcesByMessage = new Map();
+			try {
+				const sources = await api.getChatSources(kbName, id);
+				sourcesByMessage = new Map();
+				for( const s of sources ?? [] ) {
+					if( !s.messageId ) continue;
+					if( !sourcesByMessage.has(s.messageId) ) {
+						sourcesByMessage.set(s.messageId, []);
+					}
+					sourcesByMessage.get(s.messageId).push(s);
+				}
+			} catch {
+				// citations are a breadcrumb; a failed fetch just
+				// restores the conversation without them
+			}
 			const restored = [{ kind: 'output', text: BANNER }];
 			messages.forEach((m) => {
 				if( m.reasoning ) {
@@ -171,6 +189,10 @@ export default function TerminalApp(
 					restored.push({ kind: 'user', text: m.content ?? '' });
 				} else if( m.role === 'assistant' ) {
 					restored.push({ kind: 'answer', text: m.content ?? '' });
+					const cited = sourcesByMessage.get(m.id);
+					if( cited?.length ) {
+						restored.push({ kind: 'sources', sources: cited });
+					}
 				}
 			});
 			setLines(restored);
@@ -316,6 +338,20 @@ export default function TerminalApp(
 					});
 					break;
 				}
+				case 'sources': {
+					// the answer's citations arrive just before the
+					// stream ends; show them under it
+					const raw = eventText(data);
+					try {
+						const sources = JSON.parse(raw);
+						if( Array.isArray(sources) && sources.length > 0 ) {
+							append({ kind: 'sources', sources });
+						}
+					} catch {
+						// malformed citation payload, skip
+					}
+					break;
+				}
 				case 'text-end':
 				case 'finish':
 					setLines((l) => l.map((line) =>
@@ -426,6 +462,13 @@ export default function TerminalApp(
 					}
 					if( line.kind === 'error' ) {
 						return <div key={i} className="term-error">{line.text}</div>;
+					}
+					if( line.kind === 'sources' ) {
+						return (
+							<div key={i} className="term-sources">
+								<Citations sources={line.sources} kb={kb} />
+							</div>
+						);
 					}
 					return (
 						<pre key={i} className="term-output">{line.text}</pre>

@@ -3,12 +3,23 @@
 // All rights reserved.
 //
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useOS, focusedWindow } from '../store/os';
+import { api } from '../api/client';
 import { APPS, APP_ORDER, WALLPAPERS } from '../apps/registry';
 import IconTile from './IconTile';
 import Clock from './Clock';
 import ContextMenu from './ContextMenu';
+
+/* The folder's label: the conversation's first question, cut to a
+   line, the way a Finder folder named after its contents reads. */
+function matchLabel(
+	preview
+) {
+	const text = (preview ?? '').replace(/\s+/g, ' ').trim();
+	if( !text ) return 'chat match';
+	return text.length <= 28 ? text : `${text.slice(0, 27)}…`;
+}
 
 /**
  * The desktop surface: menu bar on top, app + knowledge base icons in
@@ -35,6 +46,28 @@ export default function Desktop() {
 	// the menu bar dropdowns: "apps" (Activities) or "app" (the
 	// focused app's menu), anchored under the clicked button
 	const [barMenu, setBarMenu] = useState(null);
+
+	// The recent conversations whose answers cited documents, each
+	// a folder on the desktop listing the cited documents.
+	const [matches, setMatches] = useState([]);
+	useEffect(() => {
+		if( demo ) {
+			setMatches([]);
+			return undefined;
+		}
+		let live = true;
+		api.listChatMatches(6)
+			.then((list) => {
+				if( live ) setMatches(list ?? []);
+			})
+			.catch(() => {
+				// an unreachable backend just leaves the desktop
+				// without chat folders
+			});
+		return () => {
+			live = false;
+		};
+	}, [demo]);
 
 	const focused = focusedWindow(windows);
 	const activeApp = focused ? APPS[focused.appId] : null;
@@ -146,6 +179,31 @@ export default function Desktop() {
 			];
 		}
 
+		if( iconMenu.kind === 'chat' ) {
+			const m = iconMenu.match;
+			const ids = (m.documents ?? []).map((d) => d.id);
+			return [
+				{
+					label: 'Open',
+					action: () =>
+						openWindow('files', {
+							kb: m.kb,
+							documentIds: ids,
+							key: `chat:${m.conversationId}`,
+						}),
+				},
+				{
+					label: 'New Window',
+					action: () =>
+						openWindow('files', {
+							kb: m.kb,
+							documentIds: ids,
+							key: newWindowKey(`chat:${m.conversationId}`),
+						}),
+				},
+			];
+		}
+
 		// an application icon
 		const open = windows.filter((w) => w.appId === iconMenu.id);
 		const items = [];
@@ -242,7 +300,9 @@ export default function Desktop() {
 
 			{/* Only the knowledge base drives live on the desktop
 			    now - the apps are one click away in Activities and
-			    the dock, and the icon column was getting cluttered. */}
+			    the dock, and the icon column was getting cluttered.
+			    Chat-match folders follow: one per recent conversation
+			    whose answers cited documents. */}
 			<div className="desktop-icons">
 				{kbs.map((kb) => (
 					<div
@@ -256,6 +316,26 @@ export default function Desktop() {
 					>
 						<IconTile icon={{ glyph: '🗄', tone: 'drive' }} size="desktop" />
 						<span className="desktop-icon-label">{kb.name}</span>
+					</div>
+				))}
+				{matches.map((m) => (
+					<div
+						key={`${m.kb}:${m.conversationId}`}
+						className="desktop-icon"
+						title={`Chat match — ${m.preview ?? 'conversation'}`}
+						onDoubleClick={() =>
+							openWindow('files', {
+								kb: m.kb,
+								documentIds: (m.documents ?? []).map((d) => d.id),
+								key: `chat:${m.conversationId}`,
+							})
+						}
+						onContextMenu={(e) =>
+							showIconMenu(e, { kind: 'chat', match: m })
+						}
+					>
+						<IconTile icon={{ glyph: '📁', tone: 'amber' }} size="desktop" />
+						<span className="desktop-icon-label">{matchLabel(m.preview)}</span>
 					</div>
 				))}
 			</div>

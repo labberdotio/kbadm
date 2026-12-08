@@ -12,6 +12,7 @@ import { useOS } from '../store/os';
 import { API_ROOT, api } from '../api/client';
 import { createKbAdapter, createDemoAdapter } from './agentAdapter';
 import TitlebarPortal from '../components/TitlebarPortal';
+import Citations from '../components/Citations';
 
 const MEMBERS = [
 	{ id: 'kbos-user', displayName: 'You', role: 'user' },
@@ -96,6 +97,11 @@ export default function MessagesApp(
 	// a new conversation) and on kb change
 	const [listTick, setListTick] = useState(0);
 
+	// The citations of the latest answer, from the live sources
+	// event or the conversation's /sources endpoint when
+	// restoring; shown in the strip under the thread.
+	const [sources, setSources] = useState(null);
+
 	/**
 	 * Load one conversation into the thread: the stored messages
 	 * become x-chat messages (reasoning as a reasoning part, so it
@@ -105,6 +111,28 @@ export default function MessagesApp(
 	const restoreConversation = async (kbName, id) => {
 		try {
 			const messages = await api.getChatMessages(kbName, id);
+			// the last assistant message's citations, so the strip
+			// under the thread matches the answer shown on top
+			try {
+				const sources = await api.getChatSources(kbName, id);
+				const byMessage = new Map();
+				for( const s of sources ?? [] ) {
+					if( !s.messageId ) continue;
+					if( !byMessage.has(s.messageId) ) {
+						byMessage.set(s.messageId, []);
+					}
+					byMessage.get(s.messageId).push(s);
+				}
+				let cited = null;
+				for( const m of messages ) {
+					if( m.role !== 'user' && byMessage.has(m.id) ) {
+						cited = byMessage.get(m.id);
+					}
+				}
+				setSources(cited);
+			} catch {
+				setSources(null);
+			}
 			setHistory(
 				messages.map((m, i) => ({
 					id: `restored-${i}`,
@@ -132,6 +160,7 @@ export default function MessagesApp(
 		setSessions([]);
 		setSelectedId(null);
 		setHistory([]);
+		setSources(null);
 		setThreadKey((k) => k + 1);
 		if( demo || !kb ) return;
 		api.listChatSessions(kb)
@@ -190,31 +219,45 @@ export default function MessagesApp(
 		if( selectedId === null ) return;
 		setSelectedId(null);
 		setHistory([]);
+		setSources(null);
 		setThreadKey((k) => k + 1);
 	};
 
-	const adapter = useMemo(
-		() => demo
-			? createDemoAdapter({ getKb: () => kbRef.current })
-			: createKbAdapter({
-				baseUrl: API_ROOT,
-				getKb: () => kbRef.current,
-				// this window's picked conversation, via the ref: a
-				// send continues the thread the sidebar shows
-				getChatId: () => selectedRef.current,
-				// a fresh conversation id (first send of a new chat,
-				// or a resumed one) becomes the selection and the
-				// kb's chat for windows opened later
-				setChatId: (name, uuid) => {
-					setStoredChatId(name, uuid);
-					if( name === kbRef.current ) setSelectedId(uuid);
-				},
-				// the exchange is stored when the stream ends;
-				// refresh the session list then
-				onFinish: () => setListTick((t) => t + 1),
-			}),
+	const adapter = useMemo(() => {
+		if( demo ) {
+			return createDemoAdapter({ getKb: () => kbRef.current });
+		}
+		const base = createKbAdapter({
+			baseUrl: API_ROOT,
+			getKb: () => kbRef.current,
+			// this window's picked conversation, via the ref: a
+			// send continues the thread the sidebar shows
+			getChatId: () => selectedRef.current,
+			// a fresh conversation id (first send of a new chat,
+			// or a resumed one) becomes the selection and the
+			// kb's chat for windows opened later
+			setChatId: (name, uuid) => {
+				setStoredChatId(name, uuid);
+				if( name === kbRef.current ) setSelectedId(uuid);
+			},
+			// the exchange is stored when the stream ends;
+			// refresh the session list then
+			onFinish: () => setListTick((t) => t + 1),
+			// the retrieval's citations replace the strip's
+			// as the answer streams in
+			onSources: (list) => setSources(list),
+		});
+		// each new question clears the strip until its own
+		// sources event arrives
+		return {
+			...base,
+			sendMessage: async (args) => {
+				setSources(null);
+				return base.sendMessage(args);
+			},
+		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[demo, setStoredChatId]
+	}, [demo, setStoredChatId]
 	);
 
 	// The KB chooser rides in the window's title bar; the title bar
@@ -291,6 +334,11 @@ export default function MessagesApp(
 							}}
 							sx={{ flex: 1, minHeight: 0 }}
 						/>
+						{sources?.length > 0 && (
+							<div className="agent-citations">
+								<Citations sources={sources} kb={kb} />
+							</div>
+						)}
 					</Box>
 				</div>
 			</div>
