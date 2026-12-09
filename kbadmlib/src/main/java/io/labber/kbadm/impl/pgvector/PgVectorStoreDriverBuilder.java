@@ -9,8 +9,11 @@ package io.labber.kbadm.impl.pgvector;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.sql.DataSource;
+
+import com.zaxxer.hikari.HikariDataSource;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.MetadataMode;
@@ -57,6 +60,16 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 	private Duration timeout = Duration.ofSeconds(600);
 
 	/**
+	 * Cache of the drivers built per knowledge base. Building a driver
+	 * opens a JDBC connection pool, so drivers must be reused: creating
+	 * one per request leaks pools and exhausts the database server's
+	 * connection limit. The config is loaded from the classpath and is
+	 * static for the lifetime of the application, so a driver built for
+	 * a knowledge base never needs to be rebuilt.
+	 */
+	private final ConcurrentHashMap<String, PgVectorStoreDriverImpl> drivers = new ConcurrentHashMap<>();
+
+	/**
 	 * Sets the request timeout applied to the OpenAI-compatible chat and
 	 * embedding model options built with this builder. The timeout is used
 	 * as the connect, read, write and overall per-call timeout of every
@@ -76,6 +89,42 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 	 * @param config
 	 */
 	public PgVectorStoreDriverImpl getDriver(
+		String kb, 
+		Config config
+	) throws KBException {
+
+		// Cache per knowledge base: every built driver holds a JDBC
+		// connection pool, so rebuilding on each request would leak
+		// pools until the database server refuses new connections.
+		try {
+			return this.drivers.computeIfAbsent(
+				kb, 
+				name -> {
+					try {
+						return this.getDriverUncached(name, config);
+					} catch( KBException e ) {
+						throw new IllegalStateException(e);
+					}
+				}
+			);
+		} catch( IllegalStateException e ) {
+			if( e.getCause() instanceof KBException ) {
+				throw (KBException)e.getCause();
+			}
+			throw e;
+		}
+
+	}
+
+	/**
+	 * Builds a fresh driver without consulting the cache.
+	 * 
+	 * @param kb
+	 * @param config
+	 * @return
+	 * @throws KBException
+	 */
+	private PgVectorStoreDriverImpl getDriverUncached(
 		String kb, 
 		Config config
 	) throws KBException {
@@ -177,6 +226,13 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 		dataSourceBuilder.username(datasource.getConfig().get("username").toString());
 		dataSourceBuilder.password(datasource.getConfig().get("password").toString());
 
+		// The datasource may cap its pool with an optional
+		// "maximumPoolSize" config key; the default is small because
+		// the database server is shared with other services.
+		int maximumPoolSize = datasource.getConfig().containsKey("maximumPoolSize") ?
+			Integer.parseInt(datasource.getConfig().get("maximumPoolSize").toString()) : 5;
+		dataSourceBuilder.type(HikariDataSource.class);
+
 		// model = endpoint.getConfig().get("model").toString();
 		// model = knowledgebase.getConfig().get("model").toString();
 
@@ -184,6 +240,9 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 		// embeddingModel = knowledgebase.getConfig().get("embeddingModel").toString();
 
 		dataSource = dataSourceBuilder.build();
+		// Apply the pool cap before the pool is first used.
+		HikariDataSource hikariDataSource = (HikariDataSource)dataSource;
+		hikariDataSource.setMaximumPoolSize(maximumPoolSize);
 		jdbcTemplate =  new JdbcTemplate(dataSource);
 
 		// ollamaApi = OllamaApi.builder().baseUrl(
