@@ -19,6 +19,12 @@ const THEMES = [
 	{ id: 'dark', label: 'Dark' },
 ];
 
+const DOCKS = [
+	{ id: 'bottom', label: 'Bottom' },
+	{ id: 'left', label: 'Left' },
+	{ id: 'right', label: 'Right' },
+];
+
 /**
  * Settings: the session (default knowledge base for the chat), the
  * look and feel (wallpaper, accent) and a read-only view of the
@@ -70,6 +76,25 @@ export default function SettingsApp() {
 					</button>
 				))}
 			</div>
+
+			<h3>Dock</h3>
+			<div className="settings-themes">
+				{DOCKS.map((d) => (
+					<button
+						key={d.id}
+						className={`settings-theme ${
+							(settings.dock ?? 'bottom') === d.id ? 'active' : ''
+						}`}
+						onClick={() => saveSettings({ dock: d.id })}
+					>
+						{d.label}
+					</button>
+				))}
+			</div>
+			<p className="settings-hint">
+				Desktop icons keep the opposite edge when the dock
+				is on a side.
+			</p>
 
 			<h3>Wallpaper</h3>
 			<div className="settings-wallpapers">

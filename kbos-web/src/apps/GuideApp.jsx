@@ -26,7 +26,7 @@ const PAGES = [
 				</div>
 				<h4>Start here</h4>
 				<ul>
-					<li>Double-click a drive icon on the desktop, or use the dock at the bottom.</li>
+					<li>Double-click a drive icon on the desktop, or use the dock (its side is set in Settings).</li>
 					<li>Folder icons next to the drives open the documents recent chats cited — the trail from an answer back to its sources.</li>
 					<li><kbd>Ctrl</kbd>+<kbd>Space</kbd> opens the launcher — apps and knowledge bases in one list.</li>
 					<li>Drag windows by their title bar; double-click the title bar to maximise; grab the bottom-right corner to resize.</li>
