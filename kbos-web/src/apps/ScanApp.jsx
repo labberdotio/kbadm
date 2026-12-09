@@ -118,15 +118,17 @@ function StatusBadge(
 	if( item.status === 'rendering' ) {
 		return (
 			<span className="import-status import-status-uploading">
-				<CircularProgress size={10} /> rendering
+				<CircularProgress size={10} />
+				{item.pages != null && item.page != null
+					? `rendering page ${item.page}/${item.pages}`
+					: 'rendering'}
 			</span>
 		);
 	}
 	if( item.status === 'uploading' ) {
 		return (
 			<span className="import-status import-status-uploading">
-				<CircularProgress size={10} />
-				{item.pages != null ? `scanning page ${item.page}/${item.pages}` : 'scanning'}
+				<CircularProgress size={10} /> scanning
 			</span>
 		);
 	}
@@ -167,8 +169,9 @@ function StatusBadge(
  * image is transcribed by the knowledge base's vision model and
  * the transcription is saved through the full document lifecycle;
  * a PDF is rendered to page images in the browser first (tables
- * and figures survive the scan), and every page becomes its own
- * scanned document named `<file> p<page>`.
+ * and figures survive the scan) and its pages post in one request,
+ * which the server stitches into a single document named after
+ * the PDF, so tables that span pages stay in one document.
  */
 export default function ScanApp(
 	{
@@ -248,15 +251,17 @@ export default function ScanApp(
 				break;
 			}
 
-			// One upload target per loop pass: an image posts as
-			// itself, a PDF renders one page at a time and posts
-			// each page image as `<file> p<n>`.
-			const uploads = [];
+			// One POST per queue item: an image posts as itself, a
+			// PDF renders its pages and posts them all in one
+			// request, which the server transcribes in order and
+			// stitches into a single document - tables that span
+			// pages stay in one document.
+			let parts = null;
+			let docName = null;
+
 			if( item.kind === 'image' ) {
-				uploads.push({
-					file: item.file,
-					name: item.name,
-				});
+				parts = [ item.file ];
+				docName = item.name;
 			} else if( item.kind === 'pdf' ) {
 				patch(item.id, { status: 'rendering' });
 				try {
@@ -266,21 +271,22 @@ export default function ScanApp(
 					try {
 						const base = item.name.replace(/\.pdf$/i, '');
 						patch(item.id, { pages: doc.numPages });
+						parts = [];
 						for( let n = 1; n <= doc.numPages; n++ ) {
 							if( !loopAlive.current ) {
 								break;
 							}
-							patch(item.id, { status: 'uploading', page: n });
+							patch(item.id, { page: n });
 							const blob = await renderPdfPage(doc, n);
-							uploads.push({
-								file: new File(
+							parts.push(
+								new File(
 									[blob],
 									`${base} p${n}.png`,
 									{ type: 'image/png' }
-								),
-								name: `${base} p${n}`,
-							});
+								)
+							);
 						}
+						docName = base;
 					} finally {
 						await task.destroy();
 					}
@@ -290,6 +296,15 @@ export default function ScanApp(
 						message: `PDF render failed: ${e.message}`,
 					});
 					totals.failed += 1;
+					done += 1;
+					continue;
+				}
+				if( !loopAlive.current || parts.length === 0 ) {
+					patch(item.id, {
+						status: 'skipped',
+						message: 'Scan cancelled before upload.',
+					});
+					totals.skipped += 1;
 					done += 1;
 					continue;
 				}
@@ -303,27 +318,19 @@ export default function ScanApp(
 				continue;
 			}
 
-			// Post the page images one at a time; the item is done
-			// when every upload came back.
-			let scanned = 0;
+			// One request carries every page; the item is done
+			// when the stitched document comes back.
 			let chunks = 0;
 			let failure = null;
-			for( const up of uploads ) {
-				if( !loopAlive.current ) {
-					break;
-				}
-				patch(item.id, { status: 'uploading' });
-				try {
-					const r = await api.scanDocument(kb, {
-						file: up.file,
-						name: up.name,
-					});
-					chunks += r.chunks ?? 0;
-					scanned += 1;
-				} catch( e ) {
-					failure = e.message;
-					break;
-				}
+			patch(item.id, { status: 'uploading' });
+			try {
+				const r = await api.scanDocument(kb, {
+					files: parts,
+					name: docName,
+				});
+				chunks = r.chunks ?? 0;
+			} catch( e ) {
+				failure = e.message;
 			}
 
 			if( failure ) {
@@ -332,12 +339,6 @@ export default function ScanApp(
 					message: failure,
 				});
 				totals.failed += 1;
-			} else if( scanned === 0 ) {
-				patch(item.id, {
-					status: 'skipped',
-					message: 'Nothing scanned.',
-				});
-				totals.skipped += 1;
 			} else {
 				patch(item.id, {
 					status: 'done',
@@ -409,9 +410,10 @@ export default function ScanApp(
 					</Select>
 					<span className="import-hint">
 						Images are transcribed by the vision model; PDFs
-						are rendered to page images first, so tables and
-						figures are preserved. Every scan is saved as its
-						own document.
+						are rendered to page images first and stitched
+						into a single document, so tables and figures
+						are preserved and pages that reference each
+						other stay together.
 					</span>
 				</div>
 
