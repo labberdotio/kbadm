@@ -121,6 +121,10 @@ export default function NewKbApp(
 					}
 				}
 				await api.createKb(body);
+				// The whole desktop follows the KB list in the store;
+				// refresh it so the new KB shows up in the launcher,
+				// the desktop icons and the apps' pickers right away.
+				await useOS.getState().refreshKbs();
 				notify('KB created', `${form.name} is ready.`);
 			}
 			win.props.onCreated?.();
