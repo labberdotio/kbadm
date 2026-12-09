@@ -1,157 +1,187 @@
 {
-	"endpoints": [{
-		"name": "llamacpp", 
-		"type": "openai", 
-		"config": {
-			"url": "http://10.88.88.180:11435/v1", 
-			"model": "qwen4-35b-a3b-q4-256k", 
-			"models": ["qwen4-35b-a3b-q4-256k"], 
-			"embeddingModel": "nomic-embed-text", 
-			"embeddingModels": ["nomic-embed-text", "mxbai-embed-large"]
-		}
-	}], 
-	"datasources": [{
-		"name": "pgsql01", 
-		"type": "postgresql", 
-		"config": {
-			"driver": "org.postgresql.Driver", 
-			"url": "jdbc:postgresql://10.88.88.197:5432/pgvector_db", 
-			"username": "postgres", 
-			"password": "postgres"
-		}
-	}, {
-		"name": "intervaldata", 
-		"type": "postgresql", 
-		"config": {
-			"driver": "org.postgresql.Driver", 
-			"url": "jdbc:postgresql://10.88.88.197:5432/intervaldata", 
-			"username": "postgres", 
-			"password": "postgres"
-		}
-	}], 
-	"textsplitters": [{
-		"name": "splitter", 
-		"config": {
-			"defaultChunkSize": 800, 
-			"minimumChunkSize": 350, 
-			"minimumChunkLenght": 5, 
-			"maximumNumberChunks": 10000, 
-			"keepSeparator": true
-		}
-	}, {
-		"name": "librarysplitter", 
-		"config": {
-			"defaultChunkSize": 250, 
-			"minimumChunkSize": 350, 
-			"minimumChunkLenght": 5, 
-			"maximumNumberChunks": 10000, 
-			"keepSeparator": true
-		}
-	}], 
-	"vectorstores": [{
-		"name": "kbzero", 
-		"datasource": "pgsql01", 
-		"config": {
-			"indexType": "HNSW", 
-			"distanceType": "COSINE_DISTANCE", 
-			"dimensions": 1024, 
-			"schemaName": "public", 
-			"vectorTableName": "vector_store"
-		}
-	}, {
-		"name": "kbone", 
-		"datasource": "pgsql01", 
-		"config": {
-			"indexType": "HNSW", 
-			"distanceType": "COSINE_DISTANCE", 
-			"dimensions": 768, 
-			"schemaName": "kbone", 
-			"vectorTableName": "vector_store"
-		}
-	}, {
-		"name": "kbtwo", 
-		"datasource": "pgsql01", 
-		"config": {
-			"indexType": "HNSW", 
-			"distanceType": "COSINE_DISTANCE", 
-			"dimensions": 768, 
-			"schemaName": "kbtwo", 
-			"vectorTableName": "vector_store"
-		}
-	}, {
-		"name": "intervaldata", 
-		"datasource": "intervaldata", 
-		"config": {
-			"indexType": "HNSW", 
-			"distanceType": "COSINE_DISTANCE", 
-			"dimensions": 768, 
-			"schemaName": "intervaldata", 
-			"vectorTableName": "vector_store"
-		}
-	}, {
-		"name": "library", 
-		"datasource": "pgsql01", 
-		"config": {
-			"indexType": "HNSW", 
-			"distanceType": "COSINE_DISTANCE", 
-			"dimensions": 1024, 
-			"schemaName": "library", 
-			"vectorTableName": "vector_store"
-		}
-	}], 
-	"knowledgebases": [{
-		"name": "kbzero", 
-		"endpoint": "llamacpp", 
-		"vectorstore": "kbzero", 
-		"textsplitter": "splitter", 
-		"config": {
-			"endpoint": "llamacpp", 
-			"model": "qwen4-35b-a3b-q4-256k", 
-			"embeddingModel": "mxbai-embed-large", 
-			"defaultChunkSize": 400
-		}
-	}, {
-		"name": "kbone", 
-		"endpoint": "llamacpp", 
-		"vectorstore": "kbone", 
-		"textsplitter": "splitter", 
-		"config": {
-			"endpoint": "llamacpp", 
-			"model": "qwen4-35b-a3b-q4-256k", 
-			"embeddingModel": "nomic-embed-text", 
-			"defaultChunkSize": 400
-		}
-	}, {
-		"name": "kbtwo", 
-		"endpoint": "llamacpp", 
-		"vectorstore": "kbtwo", 
-		"textsplitter": "splitter", 
-		"config": {
-			"endpoint": "llamacpp", 
-			"model": "qwen4-35b-a3b-q4-256k", 
-			"embeddingModel": "nomic-embed-text", 
-			"defaultChunkSize": 400
-		}
-	}, {
-		"name": "intervaldata", 
-		"endpoint": "llamacpp", 
-		"vectorstore": "intervaldata", 
-		"textsplitter": "splitter", 
-		"config": {
-			"endpoint": "llamacpp", 
-			"model": "qwen4-35b-a3b-q4-256k", 
-			"embeddingModel": "nomic-embed-text", 
-			"defaultChunkSize": 400
-		}
-	}, {
-		"name": "library", 
-		"endpoint": "llamacpp", 
-		"vectorstore": "library", 
-		"textsplitter": "librarysplitter", 
-		"config": {
-			"endpoint": "llamacpp", 
-			"model": "qwen4-35b-a3b-q4-256k", 
-			"embeddingModel": "mxbai-embed-large"
-		}
-	}]
+  "endpoints": [
+    {
+      "name": "llamacpp",
+      "type": "openai",
+      "config": {
+        "url": "http://10.88.88.180:11435/v1",
+        "model": "qwen4-35b-a3b-q4-256k",
+        "models": [
+          "qwen4-35b-a3b-q4-256k"
+        ],
+        "embeddingModel": "nomic-embed-text",
+        "embeddingModels": [
+          "nomic-embed-text",
+          "mxbai-embed-large"
+        ]
+      }
+    }
+  ],
+  "datasources": [
+    {
+      "name": "pgsql01",
+      "type": "postgresql",
+      "config": {
+        "driver": "org.postgresql.Driver",
+        "url": "jdbc:postgresql://10.88.88.197:5432/pgvector_db",
+        "username": "postgres",
+        "password": "postgres"
+      }
+    },
+    {
+      "name": "intervaldata",
+      "type": "postgresql",
+      "config": {
+        "driver": "org.postgresql.Driver",
+        "url": "jdbc:postgresql://10.88.88.197:5432/intervaldata",
+        "username": "postgres",
+        "password": "postgres"
+      }
+    }
+  ],
+  "textsplitters": [
+    {
+      "name": "splitter",
+      "config": {
+        "defaultChunkSize": 800,
+        "minimumChunkSize": 350,
+        "minimumChunkLenght": 5,
+        "maximumNumberChunks": 10000,
+        "keepSeparator": true
+      }
+    },
+    {
+      "name": "librarysplitter",
+      "config": {
+        "defaultChunkSize": 250,
+        "minimumChunkSize": 350,
+        "minimumChunkLenght": 5,
+        "maximumNumberChunks": 10000,
+        "keepSeparator": true
+      }
+    }
+  ],
+  "vectorstores": [
+    {
+      "name": "kbzero",
+      "datasource": "pgsql01",
+      "config": {
+        "indexType": "HNSW",
+        "distanceType": "COSINE_DISTANCE",
+        "dimensions": 1024,
+        "schemaName": "public",
+        "vectorTableName": "vector_store"
+      }
+    },
+    {
+      "name": "kbone",
+      "datasource": "pgsql01",
+      "config": {
+        "indexType": "HNSW",
+        "distanceType": "COSINE_DISTANCE",
+        "dimensions": 768,
+        "schemaName": "kbone",
+        "vectorTableName": "vector_store"
+      }
+    },
+    {
+      "name": "kbtwo",
+      "datasource": "pgsql01",
+      "config": {
+        "indexType": "HNSW",
+        "distanceType": "COSINE_DISTANCE",
+        "dimensions": 768,
+        "schemaName": "kbtwo",
+        "vectorTableName": "vector_store"
+      }
+    },
+    {
+      "name": "intervaldata",
+      "datasource": "intervaldata",
+      "config": {
+        "indexType": "HNSW",
+        "distanceType": "COSINE_DISTANCE",
+        "dimensions": 768,
+        "schemaName": "intervaldata",
+        "vectorTableName": "vector_store"
+      }
+    },
+    {
+      "name": "library",
+      "datasource": "pgsql01",
+      "config": {
+        "indexType": "HNSW",
+        "distanceType": "COSINE_DISTANCE",
+        "dimensions": 1024,
+        "schemaName": "library",
+        "vectorTableName": "vector_store"
+      }
+    }
+  ],
+  "knowledgebases": [
+    {
+      "name": "kbzero",
+      "endpoint": "llamacpp",
+      "vectorstore": "kbzero",
+      "textsplitter": "splitter",
+      "config": {
+        "endpoint": "llamacpp",
+        "model": "qwen4-35b-a3b-q4-256k",
+        "embeddingModel": "mxbai-embed-large",
+        "defaultChunkSize": 400,
+        "embeddingContextSize": 512
+      }
+    },
+    {
+      "name": "kbone",
+      "endpoint": "llamacpp",
+      "vectorstore": "kbone",
+      "textsplitter": "splitter",
+      "config": {
+        "endpoint": "llamacpp",
+        "model": "qwen4-35b-a3b-q4-256k",
+        "embeddingModel": "nomic-embed-text",
+        "defaultChunkSize": 400,
+        "embeddingContextSize": 8192
+      }
+    },
+    {
+      "name": "kbtwo",
+      "endpoint": "llamacpp",
+      "vectorstore": "kbtwo",
+      "textsplitter": "splitter",
+      "config": {
+        "endpoint": "llamacpp",
+        "model": "qwen4-35b-a3b-q4-256k",
+        "embeddingModel": "nomic-embed-text",
+        "defaultChunkSize": 400,
+        "embeddingContextSize": 8192
+      }
+    },
+    {
+      "name": "intervaldata",
+      "endpoint": "llamacpp",
+      "vectorstore": "intervaldata",
+      "textsplitter": "splitter",
+      "config": {
+        "endpoint": "llamacpp",
+        "model": "qwen4-35b-a3b-q4-256k",
+        "embeddingModel": "nomic-embed-text",
+        "defaultChunkSize": 400,
+        "embeddingContextSize": 8192
+      }
+    },
+    {
+      "name": "library",
+      "endpoint": "llamacpp",
+      "vectorstore": "library",
+      "textsplitter": "librarysplitter",
+      "config": {
+        "endpoint": "llamacpp",
+        "model": "qwen4-35b-a3b-q4-256k",
+        "embeddingModel": "mxbai-embed-large",
+        "embeddingContextSize": 512
+      }
+    }
+  ]
 }

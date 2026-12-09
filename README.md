@@ -340,6 +340,16 @@ Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`
 | `vectorstores` | Where vectors live: datasource + schema/table, index type, distance type, dimensions |
 | `knowledgebases` | A named KB binding an endpoint + vectorstore + splitter; its `config` block overrides the splitter's values key for key (e.g. `defaultChunkSize`), so a KB can size its chunks to its embedding model without naming a splitter of its own |
 
+A KB's `config` also accepts `embeddingContextSize`: the input size in
+tokens the KB's embedding model accepts (e.g. `512` for the mxbai models,
+`8192` for `nomic-embed-text`). The ingest path clamps the chunk size to
+60% of it, because the text splitter's approximate tokenizer undercounts
+dense (numeric, table-heavy) text against the model's own tokenizer —
+without the clamp, chunks that look small enough can be rejected by the
+embedding server with a context-size error. The KB's own value wins over
+an `embeddingContextSize` declared on its endpoint; when neither is set
+the chunk size is unclamped.
+
 Adding a knowledge base is then just: add a `vectorstores` entry (its own
 schema in an existing database), a `knowledgebases` entry referencing it, and
 call the API with that KB name. Datasource credentials and Spring AI defaults

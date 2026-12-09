@@ -1,95 +1,116 @@
 {
-	"endpoints": [{
-		"name": "llamacpp", 
-		"type": "openai", 
-		"config": {
-			"url": "http://10.88.88.180:11435/v1", 
-			"model": "qwen3.8-flash-next-q4-256k", 
-			"models": ["qwen3.8-flash-next-q4-256k"], 
-			"embeddingModel": "nomic-embed-text", 
-			"embeddingModels": ["nomic-embed-text"]
-		}
-	}], 
-	"datasources": [{
-		"name": "pgsql01", 
-		"type": "postgresql", 
-		"config": {
-			"driver": "org.postgresql.Driver", 
-			"url": "jdbc:postgresql://10.88.88.197:5432/pgvector_db", 
-			"username": "postgres", 
-			"password": "postgres"
-		}
-	}], 
-	"textsplitters": [{
-		"name": "splitter", 
-		"config": {
-			"defaultChunkSize": 800, 
-			"minimumChunkSize": 350, 
-			"minimumChunkLenght": 5, 
-			"maximumNumberChunks": 10000, 
-			"keepSeparator": true
-		}
-	}], 
-	"vectorstores": [{
-		"name": "kbzero", 
-		"datasource": "pgsql01", 
-		"config": {
-			"indexType": "HNSW", 
-			"distanceType": "COSINE_DISTANCE", 
-			"dimensions": 768, 
-			"schemaName": "public", 
-			"vectorTableName": "vector_store"
-		}
-	}, {
-		"name": "kbone", 
-		"datasource": "pgsql01", 
-		"config": {
-			"indexType": "HNSW", 
-			"distanceType": "COSINE_DISTANCE", 
-			"dimensions": 768, 
-			"schemaName": "kbone", 
-			"vectorTableName": "vector_store"
-		}
-	}, {
-		"name": "kbtwo", 
-		"datasource": "pgsql01", 
-		"config": {
-			"indexType": "HNSW", 
-			"distanceType": "COSINE_DISTANCE", 
-			"dimensions": 768, 
-			"schemaName": "kbtwo", 
-			"vectorTableName": "vector_store"
-		}
-	}], 
-	"knowledgebases": [{
-		"name": "kbzero", 
-		"endpoint": "llamacpp", 
-		"vectorstore": "kbzero", 
-		"textsplitter": "splitter", 
-		"config": {
-			"endpoint": "llamacpp", 
-			"model": "qwen3.8-flash-next-q4-256k", 
-			"embeddingModel": "nomic-embed-text"
-		}
-	}, {
-		"name": "kbone", 
-		"endpoint": "llamacpp", 
-		"vectorstore": "kbone", 
-		"textsplitter": "splitter", 
-		"config": {
-			"endpoint": "llamacpp", 
-			"model": "qwen3.8-flash-next-q4-256k", 
-			"embeddingModel": "nomic-embed-text"
-		}
-	}, {
-		"name": "kbtwo", 
-		"endpoint": "llamacpp", 
-		"vectorstore": "kbtwo", 
-		"textsplitter": "splitter", 
-		"config": {
-			"endpoint": "llamacpp", 
-			"model": "qwen3.8-flash-next-q4-256k", 
-			"embeddingModel": "nomic-embed-text"
-		}
-	}]
+  "endpoints": [
+    {
+      "name": "llamacpp",
+      "type": "openai",
+      "config": {
+        "url": "http://10.88.88.180:11435/v1",
+        "model": "qwen3.8-flash-next-q4-256k",
+        "models": [
+          "qwen3.8-flash-next-q4-256k"
+        ],
+        "embeddingModel": "nomic-embed-text",
+        "embeddingModels": [
+          "nomic-embed-text"
+        ]
+      }
+    }
+  ],
+  "datasources": [
+    {
+      "name": "pgsql01",
+      "type": "postgresql",
+      "config": {
+        "driver": "org.postgresql.Driver",
+        "url": "jdbc:postgresql://10.88.88.197:5432/pgvector_db",
+        "username": "postgres",
+        "password": "postgres"
+      }
+    }
+  ],
+  "textsplitters": [
+    {
+      "name": "splitter",
+      "config": {
+        "defaultChunkSize": 800,
+        "minimumChunkSize": 350,
+        "minimumChunkLenght": 5,
+        "maximumNumberChunks": 10000,
+        "keepSeparator": true
+      }
+    }
+  ],
+  "vectorstores": [
+    {
+      "name": "kbzero",
+      "datasource": "pgsql01",
+      "config": {
+        "indexType": "HNSW",
+        "distanceType": "COSINE_DISTANCE",
+        "dimensions": 768,
+        "schemaName": "public",
+        "vectorTableName": "vector_store"
+      }
+    },
+    {
+      "name": "kbone",
+      "datasource": "pgsql01",
+      "config": {
+        "indexType": "HNSW",
+        "distanceType": "COSINE_DISTANCE",
+        "dimensions": 768,
+        "schemaName": "kbone",
+        "vectorTableName": "vector_store"
+      }
+    },
+    {
+      "name": "kbtwo",
+      "datasource": "pgsql01",
+      "config": {
+        "indexType": "HNSW",
+        "distanceType": "COSINE_DISTANCE",
+        "dimensions": 768,
+        "schemaName": "kbtwo",
+        "vectorTableName": "vector_store"
+      }
+    }
+  ],
+  "knowledgebases": [
+    {
+      "name": "kbzero",
+      "endpoint": "llamacpp",
+      "vectorstore": "kbzero",
+      "textsplitter": "splitter",
+      "config": {
+        "endpoint": "llamacpp",
+        "model": "qwen3.8-flash-next-q4-256k",
+        "embeddingModel": "nomic-embed-text",
+        "embeddingContextSize": 8192
+      }
+    },
+    {
+      "name": "kbone",
+      "endpoint": "llamacpp",
+      "vectorstore": "kbone",
+      "textsplitter": "splitter",
+      "config": {
+        "endpoint": "llamacpp",
+        "model": "qwen3.8-flash-next-q4-256k",
+        "embeddingModel": "nomic-embed-text",
+        "embeddingContextSize": 8192
+      }
+    },
+    {
+      "name": "kbtwo",
+      "endpoint": "llamacpp",
+      "vectorstore": "kbtwo",
+      "textsplitter": "splitter",
+      "config": {
+        "endpoint": "llamacpp",
+        "model": "qwen3.8-flash-next-q4-256k",
+        "embeddingModel": "nomic-embed-text",
+        "embeddingContextSize": 8192
+      }
+    }
+  ]
 }

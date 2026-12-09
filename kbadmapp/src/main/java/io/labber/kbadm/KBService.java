@@ -174,6 +174,7 @@ public class KBService {
 			driver.getStore(), 
 			driver, 
 			knowledgebase, 
+			config.getEndpointConfig(kb, knowledgebase), 
 			textsplitter
 		);
 
@@ -243,6 +244,7 @@ public class KBService {
 			driver.getStore(), 
 			driver, 
 			knowledgebase, 
+			config.getEndpointConfig(kb, knowledgebase), 
 			textsplitter
 		);
 
@@ -483,6 +485,7 @@ public class KBService {
 			driver.getStore(), 
 			driver, 
 			knowledgebase, 
+			config.getEndpointConfig(kb, knowledgebase), 
 			textsplitter
 		);
 
