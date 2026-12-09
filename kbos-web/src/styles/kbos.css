@@ -96,14 +96,15 @@
 :root {
 	--accent: #a78bfa;
 	--accent-soft: rgba(167, 139, 250, 0.18);
-	--bg: #0b0b10;
-	/* window background: macOS Finder content grey, sampled from files2.png */
-	--panel: #2a2b2c;
-	--panel-solid: #2a2b2c;
+	--bg: #1d1d1d;
+	/* window background: the Yaru dark content grey, sampled from
+	   colors3.png (#343434 content, #2c2c2c header, #2f2f2f sidebar) */
+	--panel: #343434;
+	--panel-solid: #343434;
 	--border: rgba(255, 255, 255, 0.09);
-	--text: #e8e8ee;
-	--text-dim: #9a9aa6;
-	--text-faint: #62626e;
+	--text: #ffffff;
+	--text-dim: #a3a3a3;
+	--text-faint: #6e6e6e;
 	--menubar-h: 30px;
 	--radius: 12px;
 	--font: "Ubuntu", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -115,17 +116,17 @@
 	--bar-hover: rgba(255, 255, 255, 0.1);
 	--dock-bg: rgba(28, 28, 36, 0.55);
 	--dock-dot: rgba(255, 255, 255, 0.85);
-	--overlay-bg: rgba(24, 24, 31, 0.96);   /* menus, dialogs, toasts */
+	--overlay-bg: rgba(44, 44, 44, 0.96);   /* menus, dialogs, toasts */
 	--overlay-border: rgba(255, 255, 255, 0.1);
 	--overlay-border-strong: rgba(255, 255, 255, 0.14);
 	--scrim: rgba(0, 0, 0, 0.35);           /* the launcher's dim */
-	--confirm-scrim: rgba(8, 8, 12, 0.5);
-	--titlebar: #2b2d2f;
+	--confirm-scrim: rgba(8, 8, 8, 0.5);
+	--titlebar: #2c2c2c;
 	--title-btn-bg: #ffffff14;
 	--title-btn-bg-hover: #ffffff26;
 	--select-bg: #ffffff0d;
 	--select-bg-hover: #ffffff1a;
-	--sidebar: rgba(0, 0, 0, 0.18);         /* the app sidebars' tint */
+	--sidebar: rgba(0, 0, 0, 0.12);         /* the app sidebars' tint */
 	--field: rgba(255, 255, 255, 0.07);     /* buttons, inputs, selects */
 	--field-hover: rgba(255, 255, 255, 0.12);
 	--row-hover: rgba(255, 255, 255, 0.05); /* list/grid row hovers */
@@ -148,12 +149,13 @@
 	--warn-bg: rgba(251, 191, 36, 0.15);
 	--bad: #f87171;
 	--bad-bg: rgba(229, 72, 77, 0.15);
-	/* the chat and terminal surfaces, which carry their own canvas */
-	--chat-bg: #232425;
-	--chat-block: #2e2f31;
-	--term-bg: #2a2a2a;
-	--term-fg: #ebeff6;
-	--vim-bg: #1b1c1d;
+	/* the chat and terminal surfaces, which carry their own canvas:
+	   the same Yaru greys, one step apart */
+	--chat-bg: #2c2c2c;
+	--chat-block: #3d3d3d;
+	--term-bg: #2c2c2c;
+	--term-fg: #f2f2f2;
+	--vim-bg: #262626;
 }
 
 /* The light palette: white surfaces, near-black ink and soft
@@ -251,7 +253,9 @@ body[data-theme="light"] .dock {
 	--overlay-border: rgba(255, 255, 255, 0.1);
 }
 
-/* the opencode "Build" purple, sampled from the TUI screenshot */
+/* the opencode "Build" purple, sampled from the TUI screenshot;
+   ubuntu is the stock Ubuntu orange, sampled from colors3.png */
+body[data-accent="ubuntu"] { --accent: #e95420; --accent-soft: rgba(233, 84, 32, 0.18); }
 body[data-accent="magenta"] { --accent: #b300b3; --accent-soft: rgba(179, 0, 179, 0.18); }
 body[data-accent="teal"]  { --accent: #2dd4bf; --accent-soft: rgba(45, 212, 191, 0.16); }
 body[data-accent="amber"] { --accent: #fbbf24; --accent-soft: rgba(251, 191, 36, 0.16); }
@@ -2097,6 +2101,7 @@ body[data-dock="right"] .desktop-icons {
 	border-color: var(--text);
 }
 
+.accent-dot-ubuntu { background: #e95420; }
 .accent-dot-violet { background: #a78bfa; }
 .accent-dot-magenta { background: #b300b3; }
 .accent-dot-teal   { background: #2dd4bf; }

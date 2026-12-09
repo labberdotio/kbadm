@@ -7,6 +7,7 @@ import { useOS } from '../store/os';
 import { WALLPAPERS } from './registry';
 
 const ACCENTS = [
+	{ id: 'ubuntu', label: 'Ubuntu' },
 	{ id: 'magenta', label: 'Magenta' },
 	{ id: 'violet', label: 'Violet' },
 	{ id: 'teal', label: 'Teal' },
