@@ -12,6 +12,7 @@ import {
 	EditNote as EditNoteIcon,
 	Folder as FolderIcon,
 	Keyboard as KeyboardIcon,
+	LibraryAdd as LibraryAddIcon,
 	Settings as SettingsIcon,
 	SmartToy as SmartToyIcon,
 	Terminal as TerminalIcon,
@@ -26,6 +27,7 @@ import AgentApp from './AgentApp';
 import MessagesApp from './MessagesApp';
 import CalendarApp from './CalendarApp';
 import KbmgrApp from './KbmgrApp';
+import NewKbApp from './NewKbApp';
 import SettingsApp from './SettingsApp';
 import GuideApp from './GuideApp';
 import aurora from '../assets/wallpapers/aurora.svg';
@@ -103,6 +105,14 @@ export const APPS = {
 		label: 'KB Manager',
 		icon: { glyph: <DnsIcon fontSize="inherit" />, tone: 'charcoal' },
 		component: KbmgrApp,
+	},
+
+	// Launch-only: the KB Manager's "New KB" opens it as a window;
+	// it stays out of APP_ORDER so it keeps no dock or launcher slot.
+	newkb: {
+		label: 'New KB',
+		icon: { glyph: <LibraryAddIcon fontSize="inherit" />, tone: 'charcoal' },
+		component: NewKbApp,
 	},
 
 	settings: {
