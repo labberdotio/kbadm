@@ -41,7 +41,10 @@ async function json(
 		return null;
 	}
 
-	return res.json();
+	// a void handler answers 200 with an empty body; parsing that as
+	// JSON would throw, so treat "no body" as "no result"
+	const text = await res.text();
+	return text ? JSON.parse( text ) : null;
 
 }
 
