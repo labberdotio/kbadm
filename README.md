@@ -180,6 +180,14 @@ small operating system, served by the Spring app at `/llm/kbos/`:
   `POST /api/kbmgr` and registered in the live config file), upgrade
   a store that has fallen behind the current schema, and repair
   broken document/chunk state without re-embedding.
+- **Import** — populate a knowledge base: drop files, whole folders
+  or `.zip` archives onto the window (archives are unpacked in the
+  browser, folders become path-derived tags), and each file runs
+  `POST /import/{kb}` — the full document lifecycle, deduplicated by
+  content hash, so re-importing an unchanged file is skipped and a
+  changed one is reconciled. The queue shows the verdict per file;
+  the KB Manager's rows carry the same entry point with the KB
+  preselected.
 - **Settings** and **Guide** — session/look-and-feel and in-OS docs.
   Settings carries a light/dark theme switch and a dock-side
   switch (bottom, left or right; persisted per browser, applied

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
 	Refresh as RefreshIcon,
 	Add as AddIcon,
+	CloudUpload as ImportIcon,
 	Upgrade as UpgradeIcon,
 	Build as RepairIcon,
 	Warning as WarnIcon,
@@ -114,6 +115,15 @@ export default function KbmgrApp() {
 		w: 480,
 		h: 560,
 		onCreated: load,
+	});
+
+	/** Open the Import app with a KB preselected. */
+	const importKb = (name) => openWindow('import', {
+		key: `import-${name}`,
+		title: `Import → ${name}`,
+		kb: name,
+		w: 640,
+		h: 580,
 	});
 
 	/** Run the upgrade on a KB after confirming it. */
@@ -296,6 +306,13 @@ export default function KbmgrApp() {
 												disabled={busy != null || row.status === 'ok'}
 											>
 												Repair
+											</Button>{' '}
+											<Button
+												size="small"
+												startIcon={<ImportIcon />}
+												onClick={(e) => { e.stopPropagation(); importKb(row.name); }}
+											>
+												Import
 											</Button>
 										</TableCell>
 									</TableRow>
