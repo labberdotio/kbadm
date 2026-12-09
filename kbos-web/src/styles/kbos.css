@@ -105,6 +105,10 @@
 	--text: #ffffff;
 	--text-dim: #a3a3a3;
 	--text-faint: #6e6e6e;
+	/* window titles, sampled from colors4.png: the focused
+	   window's title runs near-white, the others dim to grey */
+	--title-active: #f8f8f8;
+	--title-inactive: #b7b7b5;
 	--menubar-h: 30px;
 	--radius: 12px;
 	--font: "Ubuntu", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -171,6 +175,8 @@ body[data-theme="light"] {
 	--text: #1d1d1f;
 	--text-dim: #55555e;
 	--text-faint: #8e8e96;
+	--title-active: #1d1d1f;
+	--title-inactive: #8e8e96;
 
 	--bar: rgba(248, 248, 250, 0.8);
 	--bar-hover: rgba(0, 0, 0, 0.06);
@@ -1053,10 +1059,16 @@ body[data-dock="right"] .desktop-icons {
 	flex: 1;
 	font-size: 14px;
 	font-weight: 700;
-	color: var(--text-dim);
+	color: var(--title-active);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+/* an unfocused window's title dims, the way Yaru does it */
+
+.window.inactive .title {
+	color: var(--title-inactive);
 }
 
 /* the editable window title: the plain one's look plus a caret and
