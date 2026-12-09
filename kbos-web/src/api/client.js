@@ -189,6 +189,42 @@ export const api = {
 		120000
 	),
 
+	// POST /import/{kb} - import one uploaded file into a knowledge
+	// base through the full document lifecycle (multipart): the
+	// server extracts, splits and embeds, so an import gets a long
+	// budget. The form fields carry the import metadata: tags
+	// (comma-separated, derived from the file's path), modified (the
+	// file's mtime in Unix seconds); the content hash is computed
+	// server-side. Returns the action taken (ingested, reconciled,
+	// skipped) with the validator verdict.
+	importDocument: (kb, { file, tags, modified }) => {
+		const body = new FormData();
+		body.append('file', file);
+		if( (tags ?? '').length > 0 ) {
+			body.append('tags', tags);
+		}
+		if( modified != null ) {
+			body.append('modified', String(modified));
+		}
+		return fetch(`${API_ROOT}/import/${enc(kb)}`, {
+			method: 'POST',
+			body,
+			signal: AbortSignal.timeout(600000),
+		}).then(async (res) => {
+			if( !res.ok ) {
+				let detail = res.statusText;
+				try {
+					const errBody = await res.json();
+					detail = errBody.message || errBody.error || detail;
+				} catch( e ) {
+					// non-JSON error body; keep the status text
+				}
+				throw new Error(detail);
+			}
+			return res.json();
+		});
+	},
+
 };
 
 /**

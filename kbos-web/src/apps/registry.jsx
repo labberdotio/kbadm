@@ -10,6 +10,7 @@ import {
 	Code as CodeIcon,
 	Dns as DnsIcon,
 	EditNote as EditNoteIcon,
+	CloudUpload as CloudUploadIcon,
 	Folder as FolderIcon,
 	Keyboard as KeyboardIcon,
 	LibraryAdd as LibraryAddIcon,
@@ -28,6 +29,7 @@ import MessagesApp from './MessagesApp';
 import CalendarApp from './CalendarApp';
 import KbmgrApp from './KbmgrApp';
 import NewKbApp from './NewKbApp';
+import ImportApp from './ImportApp';
 import SettingsApp from './SettingsApp';
 import GuideApp from './GuideApp';
 import aurora from '../assets/wallpapers/aurora.svg';
@@ -107,6 +109,12 @@ export const APPS = {
 		component: KbmgrApp,
 	},
 
+	import: {
+		label: 'Import',
+		icon: { glyph: <CloudUploadIcon fontSize="inherit" />, tone: 'charcoal' },
+		component: ImportApp,
+	},
+
 	// Launch-only: the KB Manager's "New KB" opens it as a window;
 	// it stays out of APP_ORDER so it keeps no dock or launcher slot.
 	newkb: {
@@ -129,7 +137,7 @@ export const APPS = {
 
 };
 
-export const APP_ORDER = ['files', 'notes', 'editor', 'vmax', 'terminal', 'agent', 'messages', 'calendar', 'kbmgr', 'settings', 'guide'];
+export const APP_ORDER = ['files', 'notes', 'editor', 'vmax', 'terminal', 'agent', 'messages', 'calendar', 'kbmgr', 'import', 'settings', 'guide'];
 
 export const WALLPAPERS = [
 	{ id: 'aurora', label: 'Aurora', url: aurora },
