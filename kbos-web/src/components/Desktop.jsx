@@ -315,7 +315,10 @@ export default function Desktop() {
 				>
 					Activities
 				</button>
-				{activeApp ? (
+				{/* The focused app's menu, or nothing at all: with
+				    no window open the bar shows just Activities and
+				    the right-hand side. */}
+				{activeApp && (
 					<button
 						className="menubar-app-menu"
 						title={`${activeApp.label} menu`}
@@ -325,8 +328,6 @@ export default function Desktop() {
 						<span className="menubar-app-label">{activeApp.label}</span>
 						<span className="menubar-caret">▾</span>
 					</button>
-				) : (
-					<span className="menubar-app">Desktop</span>
 				)}
 				<span className="menubar-spacer" />
 				<button
