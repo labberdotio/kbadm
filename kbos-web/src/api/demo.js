@@ -233,3 +233,77 @@ export async function demoStreamChat(
 	onEvent({ event: 'finish', data: '{}' });
 
 }
+// The manager's demo world: one healthy KB, one that needs repair
+// (orphaned chunks) and one missing a lifecycle table, so every
+// status the real endpoint reports is explorable offline.
+export const demoKbStatuses = [
+	{
+		name: 'kbzero',
+		endpoint: 'demo:llama.cpp',
+		vectorstore: 'kbzero',
+		textsplitter: 'demo:tokens',
+		datasource: 'demo:pgvector',
+		schema: 'public',
+		table: 'vector_store',
+		dimensions: 768,
+		embeddingModel: 'demo:nomic-embed-text',
+		missing: [],
+		chatTables: [
+			{ table_schema: 'public', table_name: 'chat_message' },
+			{ table_schema: 'public', table_name: 'chat_message_source' },
+		],
+		documents: 399,
+		vectors: 88312,
+		links: 88312,
+		orphans: 0,
+		verdicts: { Complete: 399 },
+		status: 'ok',
+	},
+	{
+		name: 'kbone',
+		endpoint: 'demo:llama.cpp',
+		vectorstore: 'kbone',
+		textsplitter: 'demo:tokens',
+		datasource: 'demo:pgvector',
+		schema: 'kbone',
+		table: 'vector_store',
+		dimensions: 768,
+		embeddingModel: 'demo:nomic-embed-text',
+		missing: [],
+		chatTables: [],
+		documents: 0,
+		vectors: 1344,
+		links: 0,
+		orphans: 1344,
+		verdicts: {},
+		status: 'needs-repair',
+	},
+	{
+		name: 'kbtwo',
+		endpoint: 'demo:ollama',
+		vectorstore: 'kbtwo',
+		textsplitter: 'demo:sentence',
+		datasource: 'demo:pgvector',
+		schema: 'kbtwo',
+		table: 'vector_store',
+		dimensions: 768,
+		embeddingModel: 'demo:nomic-embed-text',
+		missing: ['document_tag'],
+		chatTables: [],
+		documents: 0,
+		vectors: 0,
+		links: 0,
+		orphans: 0,
+		verdicts: {},
+		status: 'missing-tables',
+	},
+];
+
+export const demoKbmgrOptions = {
+	endpoints: [
+		{ name: 'demo:llama.cpp', model: 'demo:qwen3', models: null, embeddingModel: 'demo:nomic-embed-text', embeddingModels: null },
+		{ name: 'demo:ollama', model: 'demo:llama3', models: null, embeddingModel: 'demo:nomic-embed-text', embeddingModels: null },
+	],
+	datasources: ['demo:pgvector', 'demo:neo4j'],
+	textsplitters: ['demo:tokens', 'demo:sentence'],
+};

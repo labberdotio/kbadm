@@ -8,6 +8,7 @@ import {
 	CalendarMonth as CalendarMonthIcon,
 	ChatBubble as ChatBubbleIcon,
 	Code as CodeIcon,
+	Dns as DnsIcon,
 	EditNote as EditNoteIcon,
 	Folder as FolderIcon,
 	Keyboard as KeyboardIcon,
@@ -24,6 +25,7 @@ import TerminalApp from './TerminalApp';
 import AgentApp from './AgentApp';
 import MessagesApp from './MessagesApp';
 import CalendarApp from './CalendarApp';
+import KbmgrApp from './KbmgrApp';
 import SettingsApp from './SettingsApp';
 import GuideApp from './GuideApp';
 import aurora from '../assets/wallpapers/aurora.svg';
@@ -97,6 +99,12 @@ export const APPS = {
 		component: CalendarApp,
 	},
 
+	kbmgr: {
+		label: 'KB Manager',
+		icon: { glyph: <DnsIcon fontSize="inherit" />, tone: 'charcoal' },
+		component: KbmgrApp,
+	},
+
 	settings: {
 		label: 'Settings',
 		icon: { glyph: <SettingsIcon fontSize="inherit" />, tone: 'charcoal' },
@@ -111,7 +119,7 @@ export const APPS = {
 
 };
 
-export const APP_ORDER = ['files', 'notes', 'editor', 'vmax', 'terminal', 'agent', 'messages', 'calendar', 'settings', 'guide'];
+export const APP_ORDER = ['files', 'notes', 'editor', 'vmax', 'terminal', 'agent', 'messages', 'calendar', 'kbmgr', 'settings', 'guide'];
 
 export const WALLPAPERS = [
 	{ id: 'aurora', label: 'Aurora', url: aurora },

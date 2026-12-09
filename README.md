@@ -94,6 +94,25 @@ and — as the project matures — MCP endpoints.
     Saving goes through the document lifecycle: the stored chunks are
     reconciled against the new text and changed content is re-ingested,
     so a document and its vectors never drift apart.
+  - `KbManagerController` — the knowledge base manager's API:
+    `GET /api/kbmgr/status` (every configured knowledge base's store
+    health: which lifecycle tables its schema holds, the document,
+    vector and link counts, the orphaned-chunk count, the validator
+    verdict breakdown and the overall verdict),
+    `GET /api/kbmgr/options` (the endpoints, datasources and
+    textsplitters a new knowledge base can bind),
+    `POST /api/kbmgr` (create a knowledge base: its PostgreSQL schema
+    and full init schema are built and the config entries are
+    persisted to the live config file — a `kbadm-config.json` in the
+    working directory by default, which `ConfigLoader` prefers over
+    the packaged `config.json` so new knowledge bases survive
+    restarts),
+    `POST /api/kbmgr/{kb}/upgrade` (re-run the idempotent init schema
+    over the store, gaining any lifecycle table or column it has
+    fallen behind on) and
+    `POST /api/kbmgr/{kb}/repair` (rebuild broken chunk link sets
+    from the stored chunks and re-register orphaned chunk groups as
+    documents from their own metadata — no re-embedding).
 
 ## KBOS (web desktop)
 
@@ -151,6 +170,15 @@ small operating system, served by the Spring app at `/llm/kbos/`:
 - **Calendar** — a macOS-style month view of a KB's documents on the days
   they were created or modified; double-click a document to open it in
   Notes.
+- **KB Manager** — the knowledge bases' store health (`GET
+  /api/kbmgr/status`): one row per KB with its schema, the document,
+  vector, link and orphaned-chunk counts and a verdict badge (OK /
+  needs repair / missing tables); a row expands to its binding,
+  verdict breakdown and the fix for whatever is wrong. The actions
+  create a new KB (its schema and lifecycle tables are built through
+  `POST /api/kbmgr` and registered in the live config file), upgrade a
+  store that has fallen behind the current schema, and repair broken
+  document/chunk state without re-embedding.
 - **Settings** and **Guide** — session/look-and-feel and in-OS docs.
   Settings carries a light/dark theme switch and a dock-side
   switch (bottom, left or right; persisted per browser, applied
