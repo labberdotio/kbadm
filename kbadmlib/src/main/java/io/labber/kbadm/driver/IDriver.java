@@ -56,6 +56,27 @@ public interface IDriver {
 	) throws KBException;
 
 	/**
+	 * List all documents registered in this store's document registry,
+	 * newest first.
+	 *
+	 * @return
+	 * @throws KBException
+	 */
+	public Collection<Document> listDocuments(
+	) throws KBException;
+
+	/**
+	 * Find one registered document by its UUID.
+	 *
+	 * @param id the document UUID
+	 * @return the document, or null when the id is not registered
+	 * @throws KBException
+	 */
+	public Document findDocument(
+		String id
+	) throws KBException;
+
+	/**
 	 * 
 	 * @param document
 	 * @return
