@@ -976,9 +976,32 @@ public class ChatService {
 		Media media
 	) {
 
+		return this.transcribe(this.chatClient(), media);
+
+	}
+
+	/**
+	 * Run a dedicated vision model call on the given client that
+	 * transcribes the image text faithfully; the transcription is
+	 * what gets saved into the knowledge base, not the answer to a
+	 * question.
+	 *
+	 * @param client the chat client whose model reads the image
+	 * @param media the image to transcribe
+	 * @return the transcription, null when the model call fails
+	 */
+	protected String transcribe(
+		ChatClient client,
+		Media media
+	) {
+
+		if( client == null ) {
+			return null;
+		}
+
 		try {
 
-			return this.chatClient().prompt()
+			return client.prompt()
 				.user(
 					userMessage -> {
 						userMessage.text(TRANSCRIBE_PROMPT);
@@ -992,6 +1015,70 @@ public class ChatService {
 			System.out.println(" Failed to transcribe attachment: " + e.getMessage());
 			return null;
 		}
+
+	}
+
+	/**
+	 * Scan one image into a knowledge base: the knowledge base's
+	 * vision model transcribes the image in a dedicated call, and
+	 * the transcription is synchronized through the full document
+	 * lifecycle (split, embed, validate, register). This is the
+	 * scan endpoint's core; the model reads the image, it does not
+	 * answer a question about it.
+	 *
+	 * @param kb the knowledge base to save into, null for the default
+	 * @param name the document name, which doubles as the source
+	 * @param data the image bytes
+	 * @param mimeType the image's mime type
+	 * @return the result map: name, id, status, reason, chunks and
+	 * the transcription's character count
+	 * @throws Exception
+	 */
+	public Map<String, Object> scan(
+		String kb,
+		String name,
+		byte[] data,
+		String mimeType
+	) throws Exception {
+
+		final String targetKb = this.resolveKb(kb);
+
+		if( (data == null) || (data.length == 0) ) {
+			throw new IllegalArgumentException("No image data given.");
+		}
+
+		Media media = Media.builder()
+			.mimeType(org.springframework.util.MimeTypeUtils.parseMimeType(
+				StringUtils.hasText(mimeType) ? mimeType : "image/png"
+			))
+			.data(data)
+			.name(name)
+			.build();
+
+		String text = this.transcribe(
+			this.chatClientFor(targetKb),
+			media
+		);
+
+		if( !StringUtils.hasText(text) ) {
+			throw new IllegalStateException(
+				"The vision model returned no transcription for " + name
+			);
+		}
+
+		io.labber.kbadm.model.Document document = this.getSynchronizer(targetKb)
+			.synchronizeText(name, text);
+
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		result.put("action", "scanned");
+		result.put("name", document.getName());
+		result.put("id", document.getId());
+		result.put("status", document.getStatus());
+		result.put("reason", document.getReason());
+		result.put("chunks", document.getChunks());
+		result.put("characters", text.length());
+
+		return result;
 
 	}
 
