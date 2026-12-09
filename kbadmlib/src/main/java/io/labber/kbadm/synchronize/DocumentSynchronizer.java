@@ -20,6 +20,7 @@ import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.core.io.FileSystemResource;
 
 import io.labber.kbadm.KBException;
+import io.labber.kbadm.config.EndpointConfig;
 import io.labber.kbadm.config.KnowledgebaseConfig;
 import io.labber.kbadm.config.TextsplitterConfig;
 import io.labber.kbadm.driver.IDriver;
@@ -97,6 +98,17 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	}
 
 	/**
+	 * The share of the embedding model's input context a chunk may
+	 * take, in percent. The text splitter counts tokens with an
+	 * approximate tokenizer that undercounts dense (numeric, table)
+	 * text by up to about 1.5x against the embedding model's own
+	 * tokenizer, so a chunk at the declared context size would be
+	 * rejected; this margin keeps even the densest chunks under the
+	 * model's limit.
+	 */
+	public static final int EMBEDDING_CONTEXT_SAFETY_PERCENT = 60;
+
+	/**
 	 * Build a synchronizer for a knowledge base from its named
 	 * textsplitter configuration, with the knowledge base's own
 	 * config block overriding the splitter values key for key. A
@@ -104,9 +116,22 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	 * mxbai embedding models stop at 512 tokens - without having
 	 * to name a splitter of its own.
 	 *
+	 * <p>The chunk size is additionally clamped to the embedding
+	 * model's accepted input size when the configuration declares
+	 * one ({@code embeddingContextSize}, read from the knowledge
+	 * base's config first and its endpoint's second): the splitter's
+	 * token count is only an approximation of the model's, so the
+	 * configured size alone cannot be trusted to stay under the
+	 * model's context. The clamped size takes
+	 * {@value #EMBEDDING_CONTEXT_SAFETY_PERCENT}% of the declared
+	 * context; a configured size already at or below that wins.
+	 *
 	 * @param store
 	 * @param driver
 	 * @param knowledgebase the knowledge base's config, may be null
+	 * @param endpoint the knowledge base's endpoint config, may be
+	 * null; its {@code embeddingContextSize} backs the clamp when
+	 * the knowledge base does not declare one
 	 * @param textsplitter the named textsplitter config, may be null
 	 * @return
 	 */
@@ -114,18 +139,74 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		IStore store,
 		IDriver driver,
 		KnowledgebaseConfig knowledgebase,
+		EndpointConfig endpoint,
 		TextsplitterConfig textsplitter
 	) {
+
+		int chunkSize = intValue(knowledgebase, textsplitter, "defaultChunkSize", 0);
+		int contextSize = embeddingContextSize(knowledgebase, endpoint);
+
+		// Clamp the chunk size to what the embedding model accepts,
+		// keeping the safety margin for the tokenizer approximation;
+		// a configured size already within the clamped size wins.
+		if( (contextSize > 0) &&
+			((chunkSize <= 0) ||
+				(chunkSize * 100 > contextSize * EMBEDDING_CONTEXT_SAFETY_PERCENT)) ) {
+			chunkSize = contextSize * EMBEDDING_CONTEXT_SAFETY_PERCENT / 100;
+			System.out.println(
+				" Clamped chunk size to " + chunkSize + " tokens for embedding context "
+					+ contextSize + " (" + EMBEDDING_CONTEXT_SAFETY_PERCENT + "%)"
+			);
+		}
 
 		return new DocumentSynchronizer(
 			store,
 			driver,
-			intValue(knowledgebase, textsplitter, "defaultChunkSize", 0),
+			chunkSize,
 			intValue(knowledgebase, textsplitter, "minimumChunkSize", 0),
 			intValue(knowledgebase, textsplitter, "minimumChunkLenght", 0),
 			intValue(knowledgebase, textsplitter, "maximumNumberChunks", 0),
 			booleanValue(knowledgebase, textsplitter, "keepSeparator", true)
 		);
+
+	}
+
+	/**
+	 * The input size the knowledge base's embedding model accepts,
+	 * in tokens: the knowledge base's own config wins over its
+	 * endpoint's {@code embeddingContextSize}; zero when neither
+	 * declares one, which leaves the chunk size unclamped.
+	 *
+	 * @param knowledgebase
+	 * @param endpoint
+	 * @return
+	 */
+	protected static int embeddingContextSize(
+		KnowledgebaseConfig knowledgebase,
+		EndpointConfig endpoint
+	) {
+
+		Object value = (knowledgebase != null)
+			&& (knowledgebase.getConfig() != null)
+				? knowledgebase.getConfig().get("embeddingContextSize")
+				: null;
+
+		if( value == null ) {
+			value = (endpoint != null)
+				&& (endpoint.getConfig() != null)
+					? endpoint.getConfig().get("embeddingContextSize")
+					: null;
+		}
+
+		if( value != null ) {
+			try {
+				return Integer.parseInt(value.toString());
+			} catch( NumberFormatException e ) {
+				// Fall through to "not declared".
+			}
+		}
+
+		return 0;
 
 	}
 
