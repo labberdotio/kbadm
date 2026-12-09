@@ -229,20 +229,28 @@ export const api = {
 		});
 	},
 
-	// POST /scan/{kb} - scan one image into a knowledge base:
-	// the server's vision model transcribes the image and saves the
-	// transcription through the full document lifecycle. The model
-	// call runs per page, so this gets a long budget.
-	scanDocument: (kb, { file, name }) => {
+	// POST /scan/{kb} - scan image(s) into a knowledge base: the
+	// server's vision model transcribes each image and saves the
+	// transcription(s) through the full document lifecycle. One
+	// image becomes one document; several images posted together
+	// (a PDF's rendered pages, in order) are stitched into a single
+	// document. The model call runs per image, so the budget grows
+	// with the part count.
+	scanDocument: (kb, { file, files, name }) => {
+		const parts = files ?? [ file ];
 		const body = new FormData();
-		body.append('file', file);
+		for( const part of parts ) {
+			body.append('file', part, part.name);
+		}
 		if( (name ?? '').length > 0 ) {
 			body.append('name', name);
 		}
 		return fetch(`${API_ROOT}/scan/${enc(kb)}`, {
 			method: 'POST',
 			body,
-			signal: AbortSignal.timeout(600000),
+			signal: AbortSignal.timeout(
+				Math.max(600000, parts.length * 120000)
+			),
 		}).then(async (res) => {
 			if( !res.ok ) {
 				let detail = res.statusText;
