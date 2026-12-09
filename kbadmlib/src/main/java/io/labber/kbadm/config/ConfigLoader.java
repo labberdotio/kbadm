@@ -1,5 +1,6 @@
 package io.labber.kbadm.config;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.Charset;
 
@@ -14,6 +15,15 @@ public class ConfigLoader {
 
 	private static final String DEFAULT_CONFIG_PATH = "classpath:config.json";
 
+	/**
+	 * The live configuration file's default location: a kbadm-config.json
+	 * beside the application's working directory. The knowledge base
+	 * manager writes newly created knowledge bases there so they survive
+	 * restarts without repacking the application; when the file exists it
+	 * takes precedence over the packaged classpath config.
+	 */
+	public static final String DEFAULT_LIVE_CONFIG_PATH = "kbadm-config.json";
+
 	@Autowired
 	private ResourceLoader resourceLoader;
 
@@ -24,6 +34,25 @@ public class ConfigLoader {
 	 */
 	public Config loadConfig() throws IOException {
 		return loadConfig(resolveConfigPath());
+	}
+
+	/**
+	 * The path of the live configuration file the knowledge base
+	 * manager writes to: an explicit kbadm.config.live (system property
+	 * or KBADM_CONFIG_LIVE environment variable) wins, the packaged
+	 * default is a kbadm-config.json in the working directory.
+	 *
+	 * @return the live config file path
+	 */
+	public String liveConfigPath() {
+		String path = System.getProperty("kbadm.config.live");
+		if( path == null || path.isEmpty() ) {
+			path = System.getenv("KBADM_CONFIG_LIVE");
+		}
+		if( path == null || path.isEmpty() ) {
+			return DEFAULT_LIVE_CONFIG_PATH;
+		}
+		return path;
 	}
 
 	/**
@@ -49,10 +78,13 @@ public class ConfigLoader {
 
 	/**
 	 * Resolves which config.json to load: an explicit kbadm.config.path
-	 * (system property or environment variable) wins; otherwise the
-	 * profile-specific classpath resource config/{profile}/config.json
-	 * (profile from kbadm.profile or KBADM_PROFILE) when it exists;
-	 * otherwise the classpath root config.json.
+	 * (system property or environment variable) wins; then the live
+	 * configuration file (a kbadm-config.json in the working directory
+	 * by default) when it exists - the knowledge base manager writes
+	 * newly created knowledge bases there; otherwise the profile-specific
+	 * classpath resource config/{profile}/config.json (profile from
+	 * kbadm.profile or KBADM_PROFILE) when it exists; otherwise the
+	 * classpath root config.json.
 	 * 
 	 * @return the resource path to load
 	 */
@@ -63,6 +95,11 @@ public class ConfigLoader {
 		}
 		if( path != null && !path.isEmpty() ) {
 			return path;
+		}
+
+		File live = liveConfigFile();
+		if( live != null ) {
+			return "file:" + live.getAbsolutePath();
 		}
 
 		String profile = System.getProperty("kbadm.profile");
@@ -80,6 +117,17 @@ public class ConfigLoader {
 			}
 		}
 		return DEFAULT_CONFIG_PATH;
+	}
+
+	/**
+	 * The live configuration file when it exists as a readable file,
+	 * null otherwise; the path comes from liveConfigPath().
+	 *
+	 * @return the existing live config file, or null
+	 */
+	private File liveConfigFile() {
+		File file = new File(liveConfigPath());
+		return (file.exists() && file.isFile()) ? file : null;
 	}
 
 	/**

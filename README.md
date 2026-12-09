@@ -94,6 +94,25 @@ and — as the project matures — MCP endpoints.
     Saving goes through the document lifecycle: the stored chunks are
     reconciled against the new text and changed content is re-ingested,
     so a document and its vectors never drift apart.
+  - `KbManagerController` — the knowledge base manager's API:
+    `GET /api/kbmgr/status` (every configured knowledge base's store
+    health: which lifecycle tables its schema holds, the document,
+    vector and link counts, the orphaned-chunk count, the validator
+    verdict breakdown and the overall verdict),
+    `GET /api/kbmgr/options` (the endpoints, datasources and
+    textsplitters a new knowledge base can bind),
+    `POST /api/kbmgr` (create a knowledge base: its PostgreSQL schema
+    and full init schema are built and the config entries are
+    persisted to the live config file — a `kbadm-config.json` in the
+    working directory by default, which `ConfigLoader` prefers over
+    the packaged `config.json` so new knowledge bases survive
+    restarts),
+    `POST /api/kbmgr/{kb}/upgrade` (re-run the idempotent init schema
+    over the store, gaining any lifecycle table or column it has
+    fallen behind on) and
+    `POST /api/kbmgr/{kb}/repair` (rebuild broken chunk link sets
+    from the stored chunks and re-register orphaned chunk groups as
+    documents from their own metadata — no re-embedding).
 
 ## KBOS (web desktop)
 
