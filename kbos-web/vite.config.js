@@ -50,6 +50,8 @@ export default defineConfig({
 				'/llm/refs',
 				// the Import app's upload endpoint
 				'/llm/import',
+				// the Scan app's image upload endpoint
+				'/llm/scan',
 			].map((prefix) => [
 				prefix,
 				{

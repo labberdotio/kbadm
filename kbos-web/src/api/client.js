@@ -228,6 +228,35 @@ export const api = {
 		});
 	},
 
+	// POST /scan/{kb} - scan one image into a knowledge base:
+	// the server's vision model transcribes the image and saves the
+	// transcription through the full document lifecycle. The model
+	// call runs per page, so this gets a long budget.
+	scanDocument: (kb, { file, name }) => {
+		const body = new FormData();
+		body.append('file', file);
+		if( (name ?? '').length > 0 ) {
+			body.append('name', name);
+		}
+		return fetch(`${API_ROOT}/scan/${enc(kb)}`, {
+			method: 'POST',
+			body,
+			signal: AbortSignal.timeout(600000),
+		}).then(async (res) => {
+			if( !res.ok ) {
+				let detail = res.statusText;
+				try {
+					const errBody = await res.json();
+					detail = errBody.message || errBody.error || detail;
+				} catch( e ) {
+					// non-JSON error body; keep the status text
+				}
+				throw new Error(detail);
+			}
+			return res.json();
+		});
+	},
+
 };
 
 /**
