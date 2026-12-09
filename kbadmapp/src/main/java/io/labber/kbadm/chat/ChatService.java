@@ -1030,15 +1030,15 @@ public class ChatService {
 	 * vision model transcribes the image in a dedicated call, and
 	 * the transcription is synchronized through the full document
 	 * lifecycle (split, embed, validate, register). This is the
-	 * scan endpoint's core; the model reads the image, it does not
-	 * answer a question about it.
+	 * scan endpoint's core for a single image; the model reads the
+	 * image, it does not answer a question about it.
 	 *
 	 * @param kb the knowledge base to save into, null for the default
 	 * @param name the document name, which doubles as the source
 	 * @param data the image bytes
 	 * @param mimeType the image's mime type
-	 * @return the result map: name, id, status, reason, chunks and
-	 * the transcription's character count
+	 * @return the result map: name, id, status, reason, pages,
+	 * chunks and the transcription's character count
 	 * @throws Exception
 	 */
 	public Map<String, Object> scan(
@@ -1048,33 +1048,95 @@ public class ChatService {
 		String mimeType
 	) throws Exception {
 
-		final String targetKb = this.resolveKb(kb);
-
-		if( (data == null) || (data.length == 0) ) {
-			throw new IllegalArgumentException("No image data given.");
-		}
-
-		Media media = Media.builder()
-			.mimeType(org.springframework.util.MimeTypeUtils.parseMimeType(
-				StringUtils.hasText(mimeType) ? mimeType : "image/png"
-			))
-			.data(data)
-			.name(name)
-			.build();
-
-		String text = this.transcribe(
-			this.chatClientFor(targetKb),
-			media
+		return this.scanPages(
+			kb,
+			name,
+			List.of(data),
+			mimeType
 		);
 
-		if( !StringUtils.hasText(text) ) {
-			throw new IllegalStateException(
-				"The vision model returned no transcription for " + name
-			);
+	}
+
+	/**
+	 * Scan a set of page images into one knowledge-base document:
+	 * the vision model transcribes each image in its own call, the
+	 * transcriptions are stitched into a single text separated by
+	 * page markers, and the result is saved once through the full
+	 * document lifecycle. Tables and figures that span pages stay
+	 * in one document, so retrieval can tie a page's values to
+	 * another's; one page failing transcription fails the whole
+	 * scan rather than saving a silently incomplete document.
+	 *
+	 * @param kb the knowledge base to save into, null for the default
+	 * @param name the document name, which doubles as the source
+	 * @param pages the page images in page order
+	 * @param mimeType the images' mime type
+	 * @return the result map: name, id, status, reason, pages,
+	 * chunks and the stitched transcription's character count
+	 * @throws Exception
+	 */
+	public Map<String, Object> scanPages(
+		String kb,
+		String name,
+		List<byte[]> pages,
+		String mimeType
+	) throws Exception {
+
+		final String targetKb = this.resolveKb(kb);
+
+		if( (pages == null) || pages.isEmpty() ) {
+			throw new IllegalArgumentException("No page images given.");
 		}
 
+		ChatClient client = this.chatClientFor(targetKb);
+		org.springframework.util.MimeType type =
+			org.springframework.util.MimeTypeUtils.parseMimeType(
+				StringUtils.hasText(mimeType) ? mimeType : "image/png"
+			);
+
+		StringBuilder text = new StringBuilder();
+
+		for( int i = 0; i < pages.size(); i++ ) {
+
+			byte[] data = pages.get(i);
+
+			if( (data == null) || (data.length == 0) ) {
+				throw new IllegalArgumentException(
+					"Page " + (i + 1) + " of " + pages.size()
+						+ " carries no image data."
+				);
+			}
+
+			Media media = Media.builder()
+				.mimeType(type)
+				.data(data)
+				.name(name + " p" + (i + 1))
+				.build();
+
+			String pageText = this.transcribe(client, media);
+
+			if( !StringUtils.hasText(pageText) ) {
+				throw new IllegalStateException(
+					"The vision model returned no transcription for page "
+						+ (i + 1) + " of " + pages.size() + " of " + name
+				);
+			}
+
+			// The marker ties a chunk's text to its page even when
+			// a chunk straddles a page boundary.
+			if( text.length() > 0 ) {
+				text.append("\n\n");
+			}
+			text.append("[page ").append(i + 1)
+				.append(" of ").append(pages.size()).append("]\n\n")
+				.append(pageText);
+
+		}
+
+		String stitched = text.toString();
+
 		io.labber.kbadm.model.Document document = this.getSynchronizer(targetKb)
-			.synchronizeText(name, text);
+			.synchronizeText(name, stitched);
 
 		// Stamp the scan tag so scanned documents show up in the
 		// document listing and the desktop's tag folders; the tags
@@ -1095,8 +1157,9 @@ public class ChatService {
 		result.put("id", document.getId());
 		result.put("status", document.getStatus());
 		result.put("reason", document.getReason());
+		result.put("pages", pages.size());
 		result.put("chunks", document.getChunks());
-		result.put("characters", text.length());
+		result.put("characters", stitched.length());
 
 		return result;
 
