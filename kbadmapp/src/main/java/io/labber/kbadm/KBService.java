@@ -2,6 +2,7 @@ package io.labber.kbadm;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -183,6 +184,105 @@ public class KBService {
 		}
 
 		return documents;
+
+	}
+
+	/**
+	 * Import one uploaded document into a knowledge base through the
+	 * full document lifecycle, carrying the import context (tags,
+	 * the file's timestamps, and the content hash): an unchanged
+	 * re-import is skipped, a drifted one is reconciled, and a new
+	 * one is ingested. Returns the action taken together with the
+	 * validator verdict for the document.
+	 *
+	 * @param kb the knowledge base name
+	 * @param file the uploaded document's file on the server
+	 * @param context the import metadata for the document
+	 * @return
+	 * @throws Exception
+	 */
+	public Map<String, Object> importDocument(
+		String kb, 
+		File file, 
+		io.labber.kbadm.synchronize.ImportContext context
+	) throws Exception {
+
+		if( (file == null) || !file.exists() ) {
+			throw new IllegalArgumentException("No document file given.");
+		}
+
+		if( context == null ) {
+			context = new io.labber.kbadm.synchronize.ImportContext();
+		}
+
+		if( (context.getName() == null) || (context.getName().trim().isEmpty()) ) {
+			context.setName(file.getName());
+		}
+
+		Config config = configLoader.loadConfig();
+
+		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
+		TextsplitterConfig textsplitter = config.getTextsplitterConfig(
+			kb, 
+			knowledgebase
+		);
+		if( textsplitter == null ) {
+			textsplitter = new TextsplitterConfig();
+		}
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			config
+		);
+
+		DocumentSynchronizer synchronizer = new DocumentSynchronizer(
+			driver.getStore(), 
+			driver, 
+			textsplitter.getIntValue("defaultChunkSize", 0), 
+			textsplitter.getIntValue("minimumChunkSize", 0), 
+			textsplitter.getIntValue("minimumChunkLenght", 0), 
+			textsplitter.getIntValue("maximumNumberChunks", 0), 
+			textsplitter.getBooleanValue("keepSeparator", true)
+		);
+
+		// Decide the action before the lifecycle runs: the same
+		// content or the same file version already registered
+		// Complete is skipped, a registered document with drifted
+		// content is reconciled, anything else is ingested.
+		String action = "ingested";
+
+		io.labber.kbadm.model.Document sameHash = driver.findDocumentBySha256(
+			context.getSha256()
+		);
+		if( (sameHash != null) && io.labber.kbadm.model.Status.COMPLETE.getStatus().equals(sameHash.getStatus()) ) {
+			action = "skipped";
+		} else {
+			Collection<io.labber.kbadm.model.Document> documents = driver.getDocuments(context.getName());
+			if( (documents != null) && (documents.size() > 0) ) {
+				io.labber.kbadm.model.Document existing = documents.iterator().next();
+				if( synchronizer.matchesComplete(existing, context) ) {
+					action = "skipped";
+				} else {
+					action = "reconciled";
+				}
+			}
+		}
+
+		io.labber.kbadm.model.Document document = synchronizer.synchronize(
+			file, 
+			context
+		);
+
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		result.put("action", action);
+		result.put("name", document.getName());
+		result.put("id", document.getId());
+		result.put("status", document.getStatus());
+		result.put("reason", document.getReason());
+		result.put("sha256", document.getSha256());
+		result.put("chunks", document.getChunks());
+
+		return result;
 
 	}
 
