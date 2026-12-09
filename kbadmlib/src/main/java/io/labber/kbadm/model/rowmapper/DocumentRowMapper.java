@@ -8,6 +8,8 @@ package io.labber.kbadm.model.rowmapper;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.springframework.jdbc.core.RowMapper;
 
@@ -34,9 +36,32 @@ public class DocumentRowMapper implements RowMapper<Document> {
 		document.setStatus(rs.getString("status"));
 		document.setReason(rs.getString("reason"));
 
-		document.setCreated(rs.getDate("created"));
-		document.setModified(rs.getDate("modified"));
-		document.setTimestamp(rs.getDate("timestamp"));
+		document.setCreated(rs.getTimestamp("created"));
+		document.setModified(rs.getTimestamp("modified"));
+		document.setTimestamp(rs.getTimestamp("timestamp"));
+
+		// The content hash and the tag list are optional columns on
+		// schemas created before the import lifecycle; older rows
+		// simply do not carry them.
+		try {
+			document.setSha256(rs.getString("sha256"));
+		} catch( SQLException e ) {
+			// The sha256 column is not in this schema.
+		}
+		try {
+			String tags = rs.getString("tags");
+			if( (tags != null) && !tags.trim().isEmpty() ) {
+				List<String> tagList = new ArrayList<String>();
+				for( String tag : tags.split(",") ) {
+					if( !tag.trim().isEmpty() ) {
+						tagList.add(tag.trim());
+					}
+				}
+				document.setTags(tagList);
+			}
+		} catch( SQLException e ) {
+			// The tags column is not in this schema.
+		}
 
 		return document;
 	}
