@@ -148,6 +148,47 @@ export const api = {
 		`/api/chat/matches?limit=${limit}`
 	),
 
+	// GET /api/kbmgr/status - every configured knowledge base's
+	// store health: which lifecycle tables exist, the document,
+	// vector and link counts, the verdict breakdown and the overall
+	// verdict (ok / needs-repair / missing-tables)
+	listKbStatus: () => json('/api/kbmgr/status'),
+
+	// GET /api/kbmgr/options - the endpoints, datasources and
+	// textsplitters a new knowledge base can bind
+	kbmgrOptions: () => json('/api/kbmgr/options'),
+
+	// POST /api/kbmgr - create a knowledge base: its schema and
+	// init schema in PostgreSQL plus the persisted config entries.
+	// Building the driver connects and embeds nothing, but the
+	// schema work gets a generous timeout.
+	createKb: (body) => json(
+		'/api/kbmgr',
+		{
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(body),
+		},
+		30000
+	),
+
+	// POST /api/kbmgr/{kb}/upgrade - re-run the idempotent init
+	// schema over a knowledge base's store
+	upgradeKb: (kb) => json(
+		`/api/kbmgr/${enc(kb)}/upgrade`,
+		{ method: 'POST' },
+		30000
+	),
+
+	// POST /api/kbmgr/{kb}/repair - rebuild broken chunk link sets
+	// and re-register orphaned chunk groups; walks every document,
+	// so it gets a long timeout
+	repairKb: (kb) => json(
+		`/api/kbmgr/${enc(kb)}/repair`,
+		{ method: 'POST' },
+		120000
+	),
+
 };
 
 /**
