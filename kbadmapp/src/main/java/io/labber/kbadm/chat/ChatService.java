@@ -813,6 +813,13 @@ public class ChatService {
 	public static final String TRANSCRIBE_PROMPT = "Transcribe all text in this image exactly as written, preserving the reading order and structure. If the image contains no text, describe it briefly.";
 
 	/**
+	 * The tag stamped onto every document saved through the scan
+	 * path, marking it as transcribed from an image rather than
+	 * extracted from a text file.
+	 */
+	public static final String SCAN_TAG = "scan";
+
+	/**
 	 * 
 	 * @param prompt
 	 * @return
@@ -1068,6 +1075,19 @@ public class ChatService {
 
 		io.labber.kbadm.model.Document document = this.getSynchronizer(targetKb)
 			.synchronizeText(name, text);
+
+		// Stamp the scan tag so scanned documents show up in the
+		// document listing and the desktop's tag folders; the tags
+		// the document already carries (a re-scan of a previously
+		// tagged document) are kept.
+		IDriver driver = this.driverFor(targetKb);
+		List<String> tags = new ArrayList<String>(driver.getTags(document));
+		if( !tags.contains(SCAN_TAG) ) {
+			tags.add(SCAN_TAG);
+			document.setTags(tags);
+			driver.updateDocument(document);
+			driver.saveTags(document, tags);
+		}
 
 		Map<String, Object> result = new LinkedHashMap<String, Object>();
 		result.put("action", "scanned");
