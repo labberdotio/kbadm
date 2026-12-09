@@ -8,6 +8,7 @@
 // here; the apps themselves keep their own local state.
 
 import { create } from 'zustand';
+import { api } from '../api/client';
 
 const SETTINGS_KEY = 'kbos.settings.v1';
 const CHAT_IDS_KEY = 'kbos.chatIds.v1';
@@ -54,6 +55,22 @@ export const useOS = create((set, get) => ({
 
 	kbs: [],
 	setKbs: (kbs) => set({ kbs }),
+
+	/**
+	 * Re-fetch the knowledge base list from the backend. Anything
+	 * that changes the KB set at runtime (the KB Manager creating a
+	 * new one) calls this, so every KB picker - the desktop icons,
+	 * the launcher, the apps' KB selectors - picks the change up
+	 * without a page reload.
+	 */
+	refreshKbs: async () => {
+		try {
+			const kbs = await api.listKbs();
+			set({ kbs: kbs ?? [] });
+		} catch( e ) {
+			// keep the list at hand; the caller can surface the error
+		}
+	},
 
 	settings: loadSettings(),
 	saveSettings: (patch) => {
