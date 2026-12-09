@@ -21,19 +21,12 @@ import {
 	TableBody,
 	TableRow,
 	TableCell,
-	TextField,
-	Select,
-	MenuItem,
-	Dialog,
-	DialogTitle,
-	DialogContent,
-	DialogActions,
 	Button,
 	CircularProgress,
 } from '@mui/material';
 import { useOS } from '../store/os';
 import { api } from '../api/client';
-import { demoKbStatuses, demoKbmgrOptions } from '../api/demo';
+import { demoKbStatuses } from '../api/demo';
 
 // The table rides the same MUI theme the Files list uses, so the
 // manager matches the window chrome in either palette.
@@ -85,21 +78,16 @@ export default function KbmgrApp() {
 	const settings = useOS((s) => s.settings);
 	const notify = useOS((s) => s.notify);
 	const requestConfirm = useOS((s) => s.requestConfirm);
+	const openWindow = useOS((s) => s.openWindow);
 	const theme = useMemo(
 		() => tableTheme(settings.theme === 'light' ? 'light' : 'dark'),
 		[settings.theme]
 	);
 
 	const [statuses, setStatuses] = useState(null);
-	const [options, setOptions] = useState(null);
 	const [error, setError] = useState(null);
 	const [selected, setSelected] = useState(null);
 	const [busy, setBusy] = useState(null);
-
-	// the new-KB dialog and its result
-	const [creating, setCreating] = useState(false);
-	const [form, setForm] = useState({ name: '', datasource: '', endpoint: '', textsplitter: '' });
-	const [createError, setCreateError] = useState(null);
 	// the last action's summary, shown under the table
 	const [result, setResult] = useState(null);
 
@@ -107,17 +95,7 @@ export default function KbmgrApp() {
 		async () => {
 			setError(null);
 			try {
-				if( demo ) {
-					setStatuses(demoKbStatuses);
-					setOptions(demoKbmgrOptions);
-					return;
-				}
-				const [statusRows, optionRows] = await Promise.all([
-					api.listKbStatus(),
-					api.kbmgrOptions(),
-				]);
-				setStatuses(statusRows);
-				setOptions(optionRows);
+				setStatuses(demo ? demoKbStatuses : await api.listKbStatus());
 			} catch( e ) {
 				setError(e.message);
 			}
@@ -129,19 +107,14 @@ export default function KbmgrApp() {
 		load();
 	}, [load]);
 
-	// Pick the first option once the lists arrive, so the create form
-	// starts with sensible bindings.
-	useEffect(() => {
-		if( !options ) {
-			return;
-		}
-		setForm((f) => ({
-			name: f.name,
-			datasource: f.datasource || options.datasources?.[0] || '',
-			endpoint: f.endpoint || options.endpoints?.[0]?.name || '',
-			textsplitter: f.textsplitter || options.textsplitters?.[0] || '',
-		}));
-	}, [options]);
+	/** Open the New KB app as its own window; it hands back here. */
+	const newKb = () => openWindow('newkb', {
+		key: 'newkb',
+		title: 'New KB',
+		w: 480,
+		h: 560,
+		onCreated: load,
+	});
 
 	/** Run the upgrade on a KB after confirming it. */
 	const upgrade = (
@@ -225,52 +198,6 @@ export default function KbmgrApp() {
 		},
 	});
 
-	/** Create the new KB from the dialog's form. */
-	const create = async () => {
-		setCreateError(null);
-		setBusy('create');
-		try {
-			if( demo ) {
-				setStatuses((rows) => [
-					...(rows ?? []),
-					{
-						name: form.name,
-						endpoint: form.endpoint,
-						vectorstore: form.name,
-						textsplitter: form.textsplitter,
-						datasource: form.datasource,
-						schema: form.name,
-						table: 'vector_store',
-						missing: [],
-						chatTables: [],
-						documents: 0,
-						vectors: 0,
-						links: 0,
-						orphans: 0,
-						verdicts: {},
-						status: 'ok',
-					},
-				]);
-			} else {
-				const body = { ...form };
-				for( const key of Object.keys(body) ) {
-					if( body[key] === '' ) {
-						delete body[key];
-					}
-				}
-				await api.createKb(body);
-			}
-			notify('KB created', `${form.name} is ready.`);
-			setCreating(false);
-			setForm((f) => ({ ...f, name: '' }));
-			load();
-		} catch( e ) {
-			setCreateError(e.message);
-		} finally {
-			setBusy(null);
-		}
-	};
-
 	const row = selected;
 
 	return (
@@ -289,7 +216,7 @@ export default function KbmgrApp() {
 						size="small"
 						variant="contained"
 						startIcon={<AddIcon />}
-						onClick={() => { setCreateError(null); setCreating(true); }}
+						onClick={newKb}
 					>
 						New KB
 					</Button>
@@ -464,83 +391,6 @@ export default function KbmgrApp() {
 					)}
 
 				</div>
-
-				<Dialog
-					open={creating}
-					onClose={() => setCreating(false)}
-					PaperProps={{
-						sx: {
-							background: 'var(--panel-solid)',
-							border: '1px solid var(--border)',
-							borderRadius: 2,
-							minWidth: 420,
-						},
-					}}
-				>
-					<DialogTitle>New knowledge base</DialogTitle>
-					<DialogContent>
-						<div className="kbmgr-form">
-							<TextField
-								label="Name"
-								value={form.name}
-								onChange={(e) =>
-									setForm({ ...form, name: e.target.value })
-								}
-								helperText="Lowercase letters, digits and underscores; it becomes the schema name."
-								size="small"
-								fullWidth
-								autoFocus
-							/>
-							<Select
-								size="small"
-								value={form.datasource}
-								onChange={(e) => setForm({ ...form, datasource: e.target.value })}
-								renderValue={(v) => v || 'Datasource'}
-							>
-								{(options?.datasources ?? []).map((name) => (
-									<MenuItem key={name} value={name}>{name}</MenuItem>
-								))}
-							</Select>
-							<Select
-								size="small"
-								value={form.endpoint}
-								onChange={(e) => setForm({ ...form, endpoint: e.target.value })}
-								renderValue={(v) => v || 'Endpoint'}
-							>
-								{(options?.endpoints ?? []).map((ep) => (
-									<MenuItem key={ep.name} value={ep.name}>
-										{ep.name}
-										{ep.embeddingModel ? ` (${ep.embeddingModel})` : ''}
-									</MenuItem>
-								))}
-							</Select>
-							<Select
-								size="small"
-								value={form.textsplitter}
-								onChange={(e) => setForm({ ...form, textsplitter: e.target.value })}
-								renderValue={(v) => v || 'Textsplitter'}
-							>
-								{(options?.textsplitters ?? []).map((name) => (
-									<MenuItem key={name} value={name}>{name}</MenuItem>
-								))}
-							</Select>
-							{createError && (
-								<div className="kbmgr-error">{createError}</div>
-							)}
-						</div>
-					</DialogContent>
-					<DialogActions>
-						<Button onClick={() => setCreating(false)}>Cancel</Button>
-						<Button
-							variant="contained"
-							onClick={create}
-							disabled={busy != null || !/^[a-z][a-z0-9_]{0,62}$/.test(form.name)}
-							startIcon={busy === 'create' ? <CircularProgress size={14} /> : <AddIcon />}
-						>
-							Create
-						</Button>
-					</DialogActions>
-				</Dialog>
 			</div>
 		</ThemeProvider>
 	);

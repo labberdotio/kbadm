@@ -175,10 +175,11 @@ small operating system, served by the Spring app at `/llm/kbos/`:
   vector, link and orphaned-chunk counts and a verdict badge (OK /
   needs repair / missing tables); a row expands to its binding,
   verdict breakdown and the fix for whatever is wrong. The actions
-  create a new KB (its schema and lifecycle tables are built through
-  `POST /api/kbmgr` and registered in the live config file), upgrade a
-  store that has fallen behind the current schema, and repair broken
-  document/chunk state without re-embedding.
+  create a new KB in its own **New KB** window (a launch-only app the
+  manager opens; its schema and lifecycle tables are built through
+  `POST /api/kbmgr` and registered in the live config file), upgrade
+  a store that has fallen behind the current schema, and repair
+  broken document/chunk state without re-embedding.
 - **Settings** and **Guide** — session/look-and-feel and in-OS docs.
   Settings carries a light/dark theme switch and a dock-side
   switch (bottom, left or right; persisted per browser, applied
