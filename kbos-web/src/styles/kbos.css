@@ -588,6 +588,62 @@ button {
 	background: var(--dock-dot);
 }
 
+/* The dock can live on the left or the right edge (the setting
+   lands on the body as data-dock): the strip turns vertical and
+   centres on its side, the hover pops inwards, and the running
+   dot moves to the outer edge. */
+
+body[data-dock="left"] .dock,
+body[data-dock="right"] .dock {
+	left: 12px;
+	bottom: 50%;
+	transform: translateY(50%);
+	flex-direction: column;
+	padding: 12px 8px;
+}
+
+body[data-dock="right"] .dock {
+	left: auto;
+	right: 12px;
+}
+
+body[data-dock="left"] .dock-item:hover {
+	transform: translateX(4px) scale(1.08);
+}
+
+body[data-dock="right"] .dock-item:hover {
+	transform: translateX(-4px) scale(1.08);
+}
+
+body[data-dock="left"] .dock-dot {
+	bottom: auto;
+	left: -6px;
+	top: 50%;
+	transform: translateY(-50%);
+}
+
+body[data-dock="right"] .dock-dot {
+	bottom: auto;
+	left: auto;
+	right: -6px;
+	top: 50%;
+	transform: translateY(-50%);
+}
+
+/* With a side dock the desktop icons keep the opposite edge, so
+   they never sit under the dock; the bottom clearance is for the
+   bottom dock only and lifts away on the sides. */
+
+body[data-dock="left"] .desktop-icons {
+	left: auto;
+	right: 10px;
+	bottom: 24px;
+}
+
+body[data-dock="right"] .desktop-icons {
+	bottom: 24px;
+}
+
 /* ---- context menu ---- */
 
 .menu-scrim {

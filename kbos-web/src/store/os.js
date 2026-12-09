@@ -27,6 +27,10 @@ const DEFAULT_SETTINGS = {
 	// 'dark' or 'light'; the theme lives on the body as a data
 	// attribute so the stylesheet can swap its variable palette
 	theme: 'dark',
+	// where the dock lives: 'bottom', 'left' or 'right'; also on the
+	// body as a data attribute, so the stylesheet can place the
+	// dock and keep the desktop icons on the opposite side
+	dock: 'bottom',
 };
 
 function loadSettings() {

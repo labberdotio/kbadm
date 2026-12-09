@@ -100,8 +100,10 @@ and — as the project matures — MCP endpoints.
 `kbos-web/` is a React (Vite) front-end that turns the knowledge bases into a
 small operating system, served by the Spring app at `/llm/kbos/`:
 
-- **Desktop** with a menu bar, dock, launcher (`Ctrl+Space`), notifications
-  and a right-click context menu; free-floating, resizable windows; a
+- **Desktop** with a menu bar, dock (bottom, left or right — the
+  desktop icons keep the opposite edge), launcher (`Ctrl+Space`),
+  notifications and a right-click context menu; free-floating,
+  resizable windows; a
   folder per recent chat that cited documents, opening a Files view of
   exactly the cited documents; and a folder per registered tag
   (`GET /api/kbs/tags`), opening a Files view filtered to the
@@ -150,8 +152,9 @@ small operating system, served by the Spring app at `/llm/kbos/`:
   they were created or modified; double-click a document to open it in
   Notes.
 - **Settings** and **Guide** — session/look-and-feel and in-OS docs.
-  Settings carries a light/dark theme switch (persisted per browser,
-  applied live — including inside the Monaco editors and the MUI
+  Settings carries a light/dark theme switch and a dock-side
+  switch (bottom, left or right; persisted per browser, applied
+  live — including inside the Monaco editors and the MUI
   chat/table surfaces); the light palette is modelled on the macOS
   Calendar look: white surfaces, near-black text, soft pastel chips.
 
