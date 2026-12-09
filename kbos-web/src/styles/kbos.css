@@ -175,6 +175,29 @@ body[data-theme="light"] .desktop {
 	background-repeat: no-repeat;
 }
 
+/* The menu bar and the dock keep their night colours in light
+   mode too - the glassy dark chrome reads as the OS frame in
+   either theme. The variable overrides are scoped to the two
+   elements: the bar's labels and the dock's parts resolve their
+   colours through these, while everything the menus render (the
+   context menus are siblings, not children of the bar) keeps the
+   theme's own palette. */
+
+body[data-theme="light"] .menubar {
+	--bar: rgba(12, 12, 17, 0.72);
+	--hover-soft: rgba(255, 255, 255, 0.06);
+	--overlay-border: rgba(255, 255, 255, 0.1);
+	--code-bg: rgba(255, 255, 255, 0.08);
+	--text: #e8e8ee;
+	--text-dim: #9aa0a6;
+}
+
+body[data-theme="light"] .dock {
+	--dock-bg: rgba(28, 28, 36, 0.55);
+	--dock-dot: rgba(255, 255, 255, 0.85);
+	--overlay-border: rgba(255, 255, 255, 0.1);
+}
+
 /* the opencode "Build" purple, sampled from the TUI screenshot */
 body[data-accent="magenta"] { --accent: #b300b3; --accent-soft: rgba(179, 0, 179, 0.18); }
 body[data-accent="teal"]  { --accent: #2dd4bf; --accent-soft: rgba(45, 212, 191, 0.16); }
