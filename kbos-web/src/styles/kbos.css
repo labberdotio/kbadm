@@ -168,6 +168,11 @@ body[data-theme="light"] .desktop {
 	background:
 		var(--wallpaper-url, none),
 		linear-gradient(180deg, #dfe7ec 0%, #e9e4f0 55%, #f2f2f5 100%);
+	/* the shorthand above resets the cover sizing back to auto at
+	   this selector's specificity, so it must be restated */
+	background-size: cover;
+	background-position: center;
+	background-repeat: no-repeat;
 }
 
 /* the opencode "Build" purple, sampled from the TUI screenshot */
