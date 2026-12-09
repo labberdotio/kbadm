@@ -358,10 +358,6 @@ button {
 	background: var(--overlay-border);
 }
 
-.menubar-app {
-	color: var(--text-dim);
-}
-
 .menubar-caret {
 	font-size: 9px;
 	color: var(--text-dim);
