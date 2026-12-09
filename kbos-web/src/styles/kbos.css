@@ -104,7 +104,9 @@
 	--border: rgba(255, 255, 255, 0.09);
 	--text: #ffffff;
 	--text-dim: #a3a3a3;
-	--text-faint: #6e6e6e;
+	--text-faint: #6e6e6e;	
+	--title-active: #f8f8f8;
+	--title-inactive: #b7b7b5;
 	--menubar-h: 30px;
 	--radius: 12px;
 	--font: "Ubuntu", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -1047,10 +1049,16 @@ body[data-dock="right"] .desktop-icons {
 	flex: 1;
 	font-size: 12.5px;
 	font-weight: 700;
-	color: var(--text-dim);
+	color: var(--title-active);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+/* an unfocused window's title dims */
+
+.window.inactive .title {
+	color: var(--title-inactive);
 }
 
 /* the editable window title: the plain one's look plus a caret and

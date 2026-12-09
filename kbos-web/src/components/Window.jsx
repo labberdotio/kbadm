@@ -4,7 +4,7 @@
 //
 
 import { useRef } from 'react';
-import { useOS } from '../store/os';
+import { useOS, focusedWindow } from '../store/os';
 import IconTile from './IconTile';
 
 const MIN_W = 380;
@@ -28,6 +28,9 @@ export default function WindowFrame(
 	const toggleMinimize = useOS((s) => s.toggleMinimize);
 	const toggleMaximize = useOS((s) => s.toggleMaximize);
 	const patchWindow = useOS((s) => s.patchWindow);
+	// the focused window's title runs bright, the rest dim: the
+	// Yaru behaviour, driven by the same z ordering the store keeps
+	const focusedId = useOS((s) => focusedWindow(s.windows)?.id);
 	const dragging = useRef(false);
 
 	const startDrag = (e) => {
@@ -87,7 +90,9 @@ export default function WindowFrame(
 
 	return (
 		<div
-			className={`window ${win.maximized ? 'maximized' : ''}`}
+			className={`window ${win.maximized ? 'maximized' : ''} ${
+				focusedId === win.id ? 'active' : 'inactive'
+			}`}
 			style={style}
 			onPointerDown={() => focusWindow(win.id)}
 		>
