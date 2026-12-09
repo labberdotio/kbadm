@@ -3143,6 +3143,8 @@ body[data-dock="right"] .desktop-icons {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
+	/* keep its natural size so the queue gets the leftover space */
+	flex: none;
 	justify-content: center;
 	gap: 8px;
 	border: 1.5px dashed var(--border);
@@ -3198,7 +3200,13 @@ body[data-dock="right"] .desktop-icons {
 	flex-direction: column;
 	border: 1px solid var(--border);
 	border-radius: 6px;
-	overflow: hidden;
+	/* take the leftover height and scroll inside it: without this
+	   the queue shrinks as a flex item and clips its rows, and the
+	   app body never overflows, so there is nothing to scroll */
+	flex: 1;
+	min-height: 120px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 }
 
 .import-row {
