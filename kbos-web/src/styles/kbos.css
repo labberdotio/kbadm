@@ -680,7 +680,7 @@ button {
 
 .context-menu-title {
 	padding: 7px 10px 5px;
-	font-size: 12px;
+	font-size: 14px;
 	font-weight: 600;
 	color: var(--text-dim);
 	white-space: nowrap;
