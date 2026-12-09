@@ -8,6 +8,8 @@ import {
 	Folder as FolderIcon,
 	Label as TagIcon,
 	Storage as StorageIcon,
+	ArrowDropDown as CaretIcon,
+	Search as SearchIcon,
 } from '@mui/icons-material';
 import { useOS, focusedWindow } from '../store/os';
 import { api } from '../api/client';
@@ -334,7 +336,7 @@ export default function Desktop() {
 					>
 						<IconTile icon={activeApp.icon} size="title" />
 						<span className="menubar-app-label">{activeApp.label}</span>
-						<span className="menubar-caret">▾</span>
+						<CaretIcon className="menubar-caret" fontSize="small" />
 					</button>
 				)}
 				<span className="menubar-spacer" />
@@ -343,7 +345,7 @@ export default function Desktop() {
 					title="Launcher (Ctrl+Space)"
 					onClick={() => setLauncherOpen(true)}
 				>
-					⌕
+					<SearchIcon fontSize="small" />
 				</button>
 				<span className={`menubar-pill ${demo ? 'demo' : ''}`}>
 					{demo ? '✦ demo' : `✦ ${settings.defaultKb || 'kbos'}`}

@@ -412,10 +412,17 @@ button {
 	background: var(--overlay-border);
 }
 
-/* the caret and the search glyph inherit the bar's text size */
+/* The caret and the search glyph are MUI SVG icons (a text
+   character at the same size would paint far smaller than the
+   letters around it); small is their 20px box, which sits right
+   against the bar's 14px bold labels. */
 
 .menubar-caret {
 	color: var(--text-dim);
+}
+
+.menubar-search svg {
+	display: block;
 }
 
 .menubar-spacer {
