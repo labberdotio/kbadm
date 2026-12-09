@@ -43,7 +43,14 @@ export default defineConfig({
 	},
 	server: {
 		proxy: Object.fromEntries(
-			['/llm/api', '/llm/ask', '/llm/load', '/llm/refs'].map((prefix) => [
+			[
+				'/llm/api',
+				'/llm/ask',
+				'/llm/load',
+				'/llm/refs',
+				// the Import app's upload endpoint
+				'/llm/import',
+			].map((prefix) => [
 				prefix,
 				{
 					target: 'http://localhost:8080',
