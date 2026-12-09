@@ -162,37 +162,38 @@
 	--vim-bg: #262626;
 }
 
-/* The light palette: white surfaces, near-black ink and soft
- * hairlines, sampled from the macOS Calendar reference (calendar.png) -
- * the same chrome, in daylight. The wallpapers stay their own scenes;
+/* The light palette: the daylight side of the same Yaru theme as
+ * the dark one - the #FAFAFA window grey, white header bars and
+ * entries, the warm light-4..light-7 greys for borders and dim
+ * text, near-black ink. The wallpapers stay their own scenes;
  * only the fallback gradient lightens. */
 
 body[data-theme="light"] {
-	--bg: #f2f2f5;
-	--panel: #ffffff;
-	--panel-solid: #ffffff;
+	--bg: #f0efee;
+	--panel: #fafafa;
+	--panel-solid: #fafafa;
 	--border: rgba(0, 0, 0, 0.12);
-	--text: #1d1d1f;
-	--text-dim: #55555e;
-	--text-faint: #8e8e96;
-	--title-active: #1d1d1f;
-	--title-inactive: #8e8e96;
+	--text: #262626;
+	--text-dim: #5e5c64;
+	--text-faint: #9a9996;
+	--title-active: #262626;
+	--title-inactive: #9a9996;
 
 	--bar: rgba(248, 248, 250, 0.8);
 	--bar-hover: rgba(0, 0, 0, 0.06);
 	--dock-bg: rgba(252, 252, 254, 0.6);
 	--dock-dot: rgba(0, 0, 0, 0.6);
-	--overlay-bg: rgba(252, 252, 254, 0.97);
+	--overlay-bg: rgba(255, 255, 255, 0.97);
 	--overlay-border: rgba(0, 0, 0, 0.1);
 	--overlay-border-strong: rgba(0, 0, 0, 0.14);
-	--scrim: rgba(30, 30, 40, 0.25);
-	--confirm-scrim: rgba(30, 30, 40, 0.32);
-	--titlebar: #ebebee;
+	--scrim: rgba(30, 30, 30, 0.25);
+	--confirm-scrim: rgba(30, 30, 30, 0.32);
+	--titlebar: #ffffff;
 	--title-btn-bg: rgba(0, 0, 0, 0.05);
 	--title-btn-bg-hover: rgba(0, 0, 0, 0.1);
 	--select-bg: rgba(0, 0, 0, 0.05);
 	--select-bg-hover: rgba(0, 0, 0, 0.09);
-	--sidebar: rgba(0, 0, 0, 0.035);
+	--sidebar: rgba(0, 0, 0, 0.04);
 	--field: rgba(0, 0, 0, 0.05);
 	--field-hover: rgba(0, 0, 0, 0.09);
 	--row-hover: rgba(0, 0, 0, 0.035);
@@ -208,17 +209,19 @@ body[data-theme="light"] {
 	--shadow-soft: rgba(0, 0, 0, 0.12);
 	--callout-bg: rgba(154, 103, 0, 0.06);
 	--callout-border: rgba(154, 103, 0, 0.3);
-	--ok: #1e7e34;
-	--ok-bg: rgba(30, 126, 52, 0.12);
+	/* Yaru's own green and red; the amber stays a touch darker
+	   than Yaru's yellow so it reads as text on the pale chip */
+	--ok: #0e8420;
+	--ok-bg: rgba(14, 132, 32, 0.12);
 	--warn: #9a6700;
 	--warn-bg: rgba(154, 103, 0, 0.12);
-	--bad: #c62828;
-	--bad-bg: rgba(198, 40, 40, 0.1);
-	--chat-bg: #fbfbfd;
-	--chat-block: #ececf1;
-	--term-bg: #fbfbfd;
-	--term-fg: #1d1d1f;
-	--vim-bg: #f1f1f4;
+	--bad: #c7162b;
+	--bad-bg: rgba(199, 22, 43, 0.1);
+	--chat-bg: #ffffff;
+	--chat-block: #f0efee;
+	--term-bg: #ffffff;
+	--term-fg: #262626;
+	--vim-bg: #f6f5f4;
 }
 
 /* the desktop's fallback gradient lightens with the theme; the
