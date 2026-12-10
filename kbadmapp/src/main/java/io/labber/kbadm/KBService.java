@@ -348,6 +348,50 @@ public class KBService {
 	}
 
 	/**
+	 * List every tag that holds documents across the configured
+	 * knowledge bases, each naming the knowledge base whose store
+	 * carries it and the number of documents linked to it. Tags no
+	 * document carries any more are left out. The desktop turns
+	 * these into tag folders opening a tag-filtered Files view.
+	 *
+	 * @return one row per (knowledge base, tag) pair
+	 * @throws Exception
+	 */
+	public List<Map<String, Object>> listTags(
+	) throws Exception {
+
+		Config config = configLoader.loadConfig();
+
+		List<Map<String, Object>> tags = new ArrayList<Map<String, Object>>();
+
+		for( KnowledgebaseConfig knowledgebase : config.getKnowledgebases() ) {
+			if( (knowledgebase == null) || (knowledgebase.getName() == null) ) {
+				continue;
+			}
+			IDriver driver = storeDriverBuilder.getDriver(
+				knowledgebase.getName(), 
+				config
+			);
+			for( Map.Entry<String, Long> entry : driver.tagCounts().entrySet() ) {
+				// Tags no document carries any more would open an
+				// empty Files view; the desktop only wants the
+				// tags that still hold documents.
+				if( entry.getValue() == null || entry.getValue() == 0 ) {
+					continue;
+				}
+				Map<String, Object> row = new LinkedHashMap<String, Object>();
+				row.put("tag", entry.getKey());
+				row.put("kb", knowledgebase.getName());
+				row.put("documents", entry.getValue());
+				tags.add(row);
+			}
+		}
+
+		return tags;
+
+	}
+
+	/**
 	 * Delete a registered document from a knowledge base: the
 	 * document chunk link rows, the vector chunk rows stamped with
 	 * the document's source name, and finally the document row.

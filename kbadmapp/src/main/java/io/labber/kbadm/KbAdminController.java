@@ -50,6 +50,19 @@ public class KbAdminController {
 	}
 
 	/**
+	 * List every tag that holds documents across the configured
+	 * knowledge bases, each naming the knowledge base whose store
+	 * carries it and the number of documents linked to it.
+	 *
+	 * @return one row per (knowledge base, tag) pair
+	 * @throws Exception
+	 */
+	@GetMapping("/tags")
+	public List<Map<String, Object>> tags() throws Exception {
+		return this.kbService.listTags();
+	}
+
+	/**
 	 * List the documents registered in a knowledge base, newest
 	 * first, with their validator verdicts.
 	 *

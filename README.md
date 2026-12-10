@@ -82,7 +82,9 @@ and — as the project matures — MCP endpoints.
     delete the document with its chunks and vectors),
     `PUT /api/kbs/{kb}/documents/{id}/tags` (replace a document's tag
     set, rewriting both the document row's tag column and the store's
-    normalized tag tables).
+    normalized tag tables),
+    `GET /api/kbs/tags` (every tag that holds documents across the
+    knowledge bases, each naming its KB and its document count).
     Saving goes through the document lifecycle: the stored chunks are
     reconciled against the new text and changed content is re-ingested,
     so a document and its vectors never drift apart.
