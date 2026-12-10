@@ -99,13 +99,43 @@ public class ScanController {
 			(name == null) ? files.get(0).getOriginalFilename() : name
 		);
 
-		if( pages.size() == 1 ) {
-			return this.chatService.scan(
-				kb, document, pages.get(0), mimeType
+		final long started = System.currentTimeMillis();
+		Map<String, Object> result;
+
+		try {
+
+			if( pages.size() == 1 ) {
+				result = this.chatService.scan(
+					kb, document, pages.get(0), mimeType
+				);
+			} else {
+				result = this.chatService.scanPages(
+					kb, document, pages, mimeType
+				);
+			}
+
+		} catch( Exception e ) {
+
+			// The client may already be gone by now (a long scan
+			// outlives the browser's patience), but the reason is
+			// logged for diagnosis either way.
+			System.out.println(
+				" Scan request failed: " + kb + " / " + document
+					+ " (" + pages.size() + " images) after "
+					+ ((System.currentTimeMillis() - started) / 1000)
+					+ "s: " + e.getMessage()
 			);
+			throw e;
+
 		}
 
-		return this.chatService.scanPages(kb, document, pages, mimeType);
+		System.out.println(
+			" Scan request done: " + kb + " / " + document
+				+ " (" + pages.size() + " images) in "
+				+ ((System.currentTimeMillis() - started) / 1000) + "s"
+		);
+
+		return result;
 
 	}
 
