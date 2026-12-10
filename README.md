@@ -350,6 +350,15 @@ embedding server with a context-size error. The KB's own value wins over
 an `embeddingContextSize` declared on its endpoint; when neither is set
 the chunk size is unclamped.
 
+A KB's `config` also accepts `neighborExpansion` and `neighborBudget`,
+which tune how the chat's RAG advisor assembles its context. Each matched
+chunk is joined with `neighborExpansion` chunks on either side of it in the
+same document (default `1`, `0` disables), so tables and sections split
+across chunk boundaries reach the model whole and in reading order;
+`neighborBudget` caps the total chunks in the context (default `24`). The
+injected neighbors are labeled as surrounding context in the prompt and
+are left out of the answer's citations — only matched chunks are cited.
+
 Adding a knowledge base is then just: add a `vectorstores` entry (its own
 schema in an existing database), a `knowledgebases` entry referencing it, and
 call the API with that KB name. Datasource credentials and Spring AI defaults

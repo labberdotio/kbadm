@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
-import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
+
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -60,6 +60,14 @@ public class ChatService {
 	// knowledge bases.
 	public static final int KB_SEARCH_TOP_K = 8;
 
+	// The RAG advisor joins each matched chunk with one chunk on
+	// each side, so a table split across chunks reaches the model
+	// whole; the context holds at most this many chunks. Both can
+	// be overridden per knowledge base (neighborExpansion,
+	// neighborBudget); see NeighborRagAdvisor.
+	public static final int KB_NEIGHBOR_RADIUS_DEFAULT = 1;
+	public static final int KB_NEIGHBOR_BUDGET_DEFAULT = KB_SEARCH_TOP_K * 3;
+
 	// Some embedding models were trained to expect a retrieval
 	// instruction prefixed to queries; searching without it ranks
 	// worse for those models. Map from the configured embedding
@@ -72,7 +80,7 @@ public class ChatService {
 	protected ChatClient chatClient = null;
 	protected VectorStore vectorStore = null;
 
-	protected QuestionAnswerAdvisor vectorStoreAdvisor = null;
+	protected NeighborRagAdvisor vectorStoreAdvisor = null;
 	protected MessageChatMemoryAdvisor chatMemoryAdvisor = null;
 	protected JdbcChatMemoryRepository chatMemoryRepository = null;
 
@@ -170,22 +178,23 @@ public class ChatService {
 	 * 
 	 * @return
 	 */
-	public QuestionAnswerAdvisor vectorStoreAdvisor() {
+	public NeighborRagAdvisor vectorStoreAdvisor() {
 
 		if( this.vectorStoreAdvisor != null ) {
 			return this.vectorStoreAdvisor;
 		}
 
-		QuestionAnswerAdvisor vectorStoreAdvisor = QuestionAnswerAdvisor.builder(
+		VectorStore vectorStore = this.vectorStore();
+
+		NeighborRagAdvisor vectorStoreAdvisor = new NeighborRagAdvisor(
 			new UnwrappingVectorStore(
-				this.vectorStore(), this.queryPrefixFor(this.kb)
-			)
-		)
-		.searchRequest(
-			SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
-		)
-		.order(KB_ADVISOR_ORDER)
-		.build();
+				vectorStore, this.queryPrefixFor(this.kb)
+			),
+			vectorStore,
+			KB_SEARCH_TOP_K,
+			this.neighborRadiusFor(this.kb),
+			this.neighborBudgetFor(this.kb)
+		).withOrder(KB_ADVISOR_ORDER);
 
 		this.vectorStoreAdvisor = vectorStoreAdvisor;
 
@@ -1339,7 +1348,7 @@ public class ChatService {
 					);
 				} else {
 					// The answer comes from the image, not the vector store,
-					// so leave out the QuestionAnswerAdvisor (its empty
+					// so leave out the RAG advisor (its empty
 					// context otherwise forces the "context is empty"
 					// refusal). The ReReading and suggestion advisors are
 					// left out too: they rewrite the user text by rebuilding
@@ -1661,6 +1670,63 @@ public class ChatService {
 	}
 
 	/**
+	 * How many chunks around each matched chunk the RAG advisor
+	 * injects as surrounding context. A knowledge base's config can
+	 * override it with its "neighborExpansion" key; the default
+	 * covers chunks whose answer spans a chunk boundary, and 0
+	 * turns the expansion off.
+	 *
+	 * @param kb the knowledge base name
+	 * @return the neighbor radius
+	 */
+	protected int neighborRadiusFor(
+		String kb
+	) {
+		return intConfigFor(kb, "neighborExpansion", KB_NEIGHBOR_RADIUS_DEFAULT);
+	}
+
+	/**
+	 * The largest total number of chunks (matches and neighbors
+	 * together) the RAG context may hold. A knowledge base's config
+	 * can override it with its "neighborBudget" key.
+	 *
+	 * @param kb the knowledge base name
+	 * @return the chunk budget
+	 */
+	protected int neighborBudgetFor(
+		String kb
+	) {
+		return intConfigFor(kb, "neighborBudget", KB_NEIGHBOR_BUDGET_DEFAULT);
+	}
+
+	/**
+	 * An integer from a knowledge base's config block, or the
+	 * fallback when the key is absent, not a number, or the config
+	 * cannot be read.
+	 *
+	 * @param kb the knowledge base name
+	 * @param key the config key
+	 * @param fallback the value to use when the key does not apply
+	 * @return
+	 */
+	protected int intConfigFor(
+		String kb,
+		String key,
+		int fallback
+	) {
+		try {
+			KnowledgebaseConfig knowledgebase = configLoader
+				.loadConfig().getKnowledgebaseConfig(kb);
+			Object value = knowledgebase.getConfig().get(key);
+			return (value instanceof Number)
+				? ((Number) value).intValue()
+				: fallback;
+		} catch( Exception e ) {
+			return fallback;
+		}
+	}
+
+	/**
 	 * The RAG (vector store) advisor of a knowledge base. The
 	 * configured default keeps the cached instance; any other
 	 * knowledge base is built per request.
@@ -1668,24 +1734,26 @@ public class ChatService {
 	 * @param kb the knowledge base name
 	 * @return
 	 */
-	public QuestionAnswerAdvisor vectorStoreAdvisorFor(
+	public NeighborRagAdvisor vectorStoreAdvisorFor(
 		String kb
 	) {
 		if( this.kb.equals(kb) ) {
 			return this.vectorStoreAdvisor();
 		}
 		try {
-			return QuestionAnswerAdvisor.builder(
+			VectorStore vectorStore = this.driverFor(kb).vectorStore();
+			if( vectorStore == null ) {
+				return null;
+			}
+			return new NeighborRagAdvisor(
 				new UnwrappingVectorStore(
-					this.driverFor(kb).vectorStore(),
-					this.queryPrefixFor(kb)
-				)
-			)
-			.searchRequest(
-				SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
-			)
-			.order(KB_ADVISOR_ORDER)
-			.build();
+					vectorStore, this.queryPrefixFor(kb)
+				),
+				vectorStore,
+				KB_SEARCH_TOP_K,
+				this.neighborRadiusFor(kb),
+				this.neighborBudgetFor(kb)
+			).withOrder(KB_ADVISOR_ORDER);
 		} catch( Exception e ) {
 			return null;
 		}
@@ -1703,7 +1771,7 @@ public class ChatService {
 	 * @param sink the list the retrieved chunks are recorded into
 	 * @return
 	 */
-	public QuestionAnswerAdvisor vectorStoreAdvisorFor(
+	public NeighborRagAdvisor vectorStoreAdvisorFor(
 		String kb,
 		List<ChatSource> sink
 	) {
@@ -1714,18 +1782,17 @@ public class ChatService {
 			if( vectorStore == null ) {
 				return null;
 			}
-			return QuestionAnswerAdvisor.builder(
+			return new NeighborRagAdvisor(
 				new RecordingVectorStore(
 					vectorStore,
 					this.queryPrefixFor(kb),
 					sink
-				)
-			)
-			.searchRequest(
-				SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
-			)
-			.order(KB_ADVISOR_ORDER)
-			.build();
+				),
+				vectorStore,
+				KB_SEARCH_TOP_K,
+				this.neighborRadiusFor(kb),
+				this.neighborBudgetFor(kb)
+			).withOrder(KB_ADVISOR_ORDER);
 		} catch( Exception e ) {
 			return null;
 		}
