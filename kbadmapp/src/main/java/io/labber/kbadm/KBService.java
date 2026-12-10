@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +47,11 @@ public class KBService {
 
 	@Autowired
 	protected ConfigLoader configLoader;
+
+	// Serializes whole model objects (like a Document) for the
+	// endpoints that hand them out as JSON.
+	protected static final ObjectMapper DOCUMENT_MAPPER =
+		new ObjectMapper();
 
 	public Answer findRefs(
 		String kb, 
@@ -497,17 +504,18 @@ public class KBService {
 	}
 
 	/**
-	 * Get the text of a registered document: read its chunks from
-	 * the vector store, order them by their chunk_index metadata and
-	 * concatenate their content. Returned together with the
-	 * document row's verdict so the editing UI can show it.
+	 * Get one registered document in full: the document row with
+	 * all of its fields (verdict, tags, timestamps, content hash)
+	 * plus its text - its chunks read from the vector store,
+	 * ordered by their chunk_index metadata and concatenated. The
+	 * editing UIs open a document through this one call.
 	 *
 	 * @param kb the knowledge base name
 	 * @param id the document UUID
-	 * @return the document's id, name, status, chunk count and text
+	 * @return the whole document, its text under "text"
 	 * @throws Exception
 	 */
-	public Map<String, Object> getDocumentText(
+	public Map<String, Object> getDocument(
 		String kb, 
 		String id
 	) throws Exception {
@@ -540,12 +548,13 @@ public class KBService {
 			text.append(chunk.getContent());
 		}
 
-		Map<String, Object> result = new LinkedHashMap<String, Object>();
-		result.put("id", document.getId());
-		result.put("name", document.getName());
-		result.put("status", document.getStatus());
-		result.put("reason", document.getReason());
-		result.put("chunks", chunks.size());
+		// Hand out the document model as it is - id, name,
+		// description, verdict, tags, timestamps, hash - with the
+		// reconstructed text alongside.
+		Map<String, Object> result = DOCUMENT_MAPPER.convertValue(
+			document, 
+			new TypeReference<LinkedHashMap<String, Object>>() {}
+		);
 		result.put("text", text.toString());
 
 		return result;
