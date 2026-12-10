@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
 import Box from '@mui/material/Box';
+import Snackbar from '@mui/material/Snackbar';
+import Alert from '@mui/material/Alert';
 import { ChatBox } from '@mui/x-chat';
 
 import { useOS } from '../store/os';
@@ -29,6 +31,23 @@ const SUGGESTIONS = [
 ];
 
 const CONVERSATION_ID = 'agent';
+
+// Attachments are read for the conversation only (nothing is saved
+// to a knowledge base; that is the Scan app): images upload as
+// base64 and PDFs are rendered page by page to JPEG in the browser
+// before riding the same image path (see agentAdapter). Up to 3
+// files, 10 MB each.
+const ATTACHMENTS = {
+	acceptedMimeTypes: ['image/*', 'application/pdf'],
+	maxFileCount: 3,
+	maxFileSize: 10 * 1024 * 1024
+};
+
+const REJECTION_MESSAGES = {
+	'mime-type': 'only images and PDFs can be attached',
+	'file-count': 'too many files attached, the maximum is 3',
+	'file-size': 'a file is too large, the maximum is 10 MB per file'
+};
 
 // The OpenCode-flavoured theme - dark by default, light when the OS
 // switch says so (chatTheme carries the palettes). The message
@@ -92,6 +111,20 @@ export default function AgentApp(
 	// Bumped when a reply finishes, so the dropdown's list picks up
 	// the conversation that just got stored.
 	const [sessionTick, setSessionTick] = useState(0);
+
+	// The attachment picker's rejections surface as a warning
+	// Snackbar, the way the esgdashboard's chat panel does.
+	const [rejectionNotice, setRejectionNotice] = useState(null);
+	const handleAttachmentReject = (rejections) => {
+		const reasons = [
+			...new Set(
+				(rejections || []).map(
+					(rejection) => REJECTION_MESSAGES[rejection.reason] || rejection.reason
+				)
+			)
+		];
+		setRejectionNotice(reasons.join('; '));
+	};
 
 	// The window title is the session's: the conversation's first
 	// question, the way a Messages thread reads. A new chat (no id
@@ -277,10 +310,28 @@ export default function AgentApp(
 							conversationList: false,
 							conversationHeader: false,
 							dateDivider: false,
+							attachments: {
+								...ATTACHMENTS,
+								onAttachmentReject: handleAttachmentReject
+							},
 						}}
 						sx={{ flex: 1, minHeight: 0 }}
 					/>
 				</Box>
+				<Snackbar
+					open={rejectionNotice !== null}
+					autoHideDuration={5000}
+					onClose={() => setRejectionNotice(null)}
+					anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+				>
+					<Alert
+						severity="warning"
+						variant="filled"
+						onClose={() => setRejectionNotice(null)}
+					>
+						Attachment rejected: {rejectionNotice}
+					</Alert>
+				</Snackbar>
 			</div>
 		</ThemeProvider>
 	);
