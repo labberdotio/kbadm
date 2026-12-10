@@ -817,7 +817,7 @@ public class ChatService {
 	 * path, marking it as transcribed from an image rather than
 	 * extracted from a text file.
 	 */
-	public static final String SCAN_TAG = "scan";
+	public static final String SCAN_TAG = "scanned";
 
 	/**
 	 * 
