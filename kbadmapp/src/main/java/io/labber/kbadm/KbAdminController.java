@@ -12,6 +12,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -111,6 +112,36 @@ public class KbAdminController {
 		@PathVariable("id") String id
 	) throws Exception {
 		return this.kbService.getDocument(kb, id);
+	}
+
+	/**
+	 * Create a document in a knowledge base from text: it travels
+	 * the full document lifecycle (split, embed, link, validate)
+	 * and is registered with the request body's name, description
+	 * and tags - the provenance and markers derived content
+	 * carries, like a model-derived summary of a chat.
+	 *
+	 * @param kb the knowledge base name
+	 * @param body the request body: "name", "text", and optionally
+	 * "description" and "tags"
+	 * @return the created document with its validator verdict
+	 * @throws Exception
+	 */
+	@PostMapping("/{kb}/documents")
+	public Document createDocument(
+		@PathVariable("kb") String kb, 
+		@RequestBody Map<String, Object> body
+	) throws Exception {
+		@SuppressWarnings("unchecked")
+		List<String> tags = body == null ? null
+			: (List<String>) body.get("tags");
+		return this.kbService.createDocument(
+			kb, 
+			body == null ? null : (String) body.get("name"), 
+			body == null ? null : (String) body.get("description"), 
+			body == null ? null : (String) body.get("text"), 
+			tags
+		);
 	}
 
 	/**

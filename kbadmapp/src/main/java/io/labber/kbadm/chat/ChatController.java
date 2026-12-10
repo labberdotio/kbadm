@@ -7,6 +7,7 @@
 package io.labber.kbadm.chat;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
@@ -127,6 +128,29 @@ public class ChatController {
 		@RequestParam(name = "kb", required = false) String kb
 	) {
 		return chatService.sourcesFor(kb, conversationId);
+	}
+
+	/**
+	 * Derive content from a stored conversation: a "summary" kind
+	 * condenses it into a recap, a "note" kind restructures it into
+	 * working notes. The derived title and text come back as a
+	 * draft - nothing is stored until the user saves it into the
+	 * knowledge base.
+	 *
+	 * @param conversationId the chat UUID
+	 * @param request the derive kind and knowledge base
+	 * @return the draft: its title, text, kind, kb and conversation
+	 */
+	@PostMapping("/conversations/{conversationId}/derive")
+	public Map<String, Object> derive(
+		@PathVariable String conversationId,
+		@RequestBody ChatDeriveRequest request
+	) {
+		return chatService.derive(
+			request.kb(), 
+			conversationId, 
+			request.kind()
+		);
 	}
 
 	/**

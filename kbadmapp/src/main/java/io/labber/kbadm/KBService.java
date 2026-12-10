@@ -606,6 +606,72 @@ public class KBService {
 	}
 
 	/**
+	 * Create a document in a knowledge base from text that was
+	 * never a file: ingest it through the document lifecycle
+	 * (split, embed, link, validate) like synchronizeText does,
+	 * then stamp the row with the caller's description and tags -
+	 * the provenance derived content carries back to its source,
+	 * and the tags marking it as derived. Returns the validated
+	 * document.
+	 *
+	 * @param kb the knowledge base name
+	 * @param name the document name, which doubles as the source
+	 * @param description the document description, possibly null
+	 * for the lifecycle's default
+	 * @param text the document text
+	 * @param tags the document's tags, possibly null
+	 * @return the created document with its validator verdict
+	 * @throws Exception
+	 */
+	public io.labber.kbadm.model.Document createDocument(
+		String kb, 
+		String name, 
+		String description, 
+		String text, 
+		List<String> tags
+	) throws Exception {
+
+		if( (name == null) || name.trim().isEmpty() ) {
+			throw new IllegalArgumentException("No document name given.");
+		}
+		if( text == null ) {
+			throw new IllegalArgumentException("No document text given.");
+		}
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			configLoader.loadConfig()
+		);
+
+		io.labber.kbadm.model.Document document = this.synchronizer(
+			kb, 
+			configLoader.loadConfig()
+		).synchronizeText(
+			name, 
+			text
+		);
+
+		// Stamp the provenance description and the tags onto the
+		// registered row: updateDocument rewrites the description
+		// unconditionally and saveTags rewrites the normalized tag
+		// tables.
+		if( (description != null) && !description.trim().isEmpty() ) {
+			document.setDescription(description);
+		}
+		if( tags != null ) {
+			document.setTags(tags);
+			driver.updateDocument(document);
+			driver.saveTags(document, tags);
+		} else if( description != null ) {
+			document.setTags(null);
+			driver.updateDocument(document);
+		}
+
+		return document;
+
+	}
+
+	/**
 	 * Save the edited text of a registered document through the
 	 * document lifecycle: synchronizeText reconciles the stored
 	 * chunks against the new text - identical data is left alone,
