@@ -372,6 +372,40 @@ public class KBService {
 	}
 
 	/**
+	 * Replace the tags of a registered document: the document row's
+	 * denormalized tag column and the store's normalized tag
+	 * tables are both rewritten with the new set, so the change
+	 * shows up in the document listing and the tag links alike.
+	 *
+	 * @param kb the knowledge base name
+	 * @param id the document UUID
+	 * @param tags the document's new tags; an empty list clears them
+	 * @return the updated document
+	 * @throws Exception
+	 */
+	public io.labber.kbadm.model.Document setDocumentTags(
+		String kb, 
+		String id, 
+		List<String> tags
+	) throws Exception {
+
+		io.labber.kbadm.model.Document document = this.findDocument(kb, id);
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			configLoader.loadConfig()
+		);
+
+		document.setTags(tags);
+
+		driver.updateDocument(document);
+		driver.saveTags(document, tags);
+
+		return document;
+
+	}
+
+	/**
 	 * Build the document synchronizer for a knowledge base from its
 	 * textsplitter configuration, the way loadDocuments does, so the
 	 * save path runs the same document lifecycle as ingestion.

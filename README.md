@@ -78,7 +78,10 @@ and — as the project matures — MCP endpoints.
     `GET /api/kbs/{kb}/documents` (registered documents with their
     validator status), `GET`/`PUT`/`DELETE /api/kbs/{kb}/documents/{id}`
     (read the document text — reconstructed from its ordered chunks —
-    save an edit, or delete the document with its chunks and vectors).
+    save an edit, or delete the document with its chunks and vectors),
+    `PUT /api/kbs/{kb}/documents/{id}/tags` (replace a document's tag
+    set, rewriting both the document row's tag column and the store's
+    normalized tag tables).
     Saving goes through the document lifecycle: the stored chunks are
     reconciled against the new text and changed content is re-ingested,
     so a document and its vectors never drift apart.
