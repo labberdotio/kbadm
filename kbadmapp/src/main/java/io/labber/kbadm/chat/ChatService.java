@@ -1088,6 +1088,12 @@ public class ChatService {
 			throw new IllegalArgumentException("No page images given.");
 		}
 
+		final long started = System.currentTimeMillis();
+		System.out.println(
+			" Scan start: " + targetKb + " / " + name
+				+ " (" + pages.size() + " pages)"
+		);
+
 		ChatClient client = this.chatClientFor(targetKb);
 		org.springframework.util.MimeType type =
 			org.springframework.util.MimeTypeUtils.parseMimeType(
@@ -1113,7 +1119,15 @@ public class ChatService {
 				.name(name + " p" + (i + 1))
 				.build();
 
+			final long pageStarted = System.currentTimeMillis();
 			String pageText = this.transcribe(client, media);
+
+			System.out.println(
+				" Scan transcribed page " + (i + 1) + "/" + pages.size()
+					+ " of " + name + " in "
+					+ ((System.currentTimeMillis() - pageStarted) / 1000)
+					+ "s"
+			);
 
 			if( !StringUtils.hasText(pageText) ) {
 				throw new IllegalStateException(
@@ -1150,6 +1164,13 @@ public class ChatService {
 			driver.updateDocument(document);
 			driver.saveTags(document, tags);
 		}
+
+		System.out.println(
+			" Scan saved " + name + ": " + document.getStatus()
+				+ ", " + pages.size() + " pages, " + document.getChunks()
+				+ " chunks in "
+				+ ((System.currentTimeMillis() - started) / 1000) + "s"
+		);
 
 		Map<String, Object> result = new LinkedHashMap<String, Object>();
 		result.put("action", "scanned");
