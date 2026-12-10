@@ -67,9 +67,10 @@
 		"vectorstore": "postgres1", 
 		"textsplitter": "splitter", 
 		"config": {
-			"endpoint": "ollama", 
-			"model": "gpt-oss", 
-			"embeddingModel": "nomic-embed-text"
+			"endpoint": "llamacpp", 
+			"model": "qwen4-35b-a3b-q4-256k", 
+			"embeddingModel": "mxbai-embed-large", 
+			"defaultChunkSize": 400
 		}
 	}, {
 		"name": "postgres2", 
@@ -77,9 +78,10 @@
 		"vectorstore": "postgres2", 
 		"textsplitter": "splitter", 
 		"config": {
-			"endpoint": "ollama", 
-			"model": "gpt-oss", 
-			"embeddingModel": "nomic-embed-text"
+			"endpoint": "llamacpp", 
+			"model": "qwen4-35b-a3b-q4-256k", 
+			"embeddingModel": "nomic-embed-text", 
+			"defaultChunkSize": 400
 		}
 	}, {
 		"name": "postgres3", 
@@ -87,9 +89,31 @@
 		"vectorstore": "postgres3", 
 		"textsplitter": "splitter", 
 		"config": {
-			"endpoint": "ollama", 
-			"model": "gpt-oss", 
-			"embeddingModel": "nomic-embed-text"
+			"endpoint": "llamacpp", 
+			"model": "qwen4-35b-a3b-q4-256k", 
+			"embeddingModel": "nomic-embed-text", 
+			"defaultChunkSize": 400
+		}
+	}, {
+		"name": "intervaldata", 
+		"endpoint": "llamacpp", 
+		"vectorstore": "intervaldata", 
+		"textsplitter": "splitter", 
+		"config": {
+			"endpoint": "llamacpp", 
+			"model": "qwen4-35b-a3b-q4-256k", 
+			"embeddingModel": "nomic-embed-text", 
+			"defaultChunkSize": 400
+		}
+	}, {
+		"name": "library", 
+		"endpoint": "llamacpp", 
+		"vectorstore": "library", 
+		"textsplitter": "librarysplitter", 
+		"config": {
+			"endpoint": "llamacpp", 
+			"model": "qwen4-35b-a3b-q4-256k", 
+			"embeddingModel": "mxbai-embed-large"
 		}
 	}]
 }

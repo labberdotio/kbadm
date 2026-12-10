@@ -1025,14 +1025,11 @@ public class ChatService {
 			config
 		);
 
-		return new DocumentSynchronizer(
+		return DocumentSynchronizer.forKnowledgebase(
 			driver.getStore(), 
 			driver, 
-			textsplitter.getIntValue("defaultChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkLenght", 0), 
-			textsplitter.getIntValue("maximumNumberChunks", 0), 
-			textsplitter.getBooleanValue("keepSeparator", true)
+			knowledgebase, 
+			textsplitter
 		);
 
 	}
