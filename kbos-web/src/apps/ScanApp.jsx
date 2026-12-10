@@ -15,15 +15,9 @@ import {
 	Select,
 	MenuItem,
 	Button,
-	CircularProgress,
-	LinearProgress,
 } from '@mui/material';
-import * as pdfjs from 'pdfjs-dist';
-import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useOS } from '../store/os';
-import { api } from '../api/client';
-
-pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker;
+import { enqueueScan } from '../jobs/runner';
 
 // The form's MUI theme keeps an opaque paper, like the Import app,
 // so the KB selector and its popup stay readable in both palettes.
@@ -48,46 +42,16 @@ function formTheme(
 let itemSeq = 1;
 
 // The image types the vision model reads; anything else is only
-// scanned when it is a PDF, which is rendered to page images first.
+// scanned when it is a PDF, which the job runner renders to page
+// images before posting.
 const IMAGE_TYPES = /^image\/(png|jpe?g|webp|gif|bmp|tiff?)$/i;
 const PDF_TYPES = /^application\/pdf$/i;
 
 /**
- * Render one PDF page of an open document to a PNG blob on an
- * offscreen canvas. The page is rasterized at a fixed DPI so
- * tables and figures keep their detail; that is the point of
- * scanning a PDF: the model reads the page image, not the
- * document's text layer.
- */
-async function renderPdfPage(
-	doc,
-	pageNumber,
-	scale = 2.5
-) {
-	const page = await doc.getPage(pageNumber);
-	const viewport = page.getViewport({ scale });
-	const canvas = document.createElement('canvas');
-	canvas.width = Math.floor(viewport.width);
-	canvas.height = Math.floor(viewport.height);
-	const ctx = canvas.getContext('2d');
-	await page.render({
-		canvasContext: ctx,
-		viewport,
-	}).promise;
-	return await new Promise((res, rej) =>
-		canvas.toBlob(
-			(blob) => (blob ? res(blob) : rej(new Error('page render failed'))),
-			'image/png'
-		)
-	);
-
-}
-
-/**
- * Flatten dropped/picked files into queue items. Images join the
- * queue as-is; PDFs are left as single items that the scan loop
- * renders page by page, so a 40-page bill never blocks the UI
- * while it is unpacked.
+ * Flatten dropped/picked files into queue items. Everything the
+ * runner can work on (images and PDFs) is handed to it on Scan;
+ * only the rows it refused stay in this list, so their reason
+ * remains visible here.
  */
 function collectFiles(
 	fileList
@@ -102,9 +66,6 @@ function collectFiles(
 			: (IMAGE_TYPES.test(file.type) ? 'image' : 'other'),
 		status: 'queued',
 		message: null,
-		chunks: null,
-		verdict: null,
-		pages: null,
 	}));
 }
 
@@ -115,37 +76,10 @@ function StatusBadge(
 	if( item.status === 'queued' ) {
 		return <span className="import-status import-status-queued">queued</span>;
 	}
-	if( item.status === 'rendering' ) {
-		return (
-			<span className="import-status import-status-uploading">
-				<CircularProgress size={10} />
-				{item.pages != null && item.page != null
-					? `rendering page ${item.page}/${item.pages}`
-					: 'rendering'}
-			</span>
-		);
-	}
-	if( item.status === 'uploading' ) {
-		return (
-			<span className="import-status import-status-uploading">
-				<CircularProgress size={10} /> scanning
-			</span>
-		);
-	}
-	if( item.status === 'failed' ) {
-		return (
-			<span
-				className="import-status import-status-failed"
-				title={item.message}
-			>
-				failed
-			</span>
-		);
-	}
 	if( item.status === 'skipped' ) {
 		return (
 			<span
-				className="import-status import-status-queued"
+				className="import-status import-status-skipped"
 				title={item.message}
 			>
 				skipped
@@ -153,13 +87,8 @@ function StatusBadge(
 		);
 	}
 	return (
-		<span className={`import-status import-status-${item.action ?? 'done'}`}>
-			scanned
-			{item.pages != null ? ` · ${item.pages} page${item.pages === 1 ? '' : 's'}` : ''}
-			{item.chunks != null ? ` · ${item.chunks} chunks` : ''}
-			{item.verdict && item.verdict !== 'Complete'
-				? ` · ${item.verdict}`
-				: ''}
+		<span className="import-status import-status-failed">
+			{item.status}
 		</span>
 	);
 }
@@ -168,10 +97,13 @@ function StatusBadge(
  * Scan: turn photos and PDFs into knowledge-base documents. Each
  * image is transcribed by the knowledge base's vision model and
  * the transcription is saved through the full document lifecycle;
- * a PDF is rendered to page images in the browser first (tables
- * and figures survive the scan) and its pages post in one request,
- * which the server stitches into a single document named after
- * the PDF, so tables that span pages stay in one document.
+ * a PDF is rendered to page images first and its pages post in one
+ * request, which the server stitches into a single document named
+ * after the PDF, so tables that span pages stay in one document.
+ *
+ * Scanning itself is a job: pressing Scan hands the files to the
+ * job runner and the work continues in the Jobs app, even when
+ * this window is closed - the queue here is just the staging area.
  */
 export default function ScanApp(
 	{
@@ -194,21 +126,9 @@ export default function ScanApp(
 	);
 	const [items, setItems] = useState([]);
 	const [dragOver, setDragOver] = useState(false);
-	const [running, setRunning] = useState(false);
 	const [error, setError] = useState(null);
 
 	const fileInput = useRef(null);
-	// set while a scan loop runs; "Clear" flips it so the loop stops
-	const loopAlive = useRef(false);
-	const itemsRef = useRef(items);
-	itemsRef.current = items;
-
-	const patch = (
-		id,
-		fields
-	) => setItems((rows) => rows.map((r) =>
-		r.id === id ? { ...r, ...fields } : r
-	));
 
 	const add = (
 		fileList
@@ -226,178 +146,54 @@ export default function ScanApp(
 	) => {
 		e.preventDefault();
 		setDragOver(false);
-		if( running ) {
-			return;
-		}
 		add(e.dataTransfer.files ?? []);
 	};
 
-	const start = async () => {
-		const queue = itemsRef.current.filter(
+	// Hand every scannable item to the job runner; only the rows it
+	// refused stay in the list, so their reason stays visible.
+	const start = () => {
+		const queue = items.filter(
 			(r) => r.status === 'queued'
 		);
 		if( queue.length === 0 || !kb ) {
 			return;
 		}
 		setError(null);
-		setRunning(true);
-		loopAlive.current = true;
 
-		let done = 0;
-		const totals = { scanned: 0, failed: 0, skipped: 0 };
-		const failures = [];
-
+		const kept = [];
+		let queued = 0;
 		for( const item of queue ) {
-			if( !loopAlive.current ) {
-				break;
-			}
-
-			// One POST per queue item: an image posts as itself, a
-			// PDF renders its pages and posts them all in one
-			// request, which the server transcribes in order and
-			// stitches into a single document - tables that span
-			// pages stay in one document.
-			let parts = null;
-			let docName = null;
-
-			if( item.kind === 'image' ) {
-				parts = [ item.file ];
-				docName = item.name;
-			} else if( item.kind === 'pdf' ) {
-				patch(item.id, { status: 'rendering' });
-				try {
-					const data = new Uint8Array(await item.file.arrayBuffer());
-					const task = pdfjs.getDocument({ data });
-					const doc = await task.promise;
-					try {
-						const base = item.name.replace(/\.pdf$/i, '');
-						patch(item.id, { pages: doc.numPages });
-						parts = [];
-						for( let n = 1; n <= doc.numPages; n++ ) {
-							if( !loopAlive.current ) {
-								break;
-							}
-							patch(item.id, { page: n });
-							const blob = await renderPdfPage(doc, n);
-							parts.push(
-								new File(
-									[blob],
-									`${base} p${n}.png`,
-									{ type: 'image/png' }
-								)
-							);
-						}
-						docName = base;
-					} finally {
-						await task.destroy();
-					}
-				} catch( e ) {
-					const reason = `PDF render failed: ${e.message}`;
-					patch(item.id, {
-						status: 'failed',
-						message: reason,
-					});
-					failures.push({ name: item.name, reason });
-					totals.failed += 1;
-					done += 1;
-					continue;
-				}
-				if( !loopAlive.current || parts.length === 0 ) {
-					patch(item.id, {
-						status: 'skipped',
-						message: 'Scan cancelled before upload.',
-					});
-					totals.skipped += 1;
-					done += 1;
-					continue;
-				}
+			if( item.kind === 'image' || item.kind === 'pdf' ) {
+				enqueueScan({
+					kb,
+					name: item.name,
+					kind: item.kind,
+					file: item.file,
+				});
+				queued += 1;
 			} else {
-				patch(item.id, {
+				kept.push({
+					...item,
 					status: 'skipped',
 					message: 'Only images and PDFs can be scanned.',
 				});
-				totals.skipped += 1;
-				done += 1;
-				continue;
 			}
-
-			// One request carries every page; the item is done
-			// when the stitched document comes back.
-			let chunks = 0;
-			let failure = null;
-			patch(item.id, { status: 'uploading' });
-			try {
-				const r = await api.scanDocument(kb, {
-					files: parts,
-					name: docName,
-				});
-				chunks = r.chunks ?? 0;
-			} catch( e ) {
-				failure = e.message;
-			}
-
-			if( failure ) {
-				patch(item.id, {
-					status: 'failed',
-					message: failure,
-				});
-				failures.push({ name: item.name, reason: failure });
-				totals.failed += 1;
-			} else {
-				patch(item.id, {
-					status: 'done',
-					action: 'scanned',
-					chunks,
-					verdict: 'Complete',
-				});
-				totals.scanned += 1;
-			}
-			done += 1;
-			// yield so the progress bar and badges paint
-			await new Promise((r) => setTimeout(r, 0));
 		}
-
-		setRunning(false);
-		loopAlive.current = false;
-		const summary = Object.entries(totals)
-			.filter(([, n]) => n > 0)
-			.map(([k, n]) => `${n} ${k}`)
-			.join(', ');
-		notify(
-			'Scan finished',
-			`${done} file${done === 1 ? '' : 's'} into ${kb}: ${summary || 'nothing scanned'}.`
-		);
-		if( failures.length > 0 ) {
-			// The badge alone is easy to miss; the reasons get
-			// their own notification and show inline in the queue.
+		setItems((rows) => [
+			...rows.filter((r) => r.status !== 'queued'),
+			...kept,
+		]);
+		if( queued > 0 ) {
 			notify(
-				`${failures.length} scan${failures.length === 1 ? '' : 's'} failed`,
-				failures
-					.map((f) => `${f.name}: ${f.reason}`)
-					.join('; ')
+				'Scans queued',
+				`${queued} file${queued === 1 ? '' : 's'} into ${kb}. The Jobs app tracks them, and they keep running while this window is closed.`
 			);
 		}
 	};
 
-	const clearDone = () => setItems(
-		(rows) => rows.filter(
-			(r) => r.status === 'queued' || r.status === 'rendering'
-				|| r.status === 'uploading'
-		)
-	);
-
-	const clearAll = () => {
-		if( running ) {
-			return;
-		}
-		setItems([]);
-	};
+	const clearAll = () => setItems([]);
 
 	const queued = items.filter((r) => r.status === 'queued').length;
-	const done = items.filter(
-		(r) => r.status === 'done' || r.status === 'failed'
-			|| r.status === 'skipped'
-	).length;
 
 	return (
 		<ThemeProvider theme={theme}>
@@ -427,7 +223,8 @@ export default function ScanApp(
 						are rendered to page images first and stitched
 						into a single document, so tables and figures
 						are preserved and pages that reference each
-						other stay together.
+						other stay together. Scans run as jobs in the
+						Jobs app.
 					</span>
 				</div>
 
@@ -449,7 +246,6 @@ export default function ScanApp(
 							size="small"
 							startIcon={<FileIcon />}
 							onClick={() => fileInput.current?.click()}
-							disabled={running}
 						>
 							Files…
 						</Button>
@@ -473,19 +269,6 @@ export default function ScanApp(
 
 				{items.length > 0 && (
 					<>
-						<div className="import-progress">
-							{running && (
-								<LinearProgress
-									variant="determinate"
-									value={(done / items.length) * 100}
-								/>
-							)}
-							<span>
-								{done}/{items.length} done
-								{queued > 0 ? ` · ${queued} queued` : ''}
-							</span>
-						</div>
-
 						<div className="import-queue">
 							{items.map((item) => (
 								<div key={item.id} className="import-row">
@@ -493,16 +276,14 @@ export default function ScanApp(
 										{item.name}
 									</span>
 									<span className="import-row-size">
-										{item.pages != null
-											? `${item.pages} pages`
-											: item.kind === 'pdf'
-												? 'PDF'
-												: item.kind === 'image'
-													? 'image'
-													: 'unsupported'}
+										{item.kind === 'pdf'
+											? 'PDF'
+											: item.kind === 'image'
+												? 'image'
+												: 'unsupported'}
 									</span>
 									<StatusBadge item={item} />
-									{(item.status === 'queued' || item.status === 'failed') && (
+									{(item.status === 'queued' || item.status === 'skipped') && (
 										<button
 											className="import-row-remove"
 											title="Remove"
@@ -513,8 +294,7 @@ export default function ScanApp(
 											<ClearIcon fontSize="inherit" />
 										</button>
 									)}
-									{((item.status === 'failed' || item.status === 'skipped')
-										&& item.message) && (
+									{item.status === 'skipped' && item.message && (
 										<div className="import-row-msg">
 											{item.message}
 										</div>
@@ -526,32 +306,19 @@ export default function ScanApp(
 						<div className="import-actions">
 							<Button
 								size="small"
-								onClick={clearDone}
-								disabled={running || done === 0}
-							>
-								Clear finished
-							</Button>
-							<Button
-								size="small"
 								onClick={clearAll}
-								disabled={running || items.length === 0}
+								disabled={items.length === 0}
 							>
 								Clear all
 							</Button>
 							<Button
 								size="small"
 								variant="contained"
-								startIcon={
-									running
-										? <CircularProgress size={14} />
-										: <ScanIcon />
-								}
+								startIcon={<ScanIcon />}
 								onClick={start}
-								disabled={running || queued === 0 || !kb}
+								disabled={queued === 0 || !kb}
 							>
-								{running
-									? 'Scanning…'
-									: `Scan ${queued} file${queued === 1 ? '' : 's'}`}
+								Scan {queued} file{queued === 1 ? '' : 's'}
 							</Button>
 						</div>
 					</>

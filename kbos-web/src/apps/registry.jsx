@@ -15,6 +15,7 @@ import {
 	Folder as FolderIcon,
 	Keyboard as KeyboardIcon,
 	LibraryAdd as LibraryAddIcon,
+	PendingActions as PendingActionsIcon,
 	Settings as SettingsIcon,
 	SmartToy as SmartToyIcon,
 	Terminal as TerminalIcon,
@@ -32,6 +33,7 @@ import KbmgrApp from './KbmgrApp';
 import NewKbApp from './NewKbApp';
 import ImportApp from './ImportApp';
 import ScanApp from './ScanApp';
+import JobsApp from './JobsApp';
 import SettingsApp from './SettingsApp';
 import GuideApp from './GuideApp';
 import aurora from '../assets/wallpapers/aurora.svg';
@@ -123,6 +125,15 @@ export const APPS = {
 		component: ScanApp,
 	},
 
+	// The background-work monitor: scans (and other jobs) keep
+	// running here while their windows are closed, and the history
+	// is persisted in the browser's local store.
+	jobs: {
+		label: 'Jobs',
+		icon: { glyph: <PendingActionsIcon fontSize="inherit" />, tone: 'charcoal' },
+		component: JobsApp,
+	},
+
 	// Launch-only: the KB Manager's "New KB" opens it as a window;
 	// it stays out of APP_ORDER so it keeps no dock or launcher slot.
 	newkb: {
@@ -145,7 +156,7 @@ export const APPS = {
 
 };
 
-export const APP_ORDER = ['files', 'notes', 'editor', 'vmax', 'terminal', 'agent', 'messages', 'calendar', 'kbmgr', 'import', 'scan', 'settings', 'guide'];
+export const APP_ORDER = ['files', 'notes', 'editor', 'vmax', 'terminal', 'agent', 'messages', 'calendar', 'kbmgr', 'import', 'scan', 'jobs', 'settings', 'guide'];
 
 export const WALLPAPERS = [
 	{ id: 'aurora', label: 'Aurora', url: aurora },
