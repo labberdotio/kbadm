@@ -3,7 +3,7 @@
 // All rights reserved.
 //
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
 	Folder as FolderIcon,
 	Label as TagIcon,
@@ -15,6 +15,11 @@ import { useOS, focusedWindow } from '../store/os';
 import { api } from '../api/client';
 import { demoTagFolders } from '../api/demo';
 import { APPS, APP_ORDER, WALLPAPERS } from '../apps/registry';
+import {
+	getJobs,
+	subscribeJobs,
+	isTerminal,
+} from '../jobs/runner';
 import IconTile from './IconTile';
 import Clock from './Clock';
 import ContextMenu from './ContextMenu';
@@ -51,6 +56,12 @@ export default function Desktop() {
 
 	const [menu, setMenu] = useState(null);
 	const [iconMenu, setIconMenu] = useState(null);
+
+	// A job is still in flight: the Jobs dock icon carries the
+	// running dot even when its window is closed, so background
+	// work stays visible from the desktop.
+	const jobs = useSyncExternalStore(subscribeJobs, getJobs);
+	const jobsBusy = jobs.some((j) => !isTerminal(j.status));
 	// the menu bar dropdowns: "apps" (Activities) or "app" (the
 	// focused app's menu), anchored under the clicked button
 	const [barMenu, setBarMenu] = useState(null);
@@ -417,7 +428,8 @@ export default function Desktop() {
 
 			<div className="dock">
 				{APP_ORDER.map((appId) => {
-					const running = windows.some((w) => w.appId === appId);
+					const running = windows.some((w) => w.appId === appId)
+						|| (appId === 'jobs' && jobsBusy);
 					return (
 						<button
 							key={appId}
