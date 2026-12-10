@@ -234,8 +234,8 @@ export const api = {
 	// transcription(s) through the full document lifecycle. One
 	// image becomes one document; several images posted together
 	// (a PDF's rendered pages, in order) are stitched into a single
-	// document. The model call runs per image, so the budget grows
-	// with the part count.
+	// document. The model call runs per image and a dense page can
+	// take minutes, so the budget is generous per part.
 	scanDocument: (kb, { file, files, name }) => {
 		const parts = files ?? [ file ];
 		const body = new FormData();
@@ -249,7 +249,7 @@ export const api = {
 			method: 'POST',
 			body,
 			signal: AbortSignal.timeout(
-				Math.max(600000, parts.length * 120000)
+				Math.max(600000, parts.length * 300000)
 			),
 		}).then(async (res) => {
 			if( !res.ok ) {

@@ -246,6 +246,7 @@ export default function ScanApp(
 
 		let done = 0;
 		const totals = { scanned: 0, failed: 0, skipped: 0 };
+		const failures = [];
 
 		for( const item of queue ) {
 			if( !loopAlive.current ) {
@@ -292,10 +293,12 @@ export default function ScanApp(
 						await task.destroy();
 					}
 				} catch( e ) {
+					const reason = `PDF render failed: ${e.message}`;
 					patch(item.id, {
 						status: 'failed',
-						message: `PDF render failed: ${e.message}`,
+						message: reason,
 					});
+					failures.push({ name: item.name, reason });
 					totals.failed += 1;
 					done += 1;
 					continue;
@@ -344,6 +347,7 @@ export default function ScanApp(
 					status: 'failed',
 					message: failure,
 				});
+				failures.push({ name: item.name, reason: failure });
 				totals.failed += 1;
 			} else {
 				patch(item.id, {
@@ -369,6 +373,16 @@ export default function ScanApp(
 			'Scan finished',
 			`${done} file${done === 1 ? '' : 's'} into ${kb}: ${summary || 'nothing scanned'}.`
 		);
+		if( failures.length > 0 ) {
+			// The badge alone is easy to miss; the reasons get
+			// their own notification and show inline in the queue.
+			notify(
+				`${failures.length} scan${failures.length === 1 ? '' : 's'} failed`,
+				failures
+					.map((f) => `${f.name}: ${f.reason}`)
+					.join('; ')
+			);
+		}
 	};
 
 	const clearDone = () => setItems(
@@ -504,6 +518,12 @@ export default function ScanApp(
 										>
 											<ClearIcon fontSize="inherit" />
 										</button>
+									)}
+									{((item.status === 'failed' || item.status === 'skipped')
+										&& item.message) && (
+										<div className="import-row-msg">
+											{item.message}
+										</div>
 									)}
 								</div>
 							))}

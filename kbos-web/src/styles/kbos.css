@@ -3228,6 +3228,14 @@ body[data-dock="right"] .desktop-icons {
 	padding: 5px 10px;
 	font-size: 12px;
 	border-bottom: 1px solid var(--border);
+	flex-wrap: wrap;
+}
+
+.import-row-msg {
+	flex-basis: 100%;
+	color: var(--bad);
+	font-size: 11px;
+	overflow-wrap: anywhere;
 }
 
 .import-row:last-child {
