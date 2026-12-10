@@ -519,8 +519,10 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	 * whose chunks are intact but whose links are broken is repaired
 	 * by dropping the document row and its links, which the
 	 * registration step rebuilds from the stored chunks; a stale or
-	 * broken chunk set is dropped entirely and re-ingested from the
-	 * fresh content.
+	 * broken chunk set is replaced copy-on-write — the fresh content
+	 * is embedded first, and the superseded chunks, links and
+	 * document row are dropped only once the new rows are stored,
+	 * so a failed embedding cannot destroy the document.
 	 *
 	 * Exactly one of text and file must carry the fresh content: the
 	 * file is extracted with Tika when text is null.
@@ -610,18 +612,35 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		}
 
 		// The content changed or the chunks themselves are broken:
-		// drop everything stored for this document and re-ingest the
-		// fresh content. The chunk links go first: document_chunk
-		// references both document_store and vector_store.
-		driver.deleteDocumentChunks(document);
-		driver.deleteChunks(name);
-		driver.deleteDocument(document);
+		// re-ingest the fresh content copy-on-write. The new chunks
+		// are embedded and stamped first, under the same source
+		// name, and only once they are safely stored does the
+		// superseded state go — so an embedding failure (an
+		// oversized chunk, a downed endpoint) leaves the document
+		// intact instead of destroying it. The stale rows are
+		// named by their ids, not by the source name, because the
+		// fresh rows carry that name too.
+		List<String> staleChunkIds = new ArrayList<String>();
+		if( chunks != null ) {
+			for( Chunk chunk : chunks ) {
+				if( (chunk != null) && (chunk.getId() != null) ) {
+					staleChunkIds.add(chunk.getId());
+				}
+			}
+		}
 
 		if( file != null ) {
 			this.ingestDocument(file, context);
 		} else {
 			this.ingestText(name, text, context);
 		}
+
+		// The fresh rows are stored; drop the superseded ones. The
+		// chunk links go first: document_chunk references both
+		// document_store and vector_store.
+		driver.deleteDocumentChunks(document);
+		driver.deleteChunks(staleChunkIds);
+		driver.deleteDocument(document);
 
 	}
 

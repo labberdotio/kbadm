@@ -162,6 +162,19 @@ public interface IDriver {
 	) throws KBException;
 
 	/**
+	 * Delete specific vector chunk rows by their ids. The
+	 * copy-on-write reconcile path embeds the fresh chunks before
+	 * dropping the superseded ones, and the fresh rows carry the
+	 * same source name, so the stale rows have to be named by id.
+	 *
+	 * @param ids the vector row ids
+	 * @throws KBException
+	 */
+	public void deleteChunks(
+		Collection<String> ids
+	) throws KBException;
+
+	/**
 	 * Find one registered document by the SHA-256 hex digest of its
 	 * content, for content-level dedup, or null when no document
 	 * with that hash is registered. Backends without a document

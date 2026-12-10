@@ -341,6 +341,17 @@ public class Neo4jStoreDriverImpl extends Driver {
 
 	/**
 	 * 
+	 * @param ids
+	 * @throws KBException
+	 */
+	public void deleteChunks(
+		Collection<String> ids
+	) throws KBException {
+		// TODO
+	}
+
+	/**
+	 * 
 	 * @param neo4jDriver
 	 * @param embeddingModel
 	 * @return
