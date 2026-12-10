@@ -14,7 +14,7 @@
 // Backend contract (POST is the only verb):
 //
 //   POST /llm/api/chat/stream
-//     JSON body: { prompt, kb?, chatId? }
+//     JSON body: { prompt, kb?, chatId?, attachments? }
 //     Response: SSE frames, each with an event name and a JSON data
 //     object { id, messageId, type, content }:
 //
@@ -34,7 +34,186 @@
 // the same server-side chat memory; switching kb starts a fresh chat.
 // Adapted from the kbadmui admin UI's adapter.
 
+import * as pdfjs from 'pdfjs-dist';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker;
+
 let replyCounter = 0;
+
+// ---- attachments ------------------------------------------------------
+//
+// Attachments are read for the conversation only: images upload as
+// base64 and the vision model reads them directly (the backend skips
+// the retrieval advisors when a prompt carries media). PDFs are
+// rendered page by page to JPEG here in the browser - the backend
+// only forwards images - and ride the same image path. Nothing is
+// persisted to a knowledge base; keeping a document is the Scan
+// app's job (POST /api/scan), which transcribes and saves it through
+// the full document lifecycle.
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // matches the picker's maxFileSize
+const IMAGE_MIME_TYPES = [
+	'image/png',
+	'image/jpeg',
+	'image/gif',
+	'image/webp'
+];
+const MAX_PDF_PAGES = 10;
+const PDF_RENDER_SCALE = 2; // ~144 DPI, sharp enough for small print
+const PDF_MAX_RENDER_DIMENSION = 2200; // px, keeps pages within model budgets
+const PDF_JPEG_QUALITY = 0.9;
+
+function isSupportedImage(
+	file
+) {
+	return (
+		file &&
+		IMAGE_MIME_TYPES.includes( file.type ) &&
+		file.size > 0 &&
+		file.size <= MAX_IMAGE_BYTES
+	);
+}
+
+function isPdf(
+	file
+) {
+	return (
+		!!file &&
+		( file.type === 'application/pdf' || /\.pdf$/i.test( file.name || '' ) ) &&
+		file.size > 0 &&
+		file.size <= MAX_IMAGE_BYTES
+	);
+}
+
+/* Read a File into a base64 string (without the data: URL prefix). */
+function fileToBase64(
+	file
+) {
+	return new Promise( ( resolve, reject ) => {
+		const reader = new FileReader();
+		reader.onload = () => {
+			const dataUrl = String( reader.result || '' );
+			const comma = dataUrl.indexOf( ',' );
+			resolve( comma === -1 ? dataUrl : dataUrl.slice( comma + 1 ) );
+		};
+		reader.onerror = () => reject( reader.error || new Error( 'read failed' ) );
+		reader.readAsDataURL( file );
+	} );
+}
+
+/*
+ * Render a PDF into per-page JPEG files. Pages beyond MAX_PDF_PAGES
+ * are dropped; the render scale is clamped so oversized pages stay
+ * within the dimension cap. PDF pages have no background colour, so
+ * the canvas is painted white to encode as a readable JPEG.
+ */
+async function renderPdfPages(
+	file
+) {
+	const data = new Uint8Array( await file.arrayBuffer() );
+	const task = pdfjs.getDocument( { data } );
+	const doc = await task.promise;
+	const pages = [];
+	try {
+		const count = Math.min( doc.numPages, MAX_PDF_PAGES );
+		for( let pageNumber = 1; pageNumber <= count; pageNumber++ ) {
+			const page = await doc.getPage( pageNumber );
+			let viewport = page.getViewport( { scale: PDF_RENDER_SCALE } );
+			const overflow =
+				Math.max( viewport.width, viewport.height ) /
+				PDF_MAX_RENDER_DIMENSION;
+			if( overflow > 1 ) {
+				viewport = page.getViewport( {
+					scale: PDF_RENDER_SCALE / overflow
+				} );
+			}
+			const canvas = document.createElement( 'canvas' );
+			canvas.width = Math.ceil( viewport.width );
+			canvas.height = Math.ceil( viewport.height );
+			const ctx = canvas.getContext( '2d' );
+			ctx.fillStyle = 'white';
+			ctx.fillRect( 0, 0, canvas.width, canvas.height );
+			await page.render( {
+				canvasContext: ctx,
+				viewport
+			} ).promise;
+			const blob = await new Promise( ( res, rej ) =>
+				canvas.toBlob(
+					( b ) => ( b ? res( b ) : rej( new Error( 'page render failed' ) ) ),
+					'image/jpeg',
+					PDF_JPEG_QUALITY
+				)
+			);
+			const stem = ( file.name || 'document.pdf' ).replace( /\.pdf$/i, '' );
+			pages.push(
+				new File( [ blob ], `${stem} p${pageNumber}.jpg`, {
+					type: 'image/jpeg'
+				} )
+			);
+		}
+	} finally {
+		await task.destroy();
+	}
+	return pages;
+}
+
+/*
+ * Split x-chat attachments into image payloads to upload ({ name,
+ * mimeType, data }) and plain file names to note in the prompt text.
+ * PDFs contribute their rendered pages; read or render failures drop
+ * the file to name-only so a send never breaks.
+ */
+async function splitAttachments(
+	attachments
+) {
+	const images = [];
+	const names = [];
+	for( const attachment of attachments || [] ) {
+		const file = attachment.file;
+		if( isSupportedImage( file ) ) {
+			try {
+				images.push( {
+					name: file.name,
+					mimeType: file.type,
+					data: await fileToBase64( file )
+				} );
+				continue;
+			} catch {
+				// fall through: note the name instead
+			}
+		} else if( isPdf( file ) ) {
+			try {
+				const pages = await renderPdfPages( file );
+				for( const page of pages ) {
+					images.push( {
+						name: page.name,
+						mimeType: page.type,
+						data: await fileToBase64( page )
+					} );
+				}
+				if( pages.length > 0 ) continue;
+			} catch( e ) {
+				console.warn( 'agentAdapter: PDF render failed, noting name only:', e );
+				// fall through: note the name instead
+			}
+		}
+		if( file?.name ) names.push( file.name );
+	}
+	return { images, names };
+}
+
+/* The prompt = typed text plus a note about files that were not uploaded. */
+function buildPrompt(
+	message,
+	names
+) {
+	const text = messageText( message );
+	const files = ( names || [] ).filter( Boolean );
+	if( files.length === 0 ) return text;
+	const note = `[attached: ${files.join( ', ' )}]`;
+	return text ? `${text}\n${note}` : note;
+}
 
 function messageText(message) {
 	return (message.parts || [])
@@ -201,7 +380,7 @@ export function createKbAdapter({ baseUrl, getKb, getChatId, setChatId, onFinish
 	// one AbortController per in-flight request so stop() can cancel them all
 	const controllers = new Set();
 
-	async function send({ message, runtimeSignal }) {
+	async function send({ message, attachments, runtimeSignal }) {
 		const controller = new AbortController();
 		controllers.add(controller);
 		const abort = () => controller.abort();
@@ -214,9 +393,13 @@ export function createKbAdapter({ baseUrl, getKb, getChatId, setChatId, onFinish
 		const chatId = typeof getChatId === 'function' && kb ? getChatId(kb) : null;
 
 		try {
-			const body = { prompt: messageText(message) };
+			// images and rendered PDF pages upload as attachments;
+			// unsupported files are only noted by name in the prompt
+			const { images, names } = await splitAttachments(attachments);
+			const body = { prompt: buildPrompt(message, names) };
 			if (kb) body.kb = kb;
 			if (chatId) body.chatId = chatId;
+			if (images.length > 0) body.attachments = images;
 			const response = await fetch(`${base}/api/chat/stream`, {
 				method: 'POST',
 				headers: {
@@ -251,11 +434,17 @@ export function createKbAdapter({ baseUrl, getKb, getChatId, setChatId, onFinish
 	}
 
 	return {
-		async sendMessage({ message, signal }) {
-			if (!messageText(message)) {
-				throw new Error('Type a question for the Agent.');
+		async sendMessage({ message, attachments, signal }) {
+			// a message needs typed text or at least one readable
+			// file (image or PDF); anything else leaves the backend
+			// with nothing to answer
+			const hasFile = (attachments || []).some(
+				(a) => isSupportedImage(a.file) || isPdf(a.file)
+			);
+			if (!messageText(message) && !hasFile) {
+				throw new Error('Type a question or attach an image/PDF for the Agent.');
 			}
-			return send({ message, runtimeSignal: signal });
+			return send({ message, attachments, runtimeSignal: signal });
 		},
 		stop() {
 			controllers.forEach((controller) => controller.abort());
