@@ -6,6 +6,8 @@
 package io.labber.kbadm;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +26,9 @@ import io.labber.kbadm.chat.ChatService;
  * into the target knowledge base through the full document
  * lifecycle. PDFs are rendered to page images client-side before
  * upload, so the server only ever sees images and tables and
- * figures survive the scan.
+ * figures survive the scan. A request may carry several "file"
+ * parts - a PDF's rendered pages in order - which are stitched
+ * into a single scanned document.
  *
  * @author john
  *
@@ -39,15 +43,16 @@ public class ScanController {
 	}
 
 	/**
-	 * Scan one uploaded image into a knowledge base. The multipart
-	 * part "file" carries the image; the form field "name" may carry
-	 * the document name (the client derives one from the source
-	 * file's name and page number for rendered PDF pages). Returns
+	 * Scan uploaded image(s) into a knowledge base. The multipart
+	 * parts named "file" carry the images; one image saves as one
+	 * document, while several parts are transcribed in order and
+	 * stitched into a single document named after the "name" field
+	 * (the client posts a PDF's rendered pages this way). Returns
 	 * the saved document's verdict with the transcription's
 	 * character count.
 	 *
 	 * @param kb the knowledge base name
-	 * @param file the uploaded image
+	 * @param files the uploaded images, in page order when several
 	 * @param name the document name, or null to use the file name
 	 * @return
 	 * @throws Exception
@@ -55,27 +60,52 @@ public class ScanController {
 	@PostMapping("/scan/{kb}")
 	public Map<String, Object> scan(
 		@PathVariable("kb") String kb,
-		@RequestParam("file") MultipartFile file,
+		@RequestParam("file") List<MultipartFile> files,
 		@RequestParam(value = "name", required = false) String name
 	) throws Exception {
 
-		if( (file == null) || file.isEmpty() ) {
+		if( (files == null) || files.isEmpty() ) {
 			throw new IllegalArgumentException("No image uploaded.");
 		}
 
-		String mimeType = file.getContentType();
+		List<byte[]> pages = new ArrayList<byte[]>();
+		String mimeType = null;
 
-		if( (mimeType == null) || (!mimeType.startsWith("image/")) ) {
-			throw new IllegalArgumentException(
-				"Only image uploads can be scanned, got: " + mimeType
-			);
+		for( MultipartFile file : files ) {
+
+			if( (file == null) || file.isEmpty() ) {
+				throw new IllegalArgumentException(
+					"One of the uploaded images is empty."
+				);
+			}
+
+			String partType = file.getContentType();
+
+			if( (partType == null) || (!partType.startsWith("image/")) ) {
+				throw new IllegalArgumentException(
+					"Only image uploads can be scanned, got: " + partType
+				);
+			}
+
+			if( mimeType == null ) {
+				mimeType = partType;
+			}
+
+			pages.add(file.getBytes());
+
 		}
 
 		String document = this.sanitizeName(
-			(name == null) ? file.getOriginalFilename() : name
+			(name == null) ? files.get(0).getOriginalFilename() : name
 		);
 
-		return this.chatService.scan(kb, document, file.getBytes(), mimeType);
+		if( pages.size() == 1 ) {
+			return this.chatService.scan(
+				kb, document, pages.get(0), mimeType
+			);
+		}
+
+		return this.chatService.scanPages(kb, document, pages, mimeType);
 
 	}
 
