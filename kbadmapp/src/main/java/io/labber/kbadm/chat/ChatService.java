@@ -1136,6 +1136,7 @@ public class ChatService {
 			driver.getStore(), 
 			driver, 
 			knowledgebase, 
+			config.getEndpointConfig(targetKb, knowledgebase), 
 			textsplitter
 		);
 

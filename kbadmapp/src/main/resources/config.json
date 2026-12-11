@@ -70,7 +70,8 @@
 			"endpoint": "llamacpp", 
 			"model": "qwen4-35b-a3b-q4-256k", 
 			"embeddingModel": "mxbai-embed-large", 
-			"defaultChunkSize": 400
+			"defaultChunkSize": 400, 
+			"embeddingContextSize": 512
 		}
 	}, {
 		"name": "postgres2", 
@@ -81,7 +82,8 @@
 			"endpoint": "llamacpp", 
 			"model": "qwen4-35b-a3b-q4-256k", 
 			"embeddingModel": "nomic-embed-text", 
-			"defaultChunkSize": 400
+			"defaultChunkSize": 400, 
+			"embeddingContextSize": 8192
 		}
 	}, {
 		"name": "postgres3", 
@@ -92,7 +94,8 @@
 			"endpoint": "llamacpp", 
 			"model": "qwen4-35b-a3b-q4-256k", 
 			"embeddingModel": "nomic-embed-text", 
-			"defaultChunkSize": 400
+			"defaultChunkSize": 400, 
+			"embeddingContextSize": 8192
 		}
 	}, {
 		"name": "intervaldata", 
@@ -103,7 +106,8 @@
 			"endpoint": "llamacpp", 
 			"model": "qwen4-35b-a3b-q4-256k", 
 			"embeddingModel": "nomic-embed-text", 
-			"defaultChunkSize": 400
+			"defaultChunkSize": 400, 
+			"embeddingContextSize": 8192
 		}
 	}, {
 		"name": "library", 
@@ -113,7 +117,8 @@
 		"config": {
 			"endpoint": "llamacpp", 
 			"model": "qwen4-35b-a3b-q4-256k", 
-			"embeddingModel": "mxbai-embed-large"
+			"embeddingModel": "mxbai-embed-large", 
+			"embeddingContextSize": 512
 		}
 	}]
 }
