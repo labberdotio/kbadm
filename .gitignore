@@ -30,3 +30,7 @@ kbos-web/screenshots/
 __pycache__/
 .DS_Store
 
+# The live config file the KB manager writes newly created
+# knowledge bases to; runtime state, never committed.
+kbadm-config.json
+
