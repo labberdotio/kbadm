@@ -15,5 +15,5 @@ source $THIS_DIR/common.sh
 # # echo "TOKEN: ${TOKEN}"
 
 # http -A bearer -a "${TOKEN}" POST http://${GFS_APP_API_HOST}:${GFS_APP_API_PORT}/${GFS_APP_API_PATH}/api/chat/stream prompt="test prompt" 
-http -A bearer -a "${TOKEN}" POST http://${KBADM_APP_API_HOST}:${KBADM_APP_API_PORT}/${KBADM_APP_API_PATH}/api/chat/stream prompt="test prompt" 
+http --ignore-stdin -A bearer -a "${TOKEN:-none}" POST http://${KBADM_APP_API_HOST}:${KBADM_APP_API_PORT}/${KBADM_APP_API_PATH}/api/chat/stream prompt="test prompt" 
 
