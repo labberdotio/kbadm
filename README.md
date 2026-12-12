@@ -79,6 +79,12 @@ schema in an existing database), a `knowledgebases` entry referencing it, and
 call the API with that KB name. Datasource credentials and Spring AI defaults
 also live in `application.properties`.
 
+The vector-store backend used to build KB drivers is selected in
+`application.properties` via `kbadm.store.driver` (`pgvector` | `neo4j`,
+default `pgvector`); `ApplicationConfig` wires the matching
+`StoreDriverBuilder` bean, which the services autowire to create their
+drivers.
+
 ## Getting started
 
 Requirements: Java 17, Maven, an Ollama server (default: `gpt-oss` chat +
