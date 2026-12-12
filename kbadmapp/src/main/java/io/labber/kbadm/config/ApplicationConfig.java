@@ -6,6 +6,8 @@
 
 package io.labber.kbadm.config;
 
+import java.time.Duration;
+
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 // import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,17 +35,23 @@ public class ApplicationConfig {
 	/**
 	 * Builds the store driver builder from the kbadm.store.driver
 	 * application property (pgvector | neo4j); defaults to pgvector
-	 * when the property is not set.
+	 * when the property is not set. The kbadm.openai.timeout property
+	 * sets the request timeout applied to the OpenAI-compatible model
+	 * clients built by the driver builder.
 	 * 
 	 * @param storeDriver
+	 * @param timeout
 	 * @return
 	 */
 	@Bean
 	StoreDriverBuilder storeDriverBuilder(
-		@Value("${kbadm.store.driver:pgvector}") String storeDriver
+		@Value("${kbadm.store.driver:pgvector}") String storeDriver,
+		@Value("${kbadm.openai.timeout:600s}") Duration timeout
 	) {
 		if( "pgvector".equalsIgnoreCase(storeDriver) ) {
-			return new PgVectorStoreDriverBuilder();
+			PgVectorStoreDriverBuilder builder = new PgVectorStoreDriverBuilder();
+			builder.setTimeout(timeout);
+			return builder;
 		}
 		if( "neo4j".equalsIgnoreCase(storeDriver) ) {
 			return new Neo4jStoreDriverBuilder();

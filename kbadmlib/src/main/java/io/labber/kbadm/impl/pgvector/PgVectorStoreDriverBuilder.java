@@ -6,6 +6,7 @@
 
 package io.labber.kbadm.impl.pgvector;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -47,6 +48,27 @@ import io.labber.kbadm.store.StoreDriverBuilder;
  *
  */
 public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
+
+	/**
+	 * Request timeout applied to the OpenAI-compatible chat and embedding
+	 * model options; used as the connect, read, write and overall per-call
+	 * timeout of every model request.
+	 */
+	private Duration timeout = Duration.ofSeconds(600);
+
+	/**
+	 * Sets the request timeout applied to the OpenAI-compatible chat and
+	 * embedding model options built with this builder. The timeout is used
+	 * as the connect, read, write and overall per-call timeout of every
+	 * model request, so a streamed generation must complete within it.
+	 * 
+	 * @param timeout the timeout duration
+	 */
+	public void setTimeout(
+		Duration timeout
+	) {
+		this.timeout = timeout;
+	}
 
 	/**
 	 * 
@@ -190,6 +212,19 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 			).model(
 				// endpoint.getConfig().get("model").toString()
 				knowledgebase.getConfig().get("model").toString()
+			).timeout(
+				timeout
+			// Hybrid-thinking models (qwen3 on llama.cpp) only stream
+			// reasoning_content when chat_template_kwargs.thinking is
+			// true; extraBody is forwarded as additional request body
+			// properties by the OpenAI client.
+			).extraBody(
+				Map.of("chat_template_kwargs", Map.of("thinking", true))
+			// Keep reasoning content out of the replayed history; the
+			// llama.cpp template does not need past thinking and it
+			// bloats every follow-up request.
+			).replayReasoningContent(
+				false
 			).build()
 		).build();
 
@@ -217,6 +252,8 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 			).model(
 				// endpoint.getConfig().get("embeddingModel").toString()
 				knowledgebase.getConfig().get("embeddingModel").toString()
+			).timeout(
+				timeout
 			).build()
 		).build();
 
