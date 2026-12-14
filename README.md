@@ -68,6 +68,17 @@ and — as the project matures — MCP endpoints.
     transcribed by a dedicated vision-model call and the transcription is
     saved to the chat's KB through the full document lifecycle.
 
+## Chat history
+
+Every chat is a first-class entity like a document: a new chat gets a UUID,
+the first SSE event (`event: chat-id`) reports it to the client, and sending
+that UUID back as `"chatId"` resumes the chat. The whole exchange — user
+prompt and assistant answer with its reasoning — is stored per message in
+the `chat_message` table on the chat KB's datasource (`JdbcChatMemoryRepository`),
+so the history survives restarts and the memory advisor rebuilds the prompt
+context of a resumed chat from the database (windowed to the most recent
+messages).
+
 ## Document lifecycle
 
 Documents and vector chunks are first-class, tracked entities — not anonymous
@@ -175,6 +186,13 @@ curl -X POST http://localhost:8080/ask/postgres1 \
 curl -N -X POST http://localhost:8080/api/chat/stream \
   -H 'Content-Type: application/json' \
   -d '{"prompt": "What does this receipt say?", "saveToKb": true, "attachments": [{"name": "receipt.jpg", "mimeType": "image/jpeg", "data": "<base64>"}]}'
+
+# Streaming chat in a named conversation: the first event reports the
+# new chat's id; send it back as "chatId" to resume the chat with its
+# stored history
+curl -N -X POST http://localhost:8080/api/chat/stream \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt": "Hello", "chatId": "<uuid-from-the-chat-id-event>"}'
 ```
 
 `common.sh` holds environment/host/port variables used by the test scripts.

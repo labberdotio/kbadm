@@ -21,6 +21,8 @@ public class ChatRequest {
 
 	private boolean saveToKb;
 
+	private String chatId;
+
 	/**
 	 * 
 	 * @return
@@ -80,6 +82,29 @@ public class ChatRequest {
 		boolean saveToKb
 	) {
 		this.saveToKb = saveToKb;
+	}
+
+	/**
+	 * The chat this request belongs to: the UUID of the chat the
+	 * server reported when the chat was created, so the conversation
+	 * continues with its stored history. Null or invalid starts a new
+	 * chat; the server reports the new chat's id through the stream's
+	 * first event.
+	 * 
+	 * @return
+	 */
+	public String getChatId() {
+		return chatId;
+	}
+
+	/**
+	 * 
+	 * @param chatId
+	 */
+	public void setChatId(
+		String chatId
+	) {
+		this.chatId = chatId;
 	}
 
 	/**

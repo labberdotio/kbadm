@@ -107,6 +107,16 @@ public class Neo4jStoreDriverImpl extends Driver {
 	}
 
 	/**
+	 * The Neo4j backend has no JDBC datasource, so there is no
+	 * template to hand out.
+	 *
+	 * @return
+	 */
+	public org.springframework.jdbc.core.JdbcTemplate jdbcTemplate() {
+		return null;
+	}
+
+	/**
 	 * 
 	 * @throws KBException
 	 */
