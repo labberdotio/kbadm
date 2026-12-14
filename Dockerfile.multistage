@@ -1,0 +1,37 @@
+#
+# Multi-stage build: compile with Maven, run on a plain JRE.
+#
+# kbadmapp depends on io.labber:kbadmlib (1.0-SNAPSHOT, not published),
+# so the library must be installed to the local Maven repository first:
+# both modules are copied into the build stage and kbadmlib is built
+# before kbadmapp. There is no aggregator pom.
+#
+# The spring-boot-maven-plugin repackages the war into an *executable*
+# Spring Boot war (embedded Tomcat inside), so it runs directly with
+# java -jar. The app listens on Spring Boot's default port (8080);
+# override at run time with -e SERVER_PORT=... if needed.
+#
+# https://hub.docker.com/_/maven
+# https://hub.docker.com/_/eclipse-temurin
+#
+FROM maven:3.9-eclipse-temurin-17 AS build
+
+# .dockerignore keeps build outputs (.git, target/, comp/) out of the
+# build context.
+COPY kbadmlib /build/kbadmlib
+COPY kbadmapp /build/kbadmapp
+
+# The kbadmlib tests are integration tests against live infrastructure
+# (Postgres/pgvector, Neo4j, an LLM endpoint), so they are skipped
+# (maven.test.skip also skips compiling them).
+RUN mvn -f /build/kbadmlib/pom.xml -q clean install -Dmaven.test.skip=true && \
+    mvn -f /build/kbadmapp/pom.xml -q clean package -Dmaven.test.skip=true
+
+FROM eclipse-temurin:17-jre-noble
+
+# Extra JVM flags at run time, e.g. -e JAVA_OPTS="-Xmx512m"
+ENV JAVA_OPTS=""
+
+COPY --from=build /build/kbadmapp/target/kbadmapp-1.0-SNAPSHOT.war /app/kbadmapp.war
+EXPOSE 8080
+ENTRYPOINT ["sh", "-c", "exec java ${JAVA_OPTS} -jar /app/kbadmapp.war"]

@@ -34,3 +34,6 @@ __pycache__/
 # knowledge bases to; runtime state, never committed.
 kbadm-config.json
 
+# War staged for the container build (build.sh)
+dist/
+
