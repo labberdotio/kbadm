@@ -85,6 +85,60 @@ public interface IDriver {
 	) throws KBException;
 
 	/**
+	 * Insert a document row into the document store. The document is
+	 * expected to carry an id (UUID), a name, and the validator's
+	 * status/reason verdict.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void insertDocument(
+		Document document
+	) throws KBException;
+
+	/**
+	 * Insert one document chunk link row, linking a document to one of
+	 * its vector chunks.
+	 *
+	 * @param documentChunk
+	 * @throws KBException
+	 */
+	public void insertDocumentChunk(
+		DocumentChunk documentChunk
+	) throws KBException;
+
+	/**
+	 * Delete the document row from the document store.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void deleteDocument(
+		Document document
+	) throws KBException;
+
+	/**
+	 * Delete the document chunk link rows of a document.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void deleteDocumentChunks(
+		Document document
+	) throws KBException;
+
+	/**
+	 * Delete the vector chunk rows stamped with the given source
+	 * document name.
+	 *
+	 * @param document
+	 * @throws KBException
+	 */
+	public void deleteChunks(
+		String document
+	) throws KBException;
+
+	/**
 	 * 
 	 * @return
 	 * @throws KBException

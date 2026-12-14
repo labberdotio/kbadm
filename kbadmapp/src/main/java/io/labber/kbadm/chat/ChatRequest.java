@@ -6,6 +6,8 @@
 
 package io.labber.kbadm.chat;
 
+import java.util.List;
+
 /**
  * 
  * @author john
@@ -14,6 +16,10 @@ package io.labber.kbadm.chat;
 public class ChatRequest {
 
 	private String prompt;
+
+	private List<ChatAttachment> attachments;
+
+	private boolean saveToKb;
 
 	/**
 	 * 
@@ -31,6 +37,49 @@ public class ChatRequest {
 		String prompt
 	) {
 		this.prompt = prompt;
+	}
+
+	/**
+	 * The files attached to the prompt (images the vision model reads
+	 * directly); may be null or empty.
+	 * 
+	 * @return
+	 */
+	public List<ChatAttachment> getAttachments() {
+		return attachments;
+	}
+
+	/**
+	 * 
+	 * @param attachments
+	 */
+	public void setAttachments(
+		List<ChatAttachment> attachments
+	) {
+		this.attachments = attachments;
+	}
+
+	/**
+	 * Save the image attachments into the knowledge base as
+	 * documents: each image is transcribed by the vision model and
+	 * the transcription goes through the full document lifecycle.
+	 * Off by default, so casual image questions do not accumulate in
+	 * the KB.
+	 * 
+	 * @return
+	 */
+	public boolean isSaveToKb() {
+		return saveToKb;
+	}
+
+	/**
+	 * 
+	 * @param saveToKb
+	 */
+	public void setSaveToKb(
+		boolean saveToKb
+	) {
+		this.saveToKb = saveToKb;
 	}
 
 	/**

@@ -6,6 +6,7 @@
 
 package io.labber.kbadm.chat;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.ai.chat.client.ChatClient;
@@ -14,14 +15,21 @@ import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvi
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.content.Media;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 
+import org.springframework.util.StringUtils;
+
 import io.labber.kbadm.config.Config;
 import io.labber.kbadm.config.ConfigLoader;
+import io.labber.kbadm.config.KnowledgebaseConfig;
+import io.labber.kbadm.config.TextsplitterConfig;
+import io.labber.kbadm.driver.IDriver;
+import io.labber.kbadm.synchronize.DocumentSynchronizer;
 import io.labber.kbadm.store.StoreDriverBuilder;
 import jakarta.annotation.PostConstruct;
 import reactor.core.publisher.Flux;
@@ -511,6 +519,41 @@ public class ChatService {
 	}
 
 	/**
+	 * Turn the request attachments into model media: the decoded image
+	 * payloads. Non-images and corrupt payloads are dropped; their file
+	 * names still reach the model through the note the client adds to the
+	 * prompt text.
+	 * 
+	 * @param attachments
+	 * @return
+	 */
+	public static List<Media> toMedia(
+		List<ChatAttachment> attachments
+	) {
+		List<Media> media = new ArrayList<Media>();
+		if( attachments == null ) {
+			return media;
+		}
+		for( ChatAttachment attachment : attachments ) {
+			if( attachment == null || !attachment.isImage() ) {
+				continue;
+			}
+			Media m = attachment.toMedia();
+			if( m != null ) {
+				media.add(m);
+			}
+		}
+		return media;
+	}
+
+	/**
+	 * The transcription prompt for saving an image attachment into
+	 * the knowledge base: ask the vision model for the faithful text
+	 * of the scan, not an answer about it.
+	 */
+	public static final String TRANSCRIBE_PROMPT = "Transcribe all text in this image exactly as written, preserving the reading order and structure. If the image contains no text, describe it briefly.";
+
+	/**
 	 * 
 	 * @param prompt
 	 * @return
@@ -518,18 +561,191 @@ public class ChatService {
 	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
 		String prompt
 	) {
+		return this.chat(prompt, null, false);
+	}
 
-		// // 
-		// // ChatMemoryRepository chatMemoryRepository = new InMemoryChatMemoryRepository();
-		// ChatMemoryRepository chatMemoryRepository = new ChatMemoryRepository();
+	/**
+	 * Stream the answer to a prompt with optional image attachments,
+	 * saving the image attachments into the knowledge base when the
+	 * request asks for it (saveToKb). Each saved scan becomes a
+	 * faithful full-text transcription of the image, run through the
+	 * vision model as its own call and synchronized through the full
+	 * document lifecycle.
+	 * 
+	 * @param prompt
+	 * @param attachments
+	 * @param saveToKb
+	 * @return
+	 */
+	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
+		String prompt, 
+		List<ChatAttachment> attachments, 
+		boolean saveToKb
+	) {
 
-		// // 
-		// ChatMemory chatMemory = MessageWindowChatMemory.builder()
-		// 	.chatMemoryRepository(chatMemoryRepository)
-		// 	.maxMessages(20)
-		// 	.build();
+		if( saveToKb ) {
+			this.saveAttachments(attachments);
+		}
 
-		// return chatClient.prompt()
+		return this.chat(prompt, attachments);
+
+	}
+
+	/**
+	 * Save the image attachments into the knowledge base as
+	 * documents: each image is transcribed by the vision model in
+	 * its own call and the transcription is synchronized through the
+	 * full document lifecycle (split, embed with the lifecycle chunk
+	 * metadata, validate, register). Failures are logged and never
+	 * break the chat answer.
+	 * 
+	 * @param attachments
+	 */
+	protected void saveAttachments(
+		List<ChatAttachment> attachments
+	) {
+
+		if( (attachments == null) || (attachments.isEmpty()) ) {
+			return;
+		}
+
+		for( ChatAttachment attachment : attachments ) {
+
+			if( (attachment == null) || (!attachment.isImage()) ) {
+				continue;
+			}
+
+			try {
+
+				Media media = attachment.toMedia();
+				if( media == null ) {
+					continue;
+				}
+
+				String document = this.scanDocumentName(attachment);
+				String text = this.transcribe(media);
+
+				if( !StringUtils.hasText(text) ) {
+					System.out.println(" Scan " + document + " has no transcription, skip save");
+					continue;
+				}
+
+				this.getSynchronizer().synchronizeText(document, text);
+
+			} catch( Exception e ) {
+				System.out.println(" Failed to save scan attachment: " + e.getMessage());
+			}
+
+		}
+
+	}
+
+	/**
+	 * The document name for a saved scan: the client-supplied
+	 * attachment name when present, else a timestamped scan name.
+	 * 
+	 * @param attachment
+	 * @return
+	 */
+	protected String scanDocumentName(
+		ChatAttachment attachment
+	) {
+
+		if( StringUtils.hasText(attachment.getName()) ) {
+			return attachment.getName();
+		}
+
+		return "scan-" + System.currentTimeMillis() + ".txt";
+
+	}
+
+	/**
+	 * Run a dedicated vision model call that transcribes the image
+	 * text faithfully; the transcription is what gets saved into the
+	 * knowledge base, not the answer to the user's question.
+	 * 
+	 * @param media the image to transcribe
+	 * @return the transcription, null when the model call fails
+	 */
+	protected String transcribe(
+		Media media
+	) {
+
+		try {
+
+			return this.chatClient().prompt()
+				.user(
+					userMessage -> {
+						userMessage.text(TRANSCRIBE_PROMPT);
+						userMessage.media(media);
+					}
+				)
+				.call()
+				.content();
+
+		} catch( Exception e ) {
+			System.out.println(" Failed to transcribe attachment: " + e.getMessage());
+			return null;
+		}
+
+	}
+
+	/**
+	 * Build a DocumentSynchronizer for the chat knowledge base with
+	 * the knowledge base's textsplitter configuration, the same way
+	 * the document load path builds it.
+	 * 
+	 * @return
+	 * @throws Exception
+	 */
+	protected DocumentSynchronizer getSynchronizer() throws Exception {
+
+		Config config = configLoader.loadConfig();
+
+		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
+		TextsplitterConfig textsplitter = config.getTextsplitterConfig(
+			kb, 
+			knowledgebase
+		);
+		if( textsplitter == null ) {
+			textsplitter = new TextsplitterConfig();
+		}
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			config
+		);
+
+		return new DocumentSynchronizer(
+			driver.getStore(), 
+			driver, 
+			textsplitter.getIntValue("defaultChunkSize", 0), 
+			textsplitter.getIntValue("minimumChunkSize", 0), 
+			textsplitter.getIntValue("minimumChunkLenght", 0), 
+			textsplitter.getIntValue("maximumNumberChunks", 0), 
+			textsplitter.getBooleanValue("keepSeparator", true)
+		);
+
+	}
+
+	/**
+	 * Stream the answer to a prompt with optional image attachments. Text
+	 * only prompts run the full pipeline (vector store RAG, memory, re2,
+	 * suggestions); prompts with image attachments skip the advisors that
+	 * would break the media message or force a RAG refusal on the image
+	 * question, and the images go to the vision model as message media.
+	 * 
+	 * @param prompt
+	 * @param attachments
+	 * @return
+	 */
+	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
+		String prompt, 
+		List<ChatAttachment> attachments
+	) {
+
+		final List<Media> media = toMedia(attachments);
+
 		// 
 		// The chat service is a singleton, so create the streaming state
 		// per request instead of as instance state, where concurrent
@@ -539,38 +755,49 @@ public class ChatService {
 			() -> {
 				StreamState state = new StreamState();
 
-				return this.chatClient().prompt()
-					.advisors(
+				ChatClient.ChatClientRequestSpec spec = this.chatClient().prompt();
+
+				if( media.isEmpty() ) {
+					spec = spec.advisors(
 						this.vectorStoreAdvisor(), 
-						// MessageChatMemoryAdvisor.builder(
-						// 	chatMemory
-						// ) .build(), 
 						this.chatMemoryAdvisor(), 
 						new ReReadingAdvisor().withOrder(RE2_ADVISOR_ORDER), 
 						new SuggestionGeneratingAdvisor2().withOrder(SUGG_ADVISOR_ORDER), 
 						new SimpleLoggerAdvisor().withOrder(LOG_ADVISOR_ORDER)
-					)
+					);
+				} else {
+					// The answer comes from the image, not the vector store,
+					// so leave out the QuestionAnswerAdvisor (its empty
+					// context otherwise forces the "context is empty"
+					// refusal). The ReReading and suggestion advisors are
+					// left out too: they rewrite the user text by rebuilding
+					// the user message, which drops the media.
+					spec = spec.advisors(
+						this.chatMemoryAdvisor(), 
+						new SimpleLoggerAdvisor().withOrder(LOG_ADVISOR_ORDER)
+					);
+				}
+
+				return spec
 					.advisors(
 						a -> a.param(
 							ChatMemory.CONVERSATION_ID, 
 							"conversation1"
 						)
 					)
-					.user(userMessage -> userMessage.text(prompt))
+					.user(
+						userMessage -> {
+							userMessage.text(prompt);
+							if( !media.isEmpty() ) {
+								userMessage.media(
+									media.toArray(new Media[media.size()])
+								);
+							}
+						}
+					)
 					.stream()
 					.chatResponse()
 					.filter(response -> response.getResult() != null)
-					// .map(response -> response.getResult().getOutput().getText())
-					// .filter(text -> text != null && !text.isEmpty())
-					// .filter(text -> !text.isEmpty())
-					// .map(text -> ServerSentEvent.<ChatChunkResponse>builder()
-					// .map(response -> ServerSentEvent.<ChatTypeResponse>builder()
-					// 	.id("message")
-					// 	.event("text-delta")
-					// 	.data(this.map(response))
-					// 	.build()
-					// );
-					// .distinctUntilChanged();
 					.concatMap(response -> this.flatMap(response, state))
 					// 
 					// llama.cpp ends the stream with the SSE [DONE] sentinel

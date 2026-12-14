@@ -86,15 +86,57 @@ When you change one backend's config shape, mirror it in both `pgvector` and
   `*StoreMetadataImpl`, `*DriverImpl`, `*ConfigLoader`.
 - Errors are signalled with `KBException` in the lib layer.
 
+## Document lifecycle (the intended save path)
+
+Documents and chunks are first-class, tracked entities; the whole point is
+fine-grained access, so retrieval must be restrictable per document, not per
+anonymous chunk. A proper document save fills three tables and is verified:
+
+1. `document_store` row on upload (UUID id, name/path, status `Initial`) —
+   the duplicate check for "have we uploaded this already?".
+2. Text extracted (Tika) and split, chunks embedded into `vector_store` with
+   metadata `source`, `parent_document_id`, `chunk_index`, `total_chunks`.
+3. One `document_chunk` link row per chunk (`document_id` ↔ `vector_id`).
+4. `DocumentValidator` reconciles all three and writes the verdict to
+   `document_store.status`/`reason` (`Initial`/`Incomplete`/`Inconsistent`
+   (repairable by `DocumentRepairer`)/`Failed`/`Complete`). An upload is only
+   complete when all three tables are consistent.
+
+A working reference library lives in `kbzero` on `pgsql02` (`pgvector_db`,
+`public` schema; reach it via `ssh lab` + `psql -h pgsql02.localdomain -U
+postgres -d pgvector_db`) — inspect it before changing document/chunk models.
+
+**Current state:** the write path is wired end to end —
+`DocumentSynchronizer.ingestDocument()` extracts (Tika), splits
+(`TokenTextSplitter`), stamps chunk metadata, and embeds via the driver's
+`VectorStore`, and `synchronize(File)` then registers the
+`document_store` row and `document_chunk` links through
+`synchronizeDocument()`, and `synchronizeText(name, text)` runs the same
+lifecycle for text that never came from a file. The app routes
+`POST /load/{kb}` (JSON body: a list of document file paths) through
+`KBService.loadDocuments()`, which builds the synchronizer from the KB's
+`textsplitter` config; the chat scan path saves via `ChatService` when the
+request sets `"saveToKb": true` (a dedicated vision-model transcription
+per image, then `synchronizeText`). Re-uploads of a registered document are
+reconciled (`DocumentSynchronizer.reconcileDocument()`): the validator and
+`DocumentRepairer` judge the stored state and the fresh content is compared
+with the stored chunks — identical data is left alone, broken links are
+repaired by re-registration, and changed or broken chunk sets are dropped and
+re-ingested (via the driver `deleteDocument`/`deleteDocumentChunks`/
+`deleteChunks`). When building upload/save features, route them through
+`DocumentSynchronizer` rather than adding another path that skips the
+three-table lifecycle. The reference write path also lives in
+`kbadmlib/src/test/java/io/labber/jdbc/JdbcTest4.java` and the end-to-end
+ingest tests in `SynchronizerTest` (clean `testkb_*` namespaces).
+
 ## Gotchas and current state
 
 - Large amounts of commented-out code are deliberate work-in-progress
   (backend swaps, experiment tracking). Do not delete it casually; it usually
   marks the alternative implementation being toggled.
 - Some values are hardcoded and should not be treated as configurable yet:
-  Neo4j host/credentials in `ChatService`, document paths in `KBService`,
-  embedding dimensions in a few places, and the `uuid` column type in
-  `PgVectorStoreDriverImpl`.
+  Neo4j host/credentials in `ChatService`, embedding dimensions in a few
+  places, and the `uuid` column type in `PgVectorStoreDriverImpl`.
 - Schema initialization is intentionally disabled on vector stores
   (`initializeSchema(false)`); DDL lives in the driver implementations.
 - SQL in the pgvector driver is string-concatenated with naive quote
