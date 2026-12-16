@@ -8,6 +8,7 @@ package io.labber.kbadm.impl.neo4j;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.neo4j.driver.AuthTokens;
 import org.neo4j.driver.Driver;
@@ -41,11 +42,54 @@ import io.labber.kbadm.store.StoreDriverBuilder;
 public class Neo4jStoreDriverBuilder extends StoreDriverBuilder {
 
 	/**
+	 * Cache of the drivers built per knowledge base. Every built driver
+	 * holds a Neo4j driver connection, so drivers must be reused instead
+	 * of being rebuilt on each request. The config is loaded from the
+	 * classpath and is static for the lifetime of the application.
+	 */
+	private final ConcurrentHashMap<String, Neo4jStoreDriverImpl> drivers = new ConcurrentHashMap<>();
+
+	/**
 	 * 
 	 * @param kb
 	 * @param config
 	 */
 	public Neo4jStoreDriverImpl getDriver(
+		String kb, 
+		Config config
+	) throws KBException {
+
+		// Cache per knowledge base to avoid leaking a Neo4j connection
+		// per request.
+		try {
+			return this.drivers.computeIfAbsent(
+				kb, 
+				name -> {
+					try {
+						return this.getDriverUncached(name, config);
+					} catch( KBException e ) {
+						throw new IllegalStateException(e);
+					}
+				}
+			);
+		} catch( IllegalStateException e ) {
+			if( e.getCause() instanceof KBException ) {
+				throw (KBException)e.getCause();
+			}
+			throw e;
+		}
+
+	}
+
+	/**
+	 * Builds a fresh driver without consulting the cache.
+	 * 
+	 * @param kb
+	 * @param config
+	 * @return
+	 * @throws KBException
+	 */
+	private Neo4jStoreDriverImpl getDriverUncached(
 		String kb, 
 		Config config
 	) throws KBException {
