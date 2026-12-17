@@ -14,7 +14,9 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -827,7 +829,47 @@ public class PgVectorStoreDriverImpl extends Driver {
 	}
 
 	/**
-	 * 
+	 * The tags registered in this store's tag table, each with the
+	 * number of documents linked to it, keyed by tag name. Every
+	 * registered tag is counted, including the ones no document
+	 * carries any more. Uses a prepared statement.
+	 *
+	 * @return tag name to document count
+	 * @throws KBException
+	 */
+	public Map<String, Long> tagCounts(
+	) throws KBException {
+
+		String SQL_SELECT = "SELECT t.name, COUNT(dt.document_id) AS documents FROM " +
+			this.getTagTableName() + " t LEFT JOIN " +
+			this.getDocumentTagTableName() + " dt ON dt.tag = t.name " +
+			"GROUP BY t.name ORDER BY t.name";
+
+		try {
+
+			Map<String, Long> counts = new LinkedHashMap<String, Long>();
+
+			this.jdbcTemplate.query(
+				SQL_SELECT,
+				(rs, rowNum) -> {
+					counts.put(
+						rs.getString("name"),
+						rs.getLong("documents")
+					);
+					return null;
+				}
+			);
+
+			return counts;
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
+	/**
+	 *
 	 * @param document
 	 * @return
 	 * @throws KBException
@@ -953,10 +995,12 @@ public class PgVectorStoreDriverImpl extends Driver {
 	/**
 	 * Update an already registered document row in place: the
 	 * validator verdict and the import metadata, with the
-	 * created/modified/timestamp timestamps, the content hash, and
-	 * the tags bound only when the document carries them, so null
-	 * values leave the stored values alone. Uses a prepared
-	 * statement with bound parameters.
+	 * created/modified/timestamp timestamps and the content hash
+	 * bound only when the document carries them, so null values
+	 * leave the stored values alone. The tags follow the same rule,
+	 * but an empty (non-null) tag list clears the stored tags
+	 * instead of leaving them alone. Uses a prepared statement
+	 * with bound parameters.
 	 *
 	 * @param document the document row to update
 	 * @throws KBException
@@ -984,8 +1028,10 @@ public class PgVectorStoreDriverImpl extends Driver {
 
 			String sha256 = (document.getSha256() != null) ? document.getSha256().trim().toLowerCase() : null;
 
+			// A null tag list leaves the stored tags alone; an empty
+			// one binds the empty string, which clears the column.
 			String tags = null;
-			if( (document.getTags() != null) && !document.getTags().isEmpty() ) {
+			if( document.getTags() != null ) {
 				tags = String.join(",", document.getTags());
 			}
 
@@ -1150,6 +1196,49 @@ public class PgVectorStoreDriverImpl extends Driver {
 			this.jdbcTemplate.update(
 				SQL_DELETE, 
 				document
+			);
+
+		} catch( Exception e ) {
+			throw new KBException(e);
+		}
+
+	}
+
+	/**
+	 * Delete the vector chunk rows with the given ids. The
+	 * copy-on-write reconcile path embeds the fresh chunks before
+	 * dropping the superseded ones, and the fresh rows carry the
+	 * same source name, so the stale rows have to be named by id.
+	 * Uses a prepared statement with one bound parameter per id.
+	 *
+	 * @param ids the vector row ids
+	 * @throws KBException
+	 */
+	public void deleteChunks(
+		Collection<String> ids
+	) throws KBException {
+
+		if( (ids == null) || (ids.isEmpty()) ) {
+			return;
+		}
+
+		List<Object> params = new ArrayList<Object>();
+		StringBuilder SQL_DELETE = new StringBuilder(
+			"DELETE FROM " + this.getFullyQualifiedTableName() + " WHERE id IN ("
+		);
+
+		for( String id : ids ) {
+			SQL_DELETE.append( params.isEmpty() ? "?" : ", ?" );
+			params.add(UUID.fromString(id));
+		}
+
+		SQL_DELETE.append(");");
+
+		try {
+
+			this.jdbcTemplate.update(
+				SQL_DELETE.toString(), 
+				params.toArray()
 			);
 
 		} catch( Exception e ) {

@@ -20,6 +20,9 @@ import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.core.io.FileSystemResource;
 
 import io.labber.kbadm.KBException;
+import io.labber.kbadm.config.EndpointConfig;
+import io.labber.kbadm.config.KnowledgebaseConfig;
+import io.labber.kbadm.config.TextsplitterConfig;
 import io.labber.kbadm.driver.IDriver;
 import io.labber.kbadm.model.Chunk;
 import io.labber.kbadm.model.Document;
@@ -92,6 +95,188 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		this.minChunkLengthToEmbed = minChunkLengthToEmbed;
 		this.maxNumChunks = maxNumChunks;
 		this.keepSeparator = keepSeparator;
+	}
+
+	/**
+	 * The share of the embedding model's input context a chunk may
+	 * take, in percent. The text splitter counts tokens with an
+	 * approximate tokenizer that undercounts dense (numeric, table)
+	 * text by up to about 1.5x against the embedding model's own
+	 * tokenizer, so a chunk at the declared context size would be
+	 * rejected; this margin keeps even the densest chunks under the
+	 * model's limit.
+	 */
+	public static final int EMBEDDING_CONTEXT_SAFETY_PERCENT = 60;
+
+	/**
+	 * Build a synchronizer for a knowledge base from its named
+	 * textsplitter configuration, with the knowledge base's own
+	 * config block overriding the splitter values key for key. A
+	 * KB can thus size its chunks to its embedding model - the
+	 * mxbai embedding models stop at 512 tokens - without having
+	 * to name a splitter of its own.
+	 *
+	 * <p>The chunk size is additionally clamped to the embedding
+	 * model's accepted input size when the configuration declares
+	 * one ({@code embeddingContextSize}, read from the knowledge
+	 * base's config first and its endpoint's second): the splitter's
+	 * token count is only an approximation of the model's, so the
+	 * configured size alone cannot be trusted to stay under the
+	 * model's context. The clamped size takes
+	 * {@value #EMBEDDING_CONTEXT_SAFETY_PERCENT}% of the declared
+	 * context; a configured size already at or below that wins.
+	 *
+	 * @param store
+	 * @param driver
+	 * @param knowledgebase the knowledge base's config, may be null
+	 * @param endpoint the knowledge base's endpoint config, may be
+	 * null; its {@code embeddingContextSize} backs the clamp when
+	 * the knowledge base does not declare one
+	 * @param textsplitter the named textsplitter config, may be null
+	 * @return
+	 */
+	public static DocumentSynchronizer forKnowledgebase(
+		IStore store,
+		IDriver driver,
+		KnowledgebaseConfig knowledgebase,
+		EndpointConfig endpoint,
+		TextsplitterConfig textsplitter
+	) {
+
+		int chunkSize = intValue(knowledgebase, textsplitter, "defaultChunkSize", 0);
+		int contextSize = embeddingContextSize(knowledgebase, endpoint);
+
+		// Clamp the chunk size to what the embedding model accepts,
+		// keeping the safety margin for the tokenizer approximation;
+		// a configured size already within the clamped size wins.
+		if( (contextSize > 0) &&
+			((chunkSize <= 0) ||
+				(chunkSize * 100 > contextSize * EMBEDDING_CONTEXT_SAFETY_PERCENT)) ) {
+			chunkSize = contextSize * EMBEDDING_CONTEXT_SAFETY_PERCENT / 100;
+			System.out.println(
+				" Clamped chunk size to " + chunkSize + " tokens for embedding context "
+					+ contextSize + " (" + EMBEDDING_CONTEXT_SAFETY_PERCENT + "%)"
+			);
+		}
+
+		return new DocumentSynchronizer(
+			store,
+			driver,
+			chunkSize,
+			intValue(knowledgebase, textsplitter, "minimumChunkSize", 0),
+			intValue(knowledgebase, textsplitter, "minimumChunkLenght", 0),
+			intValue(knowledgebase, textsplitter, "maximumNumberChunks", 0),
+			booleanValue(knowledgebase, textsplitter, "keepSeparator", true)
+		);
+
+	}
+
+	/**
+	 * The input size the knowledge base's embedding model accepts,
+	 * in tokens: the knowledge base's own config wins over its
+	 * endpoint's {@code embeddingContextSize}; zero when neither
+	 * declares one, which leaves the chunk size unclamped.
+	 *
+	 * @param knowledgebase
+	 * @param endpoint
+	 * @return
+	 */
+	protected static int embeddingContextSize(
+		KnowledgebaseConfig knowledgebase,
+		EndpointConfig endpoint
+	) {
+
+		Object value = (knowledgebase != null)
+			&& (knowledgebase.getConfig() != null)
+				? knowledgebase.getConfig().get("embeddingContextSize")
+				: null;
+
+		if( value == null ) {
+			value = (endpoint != null)
+				&& (endpoint.getConfig() != null)
+					? endpoint.getConfig().get("embeddingContextSize")
+					: null;
+		}
+
+		if( value != null ) {
+			try {
+				return Integer.parseInt(value.toString());
+			} catch( NumberFormatException e ) {
+				// Fall through to "not declared".
+			}
+		}
+
+		return 0;
+
+	}
+
+	/**
+	 * Read an integer splitter value: the knowledge base's own
+	 * config wins over the named textsplitter's, which wins over
+	 * the fallback.
+	 *
+	 * @param knowledgebase
+	 * @param textsplitter
+	 * @param key
+	 * @param fallback
+	 * @return
+	 */
+	private static int intValue(
+		KnowledgebaseConfig knowledgebase,
+		TextsplitterConfig textsplitter,
+		String key,
+		int fallback
+	) {
+
+		Object value = (knowledgebase != null)
+			&& (knowledgebase.getConfig() != null)
+				? knowledgebase.getConfig().get(key)
+				: null;
+
+		if( value != null ) {
+			try {
+				return Integer.parseInt(value.toString());
+			} catch( NumberFormatException e ) {
+				// Fall through to the textsplitter value.
+			}
+		}
+
+		return (textsplitter != null)
+			? textsplitter.getIntValue(key, fallback)
+			: fallback;
+
+	}
+
+	/**
+	 * Read a boolean splitter value with the knowledge base's own
+	 * config winning over the named textsplitter's.
+	 *
+	 * @param knowledgebase
+	 * @param textsplitter
+	 * @param key
+	 * @param fallback
+	 * @return
+	 */
+	private static boolean booleanValue(
+		KnowledgebaseConfig knowledgebase,
+		TextsplitterConfig textsplitter,
+		String key,
+		boolean fallback
+	) {
+
+		Object value = (knowledgebase != null)
+			&& (knowledgebase.getConfig() != null)
+				? knowledgebase.getConfig().get(key)
+				: null;
+
+		if( value != null ) {
+			return Boolean.parseBoolean(value.toString());
+		}
+
+		return (textsplitter != null)
+			? textsplitter.getBooleanValue(key, fallback)
+			: fallback;
+
 	}
 
 	/**
@@ -519,8 +704,10 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	 * whose chunks are intact but whose links are broken is repaired
 	 * by dropping the document row and its links, which the
 	 * registration step rebuilds from the stored chunks; a stale or
-	 * broken chunk set is dropped entirely and re-ingested from the
-	 * fresh content.
+	 * broken chunk set is replaced copy-on-write — the fresh content
+	 * is embedded first, and the superseded chunks, links and
+	 * document row are dropped only once the new rows are stored,
+	 * so a failed embedding cannot destroy the document.
 	 *
 	 * Exactly one of text and file must carry the fresh content: the
 	 * file is extracted with Tika when text is null.
@@ -610,18 +797,35 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		}
 
 		// The content changed or the chunks themselves are broken:
-		// drop everything stored for this document and re-ingest the
-		// fresh content. The chunk links go first: document_chunk
-		// references both document_store and vector_store.
-		driver.deleteDocumentChunks(document);
-		driver.deleteChunks(name);
-		driver.deleteDocument(document);
+		// re-ingest the fresh content copy-on-write. The new chunks
+		// are embedded and stamped first, under the same source
+		// name, and only once they are safely stored does the
+		// superseded state go — so an embedding failure (an
+		// oversized chunk, a downed endpoint) leaves the document
+		// intact instead of destroying it. The stale rows are
+		// named by their ids, not by the source name, because the
+		// fresh rows carry that name too.
+		List<String> staleChunkIds = new ArrayList<String>();
+		if( chunks != null ) {
+			for( Chunk chunk : chunks ) {
+				if( (chunk != null) && (chunk.getId() != null) ) {
+					staleChunkIds.add(chunk.getId());
+				}
+			}
+		}
 
 		if( file != null ) {
 			this.ingestDocument(file, context);
 		} else {
 			this.ingestText(name, text, context);
 		}
+
+		// The fresh rows are stored; drop the superseded ones. The
+		// chunk links go first: document_chunk references both
+		// document_store and vector_store.
+		driver.deleteDocumentChunks(document);
+		driver.deleteChunks(staleChunkIds);
+		driver.deleteDocument(document);
 
 	}
 

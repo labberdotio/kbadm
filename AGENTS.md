@@ -65,7 +65,11 @@ cd ../kbadmapp && mvn spring-boot:run
 `endpoints` (llama.cpp/OpenAI-compatible URL/models; the `ollama` type is
 also supported), `datasources` (JDBC), `textsplitters`,
 `vectorstores` (schema/table, index type, distance type, dimensions), and
-`knowledgebases` binding endpoint + vectorstore + splitter under a KB name.
+`knowledgebases` binding endpoint + vectorstore + splitter under a KB name; a
+KB's own `config` block overrides its textsplitter's values key for key
+(`DocumentSynchronizer.forKnowledgebase`), so a KB can size its chunks to its
+embedding model (the mxbai embedding models stop at 512 tokens) without naming
+a splitter of its own.
 Controllers take the KB name as a path variable; `ConfigLoader` loads the
 file and a backend-specific `*ConfigLoader` constructs everything per request.
 Spring AI / datasource defaults also live in `application.properties`.
@@ -122,9 +126,12 @@ per image, then `synchronizeText`). Re-uploads of a registered document are
 reconciled (`DocumentSynchronizer.reconcileDocument()`): the validator and
 `DocumentRepairer` judge the stored state and the fresh content is compared
 with the stored chunks — identical data is left alone, broken links are
-repaired by re-registration, and changed or broken chunk sets are dropped and
-re-ingested (via the driver `deleteDocument`/`deleteDocumentChunks`/
-`deleteChunks`). Chat history works the same way: every chat has a UUID
+repaired by re-registration, and changed or broken chunk sets are replaced
+copy-on-write: the fresh chunks are embedded first and the superseded
+rows/links/document go afterwards, so a failed embedding cannot destroy
+the document (the stale chunks are named by id via the driver
+`deleteChunks(Collection<String> ids)`, because the fresh rows carry
+the same `source`). Chat history works the same way: every chat has a UUID
 (reported to the client as the stream's first `chat-id` event; send it back
 as `"chatId"` to resume), and the full exchange — prompt, answer, and
 reasoning — is stored per message in the `chat_message` table via

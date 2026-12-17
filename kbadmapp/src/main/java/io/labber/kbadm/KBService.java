@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +47,11 @@ public class KBService {
 
 	@Autowired
 	protected ConfigLoader configLoader;
+
+	// Serializes whole model objects (like a Document) for the
+	// endpoints that hand them out as JSON.
+	protected static final ObjectMapper DOCUMENT_MAPPER =
+		new ObjectMapper();
 
 	public Answer findRefs(
 		String kb, 
@@ -163,14 +170,12 @@ public class KBService {
 			config
 		);
 
-		DocumentSynchronizer synchronizer = new DocumentSynchronizer(
+		DocumentSynchronizer synchronizer = DocumentSynchronizer.forKnowledgebase(
 			driver.getStore(), 
 			driver, 
-			textsplitter.getIntValue("defaultChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkLenght", 0), 
-			textsplitter.getIntValue("maximumNumberChunks", 0), 
-			textsplitter.getBooleanValue("keepSeparator", true)
+			knowledgebase, 
+			config.getEndpointConfig(kb, knowledgebase), 
+			textsplitter
 		);
 
 		List<io.labber.kbadm.model.Document> documents = new ArrayList<io.labber.kbadm.model.Document>();
@@ -235,14 +240,12 @@ public class KBService {
 			config
 		);
 
-		DocumentSynchronizer synchronizer = new DocumentSynchronizer(
+		DocumentSynchronizer synchronizer = DocumentSynchronizer.forKnowledgebase(
 			driver.getStore(), 
 			driver, 
-			textsplitter.getIntValue("defaultChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkLenght", 0), 
-			textsplitter.getIntValue("maximumNumberChunks", 0), 
-			textsplitter.getBooleanValue("keepSeparator", true)
+			knowledgebase, 
+			config.getEndpointConfig(kb, knowledgebase), 
+			textsplitter
 		);
 
 		// Decide the action before the lifecycle runs: the same
@@ -341,6 +344,50 @@ public class KBService {
 	}
 
 	/**
+	 * List every tag that holds documents across the configured
+	 * knowledge bases, each naming the knowledge base whose store
+	 * carries it and the number of documents linked to it. Tags no
+	 * document carries any more are left out. The desktop turns
+	 * these into tag folders opening a tag-filtered Files view.
+	 *
+	 * @return one row per (knowledge base, tag) pair
+	 * @throws Exception
+	 */
+	public List<Map<String, Object>> listTags(
+	) throws Exception {
+
+		Config config = configLoader.loadConfig();
+
+		List<Map<String, Object>> tags = new ArrayList<Map<String, Object>>();
+
+		for( KnowledgebaseConfig knowledgebase : config.getKnowledgebases() ) {
+			if( (knowledgebase == null) || (knowledgebase.getName() == null) ) {
+				continue;
+			}
+			IDriver driver = storeDriverBuilder.getDriver(
+				knowledgebase.getName(), 
+				config
+			);
+			for( Map.Entry<String, Long> entry : driver.tagCounts().entrySet() ) {
+				// Tags no document carries any more would open an
+				// empty Files view; the desktop only wants the
+				// tags that still hold documents.
+				if( entry.getValue() == null || entry.getValue() == 0 ) {
+					continue;
+				}
+				Map<String, Object> row = new LinkedHashMap<String, Object>();
+				row.put("tag", entry.getKey());
+				row.put("kb", knowledgebase.getName());
+				row.put("documents", entry.getValue());
+				tags.add(row);
+			}
+		}
+
+		return tags;
+
+	}
+
+	/**
 	 * Delete a registered document from a knowledge base: the
 	 * document chunk link rows, the vector chunk rows stamped with
 	 * the document's source name, and finally the document row.
@@ -368,6 +415,40 @@ public class KBService {
 		driver.deleteDocumentChunks(document);
 		driver.deleteChunks(document.getName());
 		driver.deleteDocument(document);
+
+	}
+
+	/**
+	 * Replace the tags of a registered document: the document row's
+	 * denormalized tag column and the store's normalized tag
+	 * tables are both rewritten with the new set, so the change
+	 * shows up in the document listing and the tag links alike.
+	 *
+	 * @param kb the knowledge base name
+	 * @param id the document UUID
+	 * @param tags the document's new tags; an empty list clears them
+	 * @return the updated document
+	 * @throws Exception
+	 */
+	public io.labber.kbadm.model.Document setDocumentTags(
+		String kb, 
+		String id, 
+		List<String> tags
+	) throws Exception {
+
+		io.labber.kbadm.model.Document document = this.findDocument(kb, id);
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			configLoader.loadConfig()
+		);
+
+		document.setTags(tags);
+
+		driver.updateDocument(document);
+		driver.saveTags(document, tags);
+
+		return document;
 
 	}
 
@@ -400,14 +481,12 @@ public class KBService {
 			config
 		);
 
-		return new DocumentSynchronizer(
+		return DocumentSynchronizer.forKnowledgebase(
 			driver.getStore(), 
 			driver, 
-			textsplitter.getIntValue("defaultChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkLenght", 0), 
-			textsplitter.getIntValue("maximumNumberChunks", 0), 
-			textsplitter.getBooleanValue("keepSeparator", true)
+			knowledgebase, 
+			config.getEndpointConfig(kb, knowledgebase), 
+			textsplitter
 		);
 
 	}
@@ -463,17 +542,18 @@ public class KBService {
 	}
 
 	/**
-	 * Get the text of a registered document: read its chunks from
-	 * the vector store, order them by their chunk_index metadata and
-	 * concatenate their content. Returned together with the
-	 * document row's verdict so the editing UI can show it.
+	 * Get one registered document in full: the document row with
+	 * all of its fields (verdict, tags, timestamps, content hash)
+	 * plus its text - its chunks read from the vector store,
+	 * ordered by their chunk_index metadata and concatenated. The
+	 * editing UIs open a document through this one call.
 	 *
 	 * @param kb the knowledge base name
 	 * @param id the document UUID
-	 * @return the document's id, name, status, chunk count and text
+	 * @return the whole document, its text under "text"
 	 * @throws Exception
 	 */
-	public Map<String, Object> getDocumentText(
+	public Map<String, Object> getDocument(
 		String kb, 
 		String id
 	) throws Exception {
@@ -506,15 +586,82 @@ public class KBService {
 			text.append(chunk.getContent());
 		}
 
-		Map<String, Object> result = new LinkedHashMap<String, Object>();
-		result.put("id", document.getId());
-		result.put("name", document.getName());
-		result.put("status", document.getStatus());
-		result.put("reason", document.getReason());
-		result.put("chunks", chunks.size());
+		// Hand out the document model as it is - id, name,
+		// description, verdict, tags, timestamps, hash - with the
+		// reconstructed text alongside.
+		Map<String, Object> result = DOCUMENT_MAPPER.convertValue(
+			document, 
+			new TypeReference<LinkedHashMap<String, Object>>() {}
+		);
 		result.put("text", text.toString());
 
 		return result;
+
+	}
+
+	/**
+	 * Create a document in a knowledge base from text that was
+	 * never a file: ingest it through the document lifecycle
+	 * (split, embed, link, validate) like synchronizeText does,
+	 * then stamp the row with the caller's description and tags -
+	 * the provenance derived content carries back to its source,
+	 * and the tags marking it as derived. Returns the validated
+	 * document.
+	 *
+	 * @param kb the knowledge base name
+	 * @param name the document name, which doubles as the source
+	 * @param description the document description, possibly null
+	 * for the lifecycle's default
+	 * @param text the document text
+	 * @param tags the document's tags, possibly null
+	 * @return the created document with its validator verdict
+	 * @throws Exception
+	 */
+	public io.labber.kbadm.model.Document createDocument(
+		String kb, 
+		String name, 
+		String description, 
+		String text, 
+		List<String> tags
+	) throws Exception {
+
+		if( (name == null) || name.trim().isEmpty() ) {
+			throw new IllegalArgumentException("No document name given.");
+		}
+		if( text == null ) {
+			throw new IllegalArgumentException("No document text given.");
+		}
+
+		IDriver driver = storeDriverBuilder.getDriver(
+			kb, 
+			configLoader.loadConfig()
+		);
+
+		io.labber.kbadm.model.Document document = this.synchronizer(
+			kb, 
+			configLoader.loadConfig()
+		).synchronizeText(
+			name, 
+			text
+		);
+
+		// Stamp the provenance description and the tags onto the
+		// registered row: updateDocument rewrites the description
+		// unconditionally and saveTags rewrites the normalized tag
+		// tables.
+		if( (description != null) && !description.trim().isEmpty() ) {
+			document.setDescription(description);
+		}
+		if( tags != null ) {
+			document.setTags(tags);
+			driver.updateDocument(document);
+			driver.saveTags(document, tags);
+		} else if( description != null ) {
+			document.setTags(null);
+			driver.updateDocument(document);
+		}
+
+		return document;
 
 	}
 

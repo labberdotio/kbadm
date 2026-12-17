@@ -7,13 +7,16 @@
 package io.labber.kbadm.chat;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
-import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
+
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -57,6 +60,14 @@ public class ChatService {
 	// knowledge bases.
 	public static final int KB_SEARCH_TOP_K = 8;
 
+	// The RAG advisor joins each matched chunk with one chunk on
+	// each side, so a table split across chunks reaches the model
+	// whole; the context holds at most this many chunks. Both can
+	// be overridden per knowledge base (neighborExpansion,
+	// neighborBudget); see NeighborRagAdvisor.
+	public static final int KB_NEIGHBOR_RADIUS_DEFAULT = 1;
+	public static final int KB_NEIGHBOR_BUDGET_DEFAULT = KB_SEARCH_TOP_K * 3;
+
 	// Some embedding models were trained to expect a retrieval
 	// instruction prefixed to queries; searching without it ranks
 	// worse for those models. Map from the configured embedding
@@ -69,7 +80,7 @@ public class ChatService {
 	protected ChatClient chatClient = null;
 	protected VectorStore vectorStore = null;
 
-	protected QuestionAnswerAdvisor vectorStoreAdvisor = null;
+	protected NeighborRagAdvisor vectorStoreAdvisor = null;
 	protected MessageChatMemoryAdvisor chatMemoryAdvisor = null;
 	protected JdbcChatMemoryRepository chatMemoryRepository = null;
 
@@ -166,22 +177,23 @@ public class ChatService {
 	 * 
 	 * @return
 	 */
-	public QuestionAnswerAdvisor vectorStoreAdvisor() {
+	public NeighborRagAdvisor vectorStoreAdvisor() {
 
 		if( this.vectorStoreAdvisor != null ) {
 			return this.vectorStoreAdvisor;
 		}
 
-		QuestionAnswerAdvisor vectorStoreAdvisor = QuestionAnswerAdvisor.builder(
+		VectorStore vectorStore = this.vectorStore();
+
+		NeighborRagAdvisor vectorStoreAdvisor = new NeighborRagAdvisor(
 			new UnwrappingVectorStore(
-				this.vectorStore(), this.queryPrefixFor(this.kb)
-			)
-		)
-		.searchRequest(
-			SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
-		)
-		.order(KB_ADVISOR_ORDER)
-		.build();
+				vectorStore, this.queryPrefixFor(this.kb)
+			),
+			vectorStore,
+			KB_SEARCH_TOP_K,
+			this.neighborRadiusFor(this.kb),
+			this.neighborBudgetFor(this.kb)
+		).withOrder(KB_ADVISOR_ORDER);
 
 		this.vectorStoreAdvisor = vectorStoreAdvisor;
 
@@ -328,6 +340,14 @@ public class ChatService {
 		protected StringBuilder reasoningAll = new StringBuilder();
 		protected StringBuilder textAll = new StringBuilder();
 
+		// The document chunks the retrieval matched for this request,
+		// recorded by the RecordingVectorStore as the RAG advisor
+		// searches; emitted to the client as the sources event and
+		// stored alongside the answer. Synchronized because the
+		// advisor's search may run on another thread than the one
+		// reading the list when the stream ends.
+		protected List<ChatSource> sources = java.util.Collections.synchronizedList(new ArrayList<ChatSource>());
+
 	}
 
 	/**
@@ -426,12 +446,23 @@ public class ChatService {
 				null
 			);
 
-			repository.append(
+			String assistantId = repository.append(
 				conversationId, 
 				"assistant", 
 				state.textAll.toString(), 
 				(state.reasoningAll.length() > 0) ? state.reasoningAll.toString() : null
 			);
+
+			// The chunks the answer was grounded in become citations
+			// of the assistant message, so the chat apps can show
+			// which documents - and which parts of them - it drew on.
+			if( assistantId != null && !state.sources.isEmpty() ) {
+				repository.saveSources(
+					conversationId, 
+					assistantId, 
+					state.sources
+				);
+			}
 
 		} catch( Exception e ) {
 			System.out.println(" Failed to save chat history: " + e.getMessage());
@@ -506,7 +537,28 @@ public class ChatService {
 			return List.of();
 		}
 		state.finished = true;
-		return List.of(
+		List<ServerSentEvent<ChatTypeResponse>> events = new ArrayList<ServerSentEvent<ChatTypeResponse>>();
+		// The retrieval's matches go to the client before the stream
+		// ends, so the chat apps can show which documents - and which
+		// parts of them - the answer drew on. The event carries the
+		// citations as a JSON array in the response's content.
+		if( !state.sources.isEmpty() ) {
+			events.add(
+				ServerSentEvent.<ChatTypeResponse>builder()
+					.id("message")
+					.event("sources")
+					.data(
+						new ChatTypeResponse(
+							"message", 
+							"sources-1", 
+							"sources", 
+							sourcesJson(state.sources)
+						)
+					)
+					.build()
+			);
+		}
+		events.add(
 			ServerSentEvent.<ChatTypeResponse>builder()
 				.id("message")
 				.event("text-end")
@@ -518,7 +570,9 @@ public class ChatService {
 						null
 					)
 				)
-				.build(), 
+				.build()
+		);
+		events.add(
 			ServerSentEvent.<ChatTypeResponse>builder()
 				.id("message")
 				.event("finish")
@@ -532,7 +586,33 @@ public class ChatService {
 				)
 				.build()
 		);
+		return events;
 	}
+
+	/**
+	 * Serialize the retrieved chunks for the sources event: a JSON
+	 * array of the citations. A serialization failure yields an
+	 * empty array - the citations are a breadcrumb and never worth
+	 * breaking the stream over.
+	 *
+	 * @param sources the retrieved chunks
+	 * @return the JSON array as a string
+	 */
+	protected String sourcesJson(
+		List<ChatSource> sources
+	) {
+		try {
+			return SOURCES_MAPPER.writeValueAsString(sources);
+		} catch( Exception e ) {
+			return "[]";
+		}
+	}
+
+	// The sources event's payload mapper; a plain instance, as the
+	// citations are simple records and the stream must not depend on
+	// the application context's mapper being configured.
+	protected static final com.fasterxml.jackson.databind.ObjectMapper SOURCES_MAPPER =
+		new com.fasterxml.jackson.databind.ObjectMapper();
 
 	/**
 	 * 
@@ -741,6 +821,13 @@ public class ChatService {
 	public static final String TRANSCRIBE_PROMPT = "Transcribe all text in this image exactly as written, preserving the reading order and structure. If the image contains no text, describe it briefly.";
 
 	/**
+	 * The tag stamped onto every document saved through the scan
+	 * path, marking it as transcribed from an image rather than
+	 * extracted from a text file.
+	 */
+	public static final String SCAN_TAG = "scanned";
+
+	/**
 	 * 
 	 * @param prompt
 	 * @return
@@ -904,9 +991,32 @@ public class ChatService {
 		Media media
 	) {
 
+		return this.transcribe(this.chatClient(), media);
+
+	}
+
+	/**
+	 * Run a dedicated vision model call on the given client that
+	 * transcribes the image text faithfully; the transcription is
+	 * what gets saved into the knowledge base, not the answer to a
+	 * question.
+	 *
+	 * @param client the chat client whose model reads the image
+	 * @param media the image to transcribe
+	 * @return the transcription, null when the model call fails
+	 */
+	protected String transcribe(
+		ChatClient client,
+		Media media
+	) {
+
+		if( client == null ) {
+			return null;
+		}
+
 		try {
 
-			return this.chatClient().prompt()
+			return client.prompt()
 				.user(
 					userMessage -> {
 						userMessage.text(TRANSCRIBE_PROMPT);
@@ -920,6 +1030,167 @@ public class ChatService {
 			System.out.println(" Failed to transcribe attachment: " + e.getMessage());
 			return null;
 		}
+
+	}
+
+	/**
+	 * Scan one image into a knowledge base: the knowledge base's
+	 * vision model transcribes the image in a dedicated call, and
+	 * the transcription is synchronized through the full document
+	 * lifecycle (split, embed, validate, register). This is the
+	 * scan endpoint's core for a single image; the model reads the
+	 * image, it does not answer a question about it.
+	 *
+	 * @param kb the knowledge base to save into, null for the default
+	 * @param name the document name, which doubles as the source
+	 * @param data the image bytes
+	 * @param mimeType the image's mime type
+	 * @return the result map: name, id, status, reason, pages,
+	 * chunks and the transcription's character count
+	 * @throws Exception
+	 */
+	public Map<String, Object> scan(
+		String kb,
+		String name,
+		byte[] data,
+		String mimeType
+	) throws Exception {
+
+		return this.scanPages(
+			kb,
+			name,
+			List.of(data),
+			mimeType
+		);
+
+	}
+
+	/**
+	 * Scan a set of page images into one knowledge-base document:
+	 * the vision model transcribes each image in its own call, the
+	 * transcriptions are stitched into a single text separated by
+	 * page markers, and the result is saved once through the full
+	 * document lifecycle. Tables and figures that span pages stay
+	 * in one document, so retrieval can tie a page's values to
+	 * another's; one page failing transcription fails the whole
+	 * scan rather than saving a silently incomplete document.
+	 *
+	 * @param kb the knowledge base to save into, null for the default
+	 * @param name the document name, which doubles as the source
+	 * @param pages the page images in page order
+	 * @param mimeType the images' mime type
+	 * @return the result map: name, id, status, reason, pages,
+	 * chunks and the stitched transcription's character count
+	 * @throws Exception
+	 */
+	public Map<String, Object> scanPages(
+		String kb,
+		String name,
+		List<byte[]> pages,
+		String mimeType
+	) throws Exception {
+
+		final String targetKb = this.resolveKb(kb);
+
+		if( (pages == null) || pages.isEmpty() ) {
+			throw new IllegalArgumentException("No page images given.");
+		}
+
+		final long started = System.currentTimeMillis();
+		System.out.println(
+			" Scan start: " + targetKb + " / " + name
+				+ " (" + pages.size() + " pages)"
+		);
+
+		ChatClient client = this.chatClientFor(targetKb);
+		org.springframework.util.MimeType type =
+			org.springframework.util.MimeTypeUtils.parseMimeType(
+				StringUtils.hasText(mimeType) ? mimeType : "image/png"
+			);
+
+		StringBuilder text = new StringBuilder();
+
+		for( int i = 0; i < pages.size(); i++ ) {
+
+			byte[] data = pages.get(i);
+
+			if( (data == null) || (data.length == 0) ) {
+				throw new IllegalArgumentException(
+					"Page " + (i + 1) + " of " + pages.size()
+						+ " carries no image data."
+				);
+			}
+
+			Media media = Media.builder()
+				.mimeType(type)
+				.data(data)
+				.name(name + " p" + (i + 1))
+				.build();
+
+			final long pageStarted = System.currentTimeMillis();
+			String pageText = this.transcribe(client, media);
+
+			System.out.println(
+				" Scan transcribed page " + (i + 1) + "/" + pages.size()
+					+ " of " + name + " in "
+					+ ((System.currentTimeMillis() - pageStarted) / 1000)
+					+ "s"
+			);
+
+			if( !StringUtils.hasText(pageText) ) {
+				throw new IllegalStateException(
+					"The vision model returned no transcription for page "
+						+ (i + 1) + " of " + pages.size() + " of " + name
+				);
+			}
+
+			// The marker ties a chunk's text to its page even when
+			// a chunk straddles a page boundary.
+			if( text.length() > 0 ) {
+				text.append("\n\n");
+			}
+			text.append("[page ").append(i + 1)
+				.append(" of ").append(pages.size()).append("]\n\n")
+				.append(pageText);
+
+		}
+
+		String stitched = text.toString();
+
+		io.labber.kbadm.model.Document document = this.getSynchronizer(targetKb)
+			.synchronizeText(name, stitched);
+
+		// Stamp the scan tag so scanned documents show up in the
+		// document listing and the desktop's tag folders; the tags
+		// the document already carries (a re-scan of a previously
+		// tagged document) are kept.
+		IDriver driver = this.driverFor(targetKb);
+		List<String> tags = new ArrayList<String>(driver.getTags(document));
+		if( !tags.contains(SCAN_TAG) ) {
+			tags.add(SCAN_TAG);
+			document.setTags(tags);
+			driver.updateDocument(document);
+			driver.saveTags(document, tags);
+		}
+
+		System.out.println(
+			" Scan saved " + name + ": " + document.getStatus()
+				+ ", " + pages.size() + " pages, " + document.getChunks()
+				+ " chunks in "
+				+ ((System.currentTimeMillis() - started) / 1000) + "s"
+		);
+
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		result.put("action", "scanned");
+		result.put("name", document.getName());
+		result.put("id", document.getId());
+		result.put("status", document.getStatus());
+		result.put("reason", document.getReason());
+		result.put("pages", pages.size());
+		result.put("chunks", document.getChunks());
+		result.put("characters", stitched.length());
+
+		return result;
 
 	}
 
@@ -954,14 +1225,12 @@ public class ChatService {
 			config
 		);
 
-		return new DocumentSynchronizer(
+		return DocumentSynchronizer.forKnowledgebase(
 			driver.getStore(), 
 			driver, 
-			textsplitter.getIntValue("defaultChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkSize", 0), 
-			textsplitter.getIntValue("minimumChunkLenght", 0), 
-			textsplitter.getIntValue("maximumNumberChunks", 0), 
-			textsplitter.getBooleanValue("keepSeparator", true)
+			knowledgebase, 
+			config.getEndpointConfig(targetKb, knowledgebase), 
+			textsplitter
 		);
 
 	}
@@ -1070,7 +1339,7 @@ public class ChatService {
 
 				if( media.isEmpty() ) {
 					spec = spec.advisors(
-						this.vectorStoreAdvisorFor(targetKb), 
+						this.vectorStoreAdvisorFor(targetKb, state.sources), 
 						this.chatMemoryAdvisorFor(targetKb), 
 						new ReReadingAdvisor().withOrder(RE2_ADVISOR_ORDER), 
 						new SuggestionGeneratingAdvisor2().withOrder(SUGG_ADVISOR_ORDER), 
@@ -1078,7 +1347,7 @@ public class ChatService {
 					);
 				} else {
 					// The answer comes from the image, not the vector store,
-					// so leave out the QuestionAnswerAdvisor (its empty
+					// so leave out the RAG advisor (its empty
 					// context otherwise forces the "context is empty"
 					// refusal). The ReReading and suggestion advisors are
 					// left out too: they rewrite the user text by rebuilding
@@ -1132,6 +1401,191 @@ public class ChatService {
 				return Flux.just(chatIdEvent).concatWith(stream);
 			}
 		);
+	}
+
+	/**
+	 * The stored conversations of a knowledge base, most recent
+	 * first, for the session switcher in the chat apps. A backend
+	 * without a JDBC datasource has no stored conversations.
+	 *
+	 * @param kb the knowledge base name, possibly null
+	 * @return
+	 */
+	public List<ChatConversationSummary> conversationsFor(
+		String kb
+	) {
+		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(
+			this.resolveKb(kb)
+		);
+		if( repository == null ) {
+			return List.of();
+		}
+		return repository.conversationSummaries();
+	}
+
+	/**
+	 * The stored messages of one conversation, in write order, for
+	 * restoring a conversation in the chat apps. An invalid
+	 * conversation id and a backend without a JDBC datasource both
+	 * yield an empty list.
+	 *
+	 * @param kb the knowledge base name, possibly null
+	 * @param conversationId the chat UUID
+	 * @return
+	 */
+	public List<ChatHistoryMessage> messagesFor(
+		String kb,
+		String conversationId
+	) {
+		try {
+			UUID.fromString(conversationId);
+		} catch( IllegalArgumentException e ) {
+			return List.of();
+		}
+		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(
+			this.resolveKb(kb)
+		);
+		if( repository == null ) {
+			return List.of();
+		}
+		return repository.history(conversationId);
+	}
+
+	// The derive prompts: both contract the reply's first line as
+	// "TITLE: <short title>" followed by the derived content, so a
+	// single model call yields the draft's title and text.
+	private static final String DERIVE_TITLE_CONTRACT =
+		"Begin your reply with a single line starting with 'TITLE: '"
+		+ " giving a short descriptive document title (at most 80"
+		+ " characters), then a blank line, then the content as"
+		+ " markdown.";
+
+	private static final String SUMMARIZE_PROMPT =
+		"You distill a conversation between a user and an AI"
+		+ " assistant into a summary for a knowledge base. Write a"
+		+ " concise, faithful recap of what was discussed: the"
+		+ " questions asked, what was concluded, and any decisions"
+		+ " or insights that came out of it. Never invent facts the"
+		+ " conversation does not contain.\n\n"
+		+ DERIVE_TITLE_CONTRACT;
+
+	private static final String NOTE_PROMPT =
+		"You turn a conversation between a user and an AI assistant"
+		+ " into working notes for a knowledge base. Restructure the"
+		+ " conversation into notes: the key points, any decisions,"
+		+ " action items, and open questions. Stay faithful to the"
+		+ " conversation - never invent facts it does not contain.\n\n"
+		+ DERIVE_TITLE_CONTRACT;
+
+	private static final Pattern DERIVE_TITLE = Pattern.compile(
+		"(?im)^TITLE:\\s*(.+)$"
+	);
+
+	/**
+	 * Derive content from a stored conversation: a summary kind
+	 * condenses it into a recap, a note kind restructures it into
+	 * working notes. Nothing is stored - the derived title and text
+	 * are handed back as a draft the editing UI lets the user review
+	 * and, when they save it, store into the knowledge base as
+	 * derived content.
+	 *
+	 * @param kb the knowledge base the conversation belongs to
+	 * @param conversationId the chat UUID
+	 * @param kind "summary" or "note"
+	 * @return the draft: its title, text, kind, kb and conversation
+	 * @throws IllegalArgumentException for an empty conversation or
+	 * unknown kind
+	 * @throws IllegalStateException when the kb has no chat client
+	 */
+	public Map<String, Object> derive(
+		String kb,
+		String conversationId,
+		String kind
+	) {
+		boolean note = "note".equalsIgnoreCase(kind);
+		if( !note && !"summary".equalsIgnoreCase(kind) ) {
+			throw new IllegalArgumentException(
+				"Unknown derive kind: " + kind
+			);
+		}
+
+		List<ChatHistoryMessage> messages = this.messagesFor(
+			kb, 
+			conversationId
+		);
+		if( messages.isEmpty() ) {
+			throw new IllegalArgumentException(
+				"Conversation " + conversationId + " has no stored messages."
+			);
+		}
+
+		String targetKb = this.resolveKb(kb);
+		ChatClient chatClient = this.chatClientFor(targetKb);
+		if( chatClient == null ) {
+			throw new IllegalStateException(
+				"Knowledge base " + targetKb + " has no chat client."
+			);
+		}
+
+		// The transcript the model works from: the stored exchange
+		// in write order, the reasoning left out - the notes derive
+		// from what was said, not how.
+		StringBuilder transcript = new StringBuilder();
+		for( ChatHistoryMessage message : messages ) {
+			String content = message.content();
+			if( !StringUtils.hasText(content) ) {
+				continue;
+			}
+			if( transcript.length() > 0 ) {
+				transcript.append("\n\n");
+			}
+			transcript.append(
+				"assistant".equals(message.role()) ? "Assistant: " : "User: "
+			).append(content.trim());
+		}
+
+		String reply = chatClient.prompt()
+			.user(
+				(note ? NOTE_PROMPT : SUMMARIZE_PROMPT)
+					+ "\n\nConversation:\n\n"
+					+ transcript
+			)
+			.call()
+			.content();
+
+		if( !StringUtils.hasText(reply) ) {
+			throw new IllegalStateException(
+				"The model returned an empty derivation."
+			);
+		}
+
+		// Split the reply's "TITLE:" contract line from the content;
+		// a reply that ignored the contract keeps its first line as
+		// the fallback title.
+		String title = null;
+		String text = reply.trim();
+		Matcher matcher = DERIVE_TITLE.matcher(text);
+		if( matcher.find() ) {
+			title = matcher.group(1).trim();
+			text = text.substring(matcher.end()).trim();
+		}
+		if( !StringUtils.hasText(title) ) {
+			title = (note ? "Note — " : "Summary — ")
+				+ messages.get(0).content();
+			if( title.length() > 80 ) {
+				title = title.substring(0, 79) + "…";
+			}
+			title = title.replaceAll("\\s+", " ").trim();
+		}
+
+		Map<String, Object> draft = new LinkedHashMap<String, Object>();
+		draft.put("title", title);
+		draft.put("text", text);
+		draft.put("kind", note ? "note" : "summary");
+		draft.put("kb", targetKb);
+		draft.put("conversationId", conversationId);
+		return draft;
+
 	}
 
 	/**
@@ -1215,6 +1669,63 @@ public class ChatService {
 	}
 
 	/**
+	 * How many chunks around each matched chunk the RAG advisor
+	 * injects as surrounding context. A knowledge base's config can
+	 * override it with its "neighborExpansion" key; the default
+	 * covers chunks whose answer spans a chunk boundary, and 0
+	 * turns the expansion off.
+	 *
+	 * @param kb the knowledge base name
+	 * @return the neighbor radius
+	 */
+	protected int neighborRadiusFor(
+		String kb
+	) {
+		return intConfigFor(kb, "neighborExpansion", KB_NEIGHBOR_RADIUS_DEFAULT);
+	}
+
+	/**
+	 * The largest total number of chunks (matches and neighbors
+	 * together) the RAG context may hold. A knowledge base's config
+	 * can override it with its "neighborBudget" key.
+	 *
+	 * @param kb the knowledge base name
+	 * @return the chunk budget
+	 */
+	protected int neighborBudgetFor(
+		String kb
+	) {
+		return intConfigFor(kb, "neighborBudget", KB_NEIGHBOR_BUDGET_DEFAULT);
+	}
+
+	/**
+	 * An integer from a knowledge base's config block, or the
+	 * fallback when the key is absent, not a number, or the config
+	 * cannot be read.
+	 *
+	 * @param kb the knowledge base name
+	 * @param key the config key
+	 * @param fallback the value to use when the key does not apply
+	 * @return
+	 */
+	protected int intConfigFor(
+		String kb,
+		String key,
+		int fallback
+	) {
+		try {
+			KnowledgebaseConfig knowledgebase = configLoader
+				.loadConfig().getKnowledgebaseConfig(kb);
+			Object value = knowledgebase.getConfig().get(key);
+			return (value instanceof Number)
+				? ((Number) value).intValue()
+				: fallback;
+		} catch( Exception e ) {
+			return fallback;
+		}
+	}
+
+	/**
 	 * The RAG (vector store) advisor of a knowledge base. The
 	 * configured default keeps the cached instance; any other
 	 * knowledge base is built per request.
@@ -1222,27 +1733,148 @@ public class ChatService {
 	 * @param kb the knowledge base name
 	 * @return
 	 */
-	public QuestionAnswerAdvisor vectorStoreAdvisorFor(
+	public NeighborRagAdvisor vectorStoreAdvisorFor(
 		String kb
 	) {
 		if( this.kb.equals(kb) ) {
 			return this.vectorStoreAdvisor();
 		}
 		try {
-			return QuestionAnswerAdvisor.builder(
+			VectorStore vectorStore = this.driverFor(kb).vectorStore();
+			if( vectorStore == null ) {
+				return null;
+			}
+			return new NeighborRagAdvisor(
 				new UnwrappingVectorStore(
-					this.driverFor(kb).vectorStore(),
-					this.queryPrefixFor(kb)
-				)
-			)
-			.searchRequest(
-				SearchRequest.builder().topK(KB_SEARCH_TOP_K).build()
-			)
-			.order(KB_ADVISOR_ORDER)
-			.build();
+					vectorStore, this.queryPrefixFor(kb)
+				),
+				vectorStore,
+				KB_SEARCH_TOP_K,
+				this.neighborRadiusFor(kb),
+				this.neighborBudgetFor(kb)
+			).withOrder(KB_ADVISOR_ORDER);
 		} catch( Exception e ) {
 			return null;
 		}
+	}
+
+	/**
+	 * The RAG (vector store) advisor of a knowledge base whose
+	 * retrieval is recorded: every chunk the search matches is
+	 * added to the sink, which the request stores as the answer's
+	 * citations and emits as the sources event. Built per request -
+	 * the sink is per request, so the cached advisor cannot serve
+	 * it.
+	 *
+	 * @param kb the knowledge base name
+	 * @param sink the list the retrieved chunks are recorded into
+	 * @return
+	 */
+	public NeighborRagAdvisor vectorStoreAdvisorFor(
+		String kb,
+		List<ChatSource> sink
+	) {
+		try {
+			VectorStore vectorStore = this.kb.equals(kb)
+				? this.vectorStore()
+				: this.driverFor(kb).vectorStore();
+			if( vectorStore == null ) {
+				return null;
+			}
+			return new NeighborRagAdvisor(
+				new RecordingVectorStore(
+					vectorStore,
+					this.queryPrefixFor(kb),
+					sink
+				),
+				vectorStore,
+				KB_SEARCH_TOP_K,
+				this.neighborRadiusFor(kb),
+				this.neighborBudgetFor(kb)
+			).withOrder(KB_ADVISOR_ORDER);
+		} catch( Exception e ) {
+			return null;
+		}
+	}
+
+	/**
+	 * The document chunks the conversation's answers were grounded
+	 * in, oldest first, for showing a restored conversation's
+	 * citations. An invalid conversation id and a backend without a
+	 * JDBC datasource both yield an empty list.
+	 *
+	 * @param kb the knowledge base name, possibly null
+	 * @param conversationId the chat UUID
+	 * @return
+	 */
+	public List<ChatSource> sourcesFor(
+		String kb,
+		String conversationId
+	) {
+		try {
+			UUID.fromString(conversationId);
+		} catch( IllegalArgumentException e ) {
+			return List.of();
+		}
+		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(
+			this.resolveKb(kb)
+		);
+		if( repository == null ) {
+			return List.of();
+		}
+		return repository.sourcesFor(conversationId);
+	}
+
+	/**
+	 * The most recent conversations whose answers cited documents,
+	 * newest first: the desktop turns each into a folder icon
+	 * listing the cited documents. Every configured knowledge
+	 * base is asked through its chat memory repository; knowledge
+	 * bases sharing a datasource share their chat history table,
+	 * so a conversation is only reported once, under the first
+	 * knowledge base that surfaces it.
+	 *
+	 * @param limit how many conversations to return at most
+	 * @return
+	 */
+	public List<ChatMatch> matches(
+		int limit
+	) {
+		List<ChatMatch> all = new ArrayList<ChatMatch>();
+		try {
+			Config config = this.configLoader.loadConfig();
+			for( KnowledgebaseConfig knowledgebase : config.getKnowledgebases() ) {
+				String name = knowledgebase.getName();
+				if( name == null ) {
+					continue;
+				}
+				JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(name);
+				if( repository == null ) {
+					continue;
+				}
+				all.addAll(repository.recentMatches(name, limit));
+			}
+		} catch( Exception e ) {
+			// an unreadable config simply yields fewer folders
+		}
+		// The ISO timestamps sort lexicographically, which is
+		// chronological order.
+		all.sort((a, b) -> {
+			String left = (a.lastTs() == null) ? "" : a.lastTs();
+			String right = (b.lastTs() == null) ? "" : b.lastTs();
+			return right.compareTo(left);
+		});
+		// Knowledge bases on one datasource share the chat history
+		// table, so the same conversation surfaces once per such
+		// knowledge base; keep the first (newest-sorted) sighting.
+		List<ChatMatch> distinct = new ArrayList<ChatMatch>();
+		java.util.Set<String> seen = new java.util.HashSet<String>();
+		for( ChatMatch match : all ) {
+			if( seen.add(match.conversationId()) ) {
+				distinct.add(match);
+			}
+		}
+		return (distinct.size() <= limit) ? distinct : distinct.subList(0, limit);
 	}
 
 	/**

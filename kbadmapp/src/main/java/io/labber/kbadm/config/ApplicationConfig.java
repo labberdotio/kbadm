@@ -16,6 +16,7 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.lang.NonNull;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import io.labber.kbadm.impl.neo4j.Neo4jStoreDriverBuilder;
@@ -68,11 +69,22 @@ public class ApplicationConfig {
 			@Override
 			public void addCorsMappings(@NonNull CorsRegistry registry) {
 				// /api/** serves the admin UI (kbadmui); the /load, /ask and
-				// /refs routes are the legacy KB endpoints the UI also calls
-				registry.addMapping("/api/**").allowedOrigins("*");
-				registry.addMapping("/load/**").allowedOrigins("*");
-				registry.addMapping("/ask/**").allowedOrigins("*");
-				registry.addMapping("/refs/**").allowedOrigins("*");
+				// /refs routes are the legacy KB endpoints the UI also calls.
+				// All methods are allowed: without them the default only
+				// covers GET/HEAD/POST and the document PUT/DELETE calls
+				// from a dev-served front-end are rejected as invalid CORS.
+				registry.addMapping("/api/**").allowedOrigins("*").allowedMethods("*");
+				registry.addMapping("/load/**").allowedOrigins("*").allowedMethods("*");
+				registry.addMapping("/ask/**").allowedOrigins("*").allowedMethods("*");
+				registry.addMapping("/refs/**").allowedOrigins("*").allowedMethods("*");
+			}
+
+			@Override
+			public void addViewControllers(@NonNull ViewControllerRegistry registry) {
+				// Spring maps welcome pages to the context root only, so
+				// forward the KBOS directory URLs to the client index.
+				registry.addViewController("/kbos").setViewName("forward:/kbos/index.html");
+				registry.addViewController("/kbos/").setViewName("forward:/kbos/index.html");
 			}
 		};
 	}

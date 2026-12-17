@@ -66,16 +66,51 @@ and — as the project matures — MCP endpoints.
     suggestion generation, and logging. Image attachments go to the vision
     model; with `"saveToKb": true` in the request, every image is
     transcribed by a dedicated vision-model call and the transcription is
-    saved to the chat's KB through the full document lifecycle.
+    saved to the chat's KB through the full document lifecycle. Every chunk
+    the retrieval matches is recorded as a citation of the answer it
+    grounds: emitted as a `sources` SSE event, stored in the
+    `chat_message_source` table, readable back through
+    `GET /api/chat/conversations/{id}/sources`, and
+    `GET /api/chat/matches` lists the recent conversations that cited
+    documents.
   - `KbAdminController` — the admin API behind the KBOS desktop:
     `GET /api/kbs` (the configured knowledge bases),
     `GET /api/kbs/{kb}/documents` (registered documents with their
     validator status), `GET`/`PUT`/`DELETE /api/kbs/{kb}/documents/{id}`
-    (read the document text — reconstructed from its ordered chunks —
-    save an edit, or delete the document with its chunks and vectors).
+    (fetch the whole document — verdict, tags, timestamps and its
+    text reconstructed from its ordered chunks — save an edit, or
+    delete the document with its chunks and vectors),
+    `PUT /api/kbs/{kb}/documents/{id}/tags` (replace a document's tag
+    set, rewriting both the document row's tag column and the store's
+    normalized tag tables),
+    `GET /api/kbs/tags` (every tag that holds documents across the
+    knowledge bases, each naming its KB and its document count),
+    `POST /api/kbs/{kb}/documents` (create a document from text —
+    it travels the full lifecycle, with the body's description and
+    tags stamping the row: derived content carries its provenance
+    and its `derived` marker there).
     Saving goes through the document lifecycle: the stored chunks are
     reconciled against the new text and changed content is re-ingested,
     so a document and its vectors never drift apart.
+  - `KbManagerController` — the knowledge base manager's API:
+    `GET /api/kbmgr/status` (every configured knowledge base's store
+    health: which lifecycle tables its schema holds, the document,
+    vector and link counts, the orphaned-chunk count, the validator
+    verdict breakdown and the overall verdict),
+    `GET /api/kbmgr/options` (the endpoints, datasources and
+    textsplitters a new knowledge base can bind),
+    `POST /api/kbmgr` (create a knowledge base: its PostgreSQL schema
+    and full init schema are built and the config entries are
+    persisted to the live config file — a `kbadm-config.json` in the
+    working directory by default, which `ConfigLoader` prefers over
+    the packaged `config.json` so new knowledge bases survive
+    restarts),
+    `POST /api/kbmgr/{kb}/upgrade` (re-run the idempotent init schema
+    over the store, gaining any lifecycle table or column it has
+    fallen behind on) and
+    `POST /api/kbmgr/{kb}/repair` (rebuild broken chunk link sets
+    from the stored chunks and re-register orphaned chunk groups as
+    documents from their own metadata — no re-embedding).
 
 ## Chat history
 
@@ -87,6 +122,24 @@ the `chat_message` table on the chat KB's datasource (`JdbcChatMemoryRepository`
 so the history survives restarts and the memory advisor rebuilds the prompt
 context of a resumed chat from the database (windowed to the most recent
 messages).
+
+## Citations
+
+Every answer knows where it came from. A `RecordingVectorStore` wraps the
+retrieval of each request and records every chunk the search matches —
+its document, its position in that document, its score, and an excerpt —
+as a citation of the answer. The citations are emitted to the client as a
+`sources` SSE event (a JSON array) before the stream ends and stored
+alongside the exchange in the `chat_message_source` table, linked to the
+stored assistant message; a restored conversation reads them back through
+`GET /api/chat/conversations/{id}/sources`.
+
+The KBOS chat apps show the citations as chips under the answer — one per
+document, opening it in Notes, with a *show all* action opening a Files
+window listing exactly the cited documents — and the desktop grows a folder
+per recent conversation that cited documents (`GET /api/chat/matches`),
+labelled with the conversation's first question and opening that filtered
+Files view.
 
 ## Document lifecycle
 
@@ -171,7 +224,26 @@ Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`
 | `datasources` | JDBC connections to existing databases |
 | `textsplitters` | Chunking options (chunk size, minimums, keep separator) |
 | `vectorstores` | Where vectors live: datasource + schema/table, index type, distance type, dimensions |
-| `knowledgebases` | A named KB binding an endpoint + vectorstore + splitter |
+| `knowledgebases` | A named KB binding an endpoint + vectorstore + splitter; its `config` block overrides the splitter's values key for key (e.g. `defaultChunkSize`), so a KB can size its chunks to its embedding model without naming a splitter of its own |
+
+A KB's `config` also accepts `embeddingContextSize`: the input size in
+tokens the KB's embedding model accepts (e.g. `512` for the mxbai models,
+`8192` for `nomic-embed-text`). The ingest path clamps the chunk size to
+60% of it, because the text splitter's approximate tokenizer undercounts
+dense (numeric, table-heavy) text against the model's own tokenizer —
+without the clamp, chunks that look small enough can be rejected by the
+embedding server with a context-size error. The KB's own value wins over
+an `embeddingContextSize` declared on its endpoint; when neither is set
+the chunk size is unclamped.
+
+A KB's `config` also accepts `neighborExpansion` and `neighborBudget`,
+which tune how the chat's RAG advisor assembles its context. Each matched
+chunk is joined with `neighborExpansion` chunks on either side of it in the
+same document (default `1`, `0` disables), so tables and sections split
+across chunk boundaries reach the model whole and in reading order;
+`neighborBudget` caps the total chunks in the context (default `24`). The
+injected neighbors are labeled as surrounding context in the prompt and
+are left out of the answer's citations — only matched chunks are cited.
 
 Adding a knowledge base is then just: add a `vectorstores` entry (its own
 schema in an existing database), a `knowledgebases` entry referencing it, and

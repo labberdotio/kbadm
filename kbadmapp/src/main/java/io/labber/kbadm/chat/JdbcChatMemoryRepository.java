@@ -46,6 +46,13 @@ public class JdbcChatMemoryRepository implements org.springframework.ai.chat.mem
 	 */
 	public static final String TABLE_NAME = "chat_message";
 
+	/**
+	 * The citation table: one row per document chunk an assistant
+	 * message was grounded in, linking the message to the chunk's
+	 * document and its position in it.
+	 */
+	public static final String SOURCE_TABLE_NAME = "chat_message_source";
+
 	protected JdbcTemplate jdbcTemplate;
 
 	/**
@@ -82,11 +89,37 @@ public class JdbcChatMemoryRepository implements org.springframework.ai.chat.mem
 				"CREATE INDEX IF NOT EXISTS " + TABLE_NAME + "_conversation_id_idx ON " + TABLE_NAME + " (conversation_id, seq)"
 			);
 
+			this.jdbcTemplate.execute(SQL_CREATE_SOURCES);
+
+			this.jdbcTemplate.execute(
+				"CREATE INDEX IF NOT EXISTS " + SOURCE_TABLE_NAME + "_conversation_id_idx ON " + SOURCE_TABLE_NAME + " (conversation_id)"
+			);
+
 		} catch( Exception e ) {
 			System.out.println(" Failed to create chat history table: " + e.getMessage());
 		}
 
 	}
+
+	/**
+	 * The citation table's DDL: the document and vector identities
+	 * are kept as plain strings - the chunk metadata that carries
+	 * them is only guaranteed to hold UUIDs on the SQL backends,
+	 * and a citation is a breadcrumb, never a foreign key whose
+	 * failure should break a chat.
+	 */
+	protected static final String SQL_CREATE_SOURCES = "CREATE TABLE IF NOT EXISTS " + SOURCE_TABLE_NAME + " ("
+		+ " id UUID PRIMARY KEY,"
+		+ " message_id UUID,"
+		+ " conversation_id UUID NOT NULL,"
+		+ " vector_id VARCHAR(255),"
+		+ " document_id VARCHAR(255),"
+		+ " document_name VARCHAR(512),"
+		+ " chunk_index INT,"
+		+ " score DOUBLE PRECISION,"
+		+ " excerpt TEXT,"
+		+ " ts TIMESTAMP NOT NULL"
+		+ ")";
 
 	/**
 	 * The conversation ids that have stored messages.
@@ -171,6 +204,194 @@ public class JdbcChatMemoryRepository implements org.springframework.ai.chat.mem
 
 		return id;
 
+	}
+
+	/**
+	 * Summaries of all stored conversations, most recent first: the
+	 * conversation id, the time of its first and last message, the
+	 * message count, and a preview - the first user message - to
+	 * label the conversation in a session switcher.
+	 *
+	 * @return
+	 */
+	public List<ChatConversationSummary> conversationSummaries() {
+
+		String SQL = "SELECT c.conversation_id, c.first_ts, c.last_ts, c.message_count,"
+			+ " (SELECT m.content FROM " + TABLE_NAME + " m"
+			+ "   WHERE m.conversation_id = c.conversation_id"
+			+ "     AND lower(m.role) = 'user'"
+			+ "   ORDER BY m.seq LIMIT 1) AS preview"
+			+ " FROM (SELECT conversation_id,"
+			+ "   MIN(ts) AS first_ts, MAX(ts) AS last_ts,"
+			+ "   COUNT(*) AS message_count"
+			+ "   FROM " + TABLE_NAME
+			+ "   GROUP BY conversation_id) c"
+			+ " ORDER BY c.last_ts DESC";
+
+		return this.jdbcTemplate.query(
+			SQL,
+			(rs, rowNum) -> new ChatConversationSummary(
+				rs.getString("conversation_id"),
+				timestamp(rs, "first_ts"),
+				timestamp(rs, "last_ts"),
+				rs.getInt("message_count"),
+				rs.getString("preview")
+			)
+		);
+
+	}
+
+	/**
+	 * The stored messages of one conversation, in write order,
+	 * reasoning included - for displaying a restored conversation,
+	 * as opposed to findByConversationId which replays the prompt
+	 * context without it.
+	 *
+	 * @param conversationId the chat UUID
+	 * @return
+	 */
+	public List<ChatHistoryMessage> history(
+		String conversationId
+	) {
+		return this.jdbcTemplate.query(
+			"SELECT id, role, content, reasoning, ts FROM " + TABLE_NAME + " WHERE conversation_id = ? ORDER BY seq",
+			(rs, rowNum) -> new ChatHistoryMessage(
+				rs.getString("id"),
+				rs.getString("role"),
+				rs.getString("content"),
+				rs.getString("reasoning"),
+				timestamp(rs, "ts")
+			),
+			UUID.fromString(conversationId)
+		);
+	}
+
+	/**
+	 * Store the document chunks one assistant message was grounded
+	 * in: one row per retrieved chunk, linking the message to the
+	 * chunk's document and position in it. A failed insert is
+	 * logged and never breaks the chat - the citation is a
+	 * breadcrumb, not part of the record.
+	 *
+	 * @param conversationId the chat UUID
+	 * @param messageId the id of the stored assistant message
+	 * @param sources the chunks the retrieval matched, in rank order
+	 */
+	public void saveSources(
+		String conversationId,
+		String messageId,
+		List<ChatSource> sources
+	) {
+		for( ChatSource source : sources ) {
+			try {
+				this.jdbcTemplate.update(
+					"INSERT INTO " + SOURCE_TABLE_NAME + " (id, message_id, conversation_id, document_id, document_name, chunk_index, score, excerpt, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+					UUID.randomUUID(),
+					UUID.fromString(messageId),
+					UUID.fromString(conversationId),
+					source.documentId(),
+					source.documentName(),
+					source.chunkIndex(),
+					source.score(),
+					source.excerpt(),
+					new Timestamp(System.currentTimeMillis())
+				);
+			} catch( Exception e ) {
+				System.out.println(" Failed to save chat source: " + e.getMessage());
+			}
+		}
+	}
+
+	/**
+	 * The document chunks the conversation's answers were grounded
+	 * in, oldest first; each row names the assistant message it
+	 * belongs to, so the chat apps can attach the citations to the
+	 * answer that drew on them.
+	 *
+	 * @param conversationId the chat UUID
+	 * @return
+	 */
+	public List<ChatSource> sourcesFor(
+		String conversationId
+	) {
+		return this.jdbcTemplate.query(
+			"SELECT message_id, document_id, document_name, chunk_index, score, excerpt FROM " + SOURCE_TABLE_NAME + " WHERE conversation_id = ? ORDER BY ts",
+			(rs, rowNum) -> new ChatSource(
+				rs.getString("message_id"),
+				rs.getString("document_id"),
+				rs.getString("document_name"),
+				(rs.getObject("chunk_index") == null) ? null : rs.getInt("chunk_index"),
+				(rs.getObject("score") == null) ? null : rs.getDouble("score"),
+				rs.getString("excerpt")
+			),
+			UUID.fromString(conversationId)
+		);
+	}
+
+	/**
+	 * The most recent conversations of the knowledge base whose
+	 * answers cited documents, newest first: for the desktop's
+	 * chat-match folders. Each carries the conversation's preview
+	 * and the distinct documents its citations name.
+	 *
+	 * @param kb the knowledge base name, stamped onto every match
+	 * @param limit the most recent conversations to return
+	 * @return
+	 */
+	public List<ChatMatch> recentMatches(
+		String kb,
+		int limit
+	) {
+		List<ChatMatch> matches = new ArrayList<ChatMatch>();
+		List<java.util.Map<String, Object>> rows = this.jdbcTemplate.queryForList(
+			"SELECT s.conversation_id, MAX(s.ts) AS last_ts,"
+				+ " (SELECT m.content FROM " + TABLE_NAME + " m"
+				+ "   WHERE m.conversation_id = s.conversation_id"
+				+ "     AND lower(m.role) = 'user'"
+				+ "   ORDER BY m.seq LIMIT 1) AS preview"
+				+ " FROM " + SOURCE_TABLE_NAME + " s"
+				+ " GROUP BY s.conversation_id"
+				+ " ORDER BY last_ts DESC"
+				+ " LIMIT ?",
+			limit
+		);
+		for( java.util.Map<String, Object> row : rows ) {
+			String conversationId = String.valueOf(row.get("conversation_id"));
+			Timestamp lastTs = (Timestamp) row.get("last_ts");
+			List<ChatMatch.Doc> documents = this.jdbcTemplate.query(
+				"SELECT DISTINCT document_id, document_name FROM " + SOURCE_TABLE_NAME + " WHERE conversation_id = ? AND document_id IS NOT NULL ORDER BY document_name",
+				(rs, rowNum) -> new ChatMatch.Doc(
+					rs.getString("document_id"),
+					rs.getString("document_name")
+				),
+				UUID.fromString(conversationId)
+			);
+			matches.add(new ChatMatch(
+				kb,
+				conversationId,
+				(String) row.get("preview"),
+				(lastTs == null) ? null : lastTs.toLocalDateTime().toString(),
+				documents
+			));
+		}
+		return matches;
+	}
+
+	/**
+	 * A timestamp column as an ISO-8601 local date-time string,
+	 * null for a null column.
+	 *
+	 * @param rs the result set
+	 * @param column the column name
+	 * @return
+	 * @throws SQLException
+	 */
+	protected static String timestamp(
+		ResultSet rs,
+		String column
+	) throws SQLException {
+		Timestamp ts = rs.getTimestamp(column);
+		return (ts == null) ? null : ts.toLocalDateTime().toString();
 	}
 
 	/**
