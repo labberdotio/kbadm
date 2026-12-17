@@ -67,6 +67,15 @@ and — as the project matures — MCP endpoints.
     model; with `"saveToKb": true` in the request, every image is
     transcribed by a dedicated vision-model call and the transcription is
     saved to the chat's KB through the full document lifecycle.
+  - `KbAdminController` — the admin API behind the KBOS desktop:
+    `GET /api/kbs` (the configured knowledge bases),
+    `GET /api/kbs/{kb}/documents` (registered documents with their
+    validator status), `GET`/`PUT`/`DELETE /api/kbs/{kb}/documents/{id}`
+    (read the document text — reconstructed from its ordered chunks —
+    save an edit, or delete the document with its chunks and vectors).
+    Saving goes through the document lifecycle: the stored chunks are
+    reconciled against the new text and changed content is re-ingested,
+    so a document and its vectors never drift apart.
 
 ## Chat history
 
@@ -113,6 +122,36 @@ An upload is only complete when all three tables are filled out
 consistently; the document's status then reads `Complete`. The lifecycle
 states are `Initial`, `Incomplete`, `Inconsistent` (the repairable state,
 handled by `DocumentRepairer`), `Failed`, and `Complete`.
+
+### Tags and the import lifecycle
+
+Imports carry an `ImportContext`: the document name, the tags derived from
+its import path, the file's own created (birth) and modified timestamps,
+and the SHA-256 hex digest of its content. The document row stores the
+hash and a comma-separated tag list, and the tags are also registered in
+two normalized tables per KB schema:
+
+| Table | Purpose |
+| --- | --- |
+| `tags` | One row per distinct tag name. |
+| `document_tag` | The `(document_id, tag)` link rows. |
+
+The file's own timestamps are preserved: `created` is the file's birth
+time, `modified` its last modification time, and `timestamp` the ingest
+(or last verification) time — the validator and repairer keep whatever
+timestamps a document already carries instead of stamping "now" over
+them. Chunk metadata additionally carries the document's `tags`.
+
+`POST /import/{kb}` (multipart) is the upload path for remote sync
+scripts that post file contents: the part `file` carries the document,
+and the form fields carry `tags` (comma-separated), `created` and
+`modified` (Unix seconds), and `sha256` (computed server-side when
+absent). The server never reads the remote file system. Before ingesting,
+it deduplicates: a document whose content hash is already registered
+`Complete` is skipped, and so is one whose name and modified time match
+a `Complete` registration (the re-sort case); anything else runs the
+ingest/reconcile lifecycle. The response reports the action taken
+(`ingested`, `reconciled`, or `skipped`) with the validator verdict.
 
 `kbzero` on `pgsql02` (`pgvector_db`, `public` schema) is a live example of a
 working library: 396 documents, 88,246 chunks, and an exact 1:1
@@ -193,6 +232,12 @@ curl -N -X POST http://localhost:8080/api/chat/stream \
 curl -N -X POST http://localhost:8080/api/chat/stream \
   -H 'Content-Type: application/json' \
   -d '{"prompt": "Hello", "chatId": "<uuid-from-the-chat-id-event>"}'
+
+# Import one uploaded document with its import metadata (the sync
+# scripts post file contents; see libsync.py)
+curl -X POST http://localhost:8080/import/library \
+  -F "file=@handbook.pdf" -F "tags=Books,Computing" \
+  -F "created=1552576166" -F "modified=1730536200"
 ```
 
 `common.sh` holds environment/host/port variables used by the test scripts.

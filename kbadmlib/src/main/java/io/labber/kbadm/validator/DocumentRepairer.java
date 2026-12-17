@@ -6,7 +6,7 @@
 
 package io.labber.kbadm.validator;
 
-import java.sql.Date;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -205,7 +205,12 @@ public class DocumentRepairer implements IDocumentRepairer {
 	 */
 	public Document repair() throws KBException {
 		RepairStatus status = this.status();
-		Date date = new Date(System.currentTimeMillis());
+		// Keep the document's own created/modified timestamps when
+		// it carries them; only a document without them falls back
+		// to now.
+		Timestamp now = new Timestamp(System.currentTimeMillis());
+		Timestamp created = (this.document.getCreated() != null) ? this.document.getCreated() : now;
+		Timestamp modified = (this.document.getModified() != null) ? this.document.getModified() : now;
 		return new Document()
 			.withId(this.document.getId())
 			.withName(this.document.getName())
@@ -214,12 +219,9 @@ public class DocumentRepairer implements IDocumentRepairer {
 			.withTotal(this.chunks.size())
 			.withStatus(status.getStatus().getStatus()) // this.status().getStatus())
 			.withReason(status.getReason()) // this.status().getStatus())
-			// .withCreated(this.document.getCreated())
-			// .withModified(this.document.getModified())
-			// .withTimestamp(Date.valueOf(LocalDate.now()));
-			.withCreated(date)
-			.withModified(date)
-			.withTimestamp(date);
+			.withCreated(created)
+			.withModified(modified)
+			.withTimestamp(now);
 	}
 
 }

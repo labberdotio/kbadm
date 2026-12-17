@@ -6,6 +6,7 @@
 
 package io.labber.kbadm.driver;
 
+import java.util.ArrayList;
 import java.util.Collection;
 
 import org.springframework.ai.chat.client.ChatClient;
@@ -159,6 +160,69 @@ public interface IDriver {
 	public void deleteChunks(
 		String document
 	) throws KBException;
+
+	/**
+	 * Find one registered document by the SHA-256 hex digest of its
+	 * content, for content-level dedup, or null when no document
+	 * with that hash is registered. Backends without a document
+	 * registry do not support the lookup and return null.
+	 *
+	 * @param sha256 the content hash
+	 * @return
+	 * @throws KBException
+	 */
+	public default Document findDocumentBySha256(
+		String sha256
+	) throws KBException {
+		return null;
+	}
+
+	/**
+	 * Replace the tag links of a document: the document's tags are
+	 * registered in the store's tag table and linked to the
+	 * document, replacing any previous link set. Backends without a
+	 * document registry ignore the call.
+	 *
+	 * @param document the registered document
+	 * @param tags the document's tags
+	 * @throws KBException
+	 */
+	public default void saveTags(
+		Document document, 
+		Collection<String> tags
+	) throws KBException {
+		// Backends without a document registry have no tag tables.
+	}
+
+	/**
+	 * The tags linked to a registered document, in the store's tag
+	 * table. Backends without a document registry return an empty
+	 * collection.
+	 *
+	 * @param document the registered document
+	 * @return
+	 * @throws KBException
+	 */
+	public default Collection<String> getTags(
+		Document document
+	) throws KBException {
+		return new ArrayList<String>();
+	}
+
+	/**
+	 * Update an already registered document row in place: the
+	 * validator verdict, the import metadata (timestamps, content
+	 * hash, tags), with null values left as they are stored.
+	 * Backends without a document registry ignore the call.
+	 *
+	 * @param document the document row to update
+	 * @throws KBException
+	 */
+	public default void updateDocument(
+		Document document
+	) throws KBException {
+		// Backends without a document registry have no rows to update.
+	}
 
 	/**
 	 * 
