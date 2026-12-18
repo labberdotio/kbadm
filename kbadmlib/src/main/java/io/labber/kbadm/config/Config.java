@@ -141,6 +141,42 @@ public class Config {
 	}
 
 	/**
+	 * The knowledge base's chat endpoint: the endpoint named by the
+	 * knowledge base config's optional "chatEndpoint" key when it is
+	 * present and resolvable, otherwise the knowledge base's normal
+	 * endpoint. The chat endpoint supplies the chat model while the
+	 * normal endpoint keeps supplying the embedding model, so a
+	 * knowledge base can chat through a different backend (AWS
+	 * Bedrock) without moving its embeddings.
+	 *
+	 * @param kb
+	 * @param knowledgebase
+	 * @return
+	 */
+	public EndpointConfig getChatEndpointConfig(
+		String kb, 
+		KnowledgebaseConfig knowledgebase
+	) {
+		if( (knowledgebase != null) && 
+			(knowledgebase.getConfig() != null) ) {
+			Object chatEndpoint = knowledgebase.getConfig().get("chatEndpoint");
+			if( (chatEndpoint != null) && 
+				(!chatEndpoint.toString().isEmpty()) ) {
+				for( EndpointConfig endpoint : this.getEndpoints() ) {
+					if( (endpoint != null) && 
+						(endpoint.getName() != null) && 
+						(endpoint.getName().equalsIgnoreCase(
+							chatEndpoint.toString()
+						) ) ) {
+						return endpoint;
+					}
+				}
+			}
+		}
+		return this.getEndpointConfig(kb, knowledgebase);
+	}
+
+	/**
 	 * 
 	 * @param kb
 	 * @param knowledgebase

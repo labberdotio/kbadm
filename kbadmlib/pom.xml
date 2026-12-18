@@ -77,6 +77,14 @@
 			<artifactId>spring-ai-openai</artifactId>
 			<version>2.0.3</version>
 		</dependency>
+		<!-- Spring AI Bedrock Converse chat model (Amazon Nova on AWS
+		Bedrock via the Converse API; the chat model lives in this
+		artifact, not in spring-ai-bedrock) -->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-bedrock-converse</artifactId>
+			<version>2.0.3</version>
+		</dependency>
 		<!-- Ollama model (chat + embeddings) -->
 		<dependency>
 			<groupId>org.springframework.ai</groupId>

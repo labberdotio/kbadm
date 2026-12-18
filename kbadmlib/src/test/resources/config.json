@@ -9,6 +9,13 @@
 			"embeddingModel": "nomic-embed-text", 
 			"embeddingModels": ["nomic-embed-text"]
 		}
+	}, {
+		"name": "bedrock", 
+		"type": "bedrock", 
+		"config": {
+			"region": "us-west-1", 
+			"model": "us.amazon.nova-lite-v1:0"
+		}
 	}], 
 	"datasources": [{
 		"name": "postgres", 
