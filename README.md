@@ -275,6 +275,16 @@ cd kbadmlib && mvn install
 cd ../kbadmapp && mvn spring-boot:run
 ```
 
+### Container build
+
+`build.sh` builds and pushes the app image with podman as
+`${LOCAL_REGISTRY:-buildregistry.localdomain}/kbadm:<branch>-<sha>` plus a
+`:latest` tag. By default it runs the Maven build locally and copies the
+executable war into the runtime image (`Dockerfile`); set
+`DOCKERFILE=Dockerfile.multistage` to build both modules with Maven inside
+the container instead. The image runs on Spring Boot's default port 8080
+(override with `-e SERVER_PORT=...`) and accepts `-e JAVA_OPTS="..."`.
+
 ```sh
 # Load documents into a KB (JSON list of file paths; runs the full
 # ingest/validate/register lifecycle and returns each document's status)
