@@ -13,7 +13,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.neo4j.driver.AuthTokens;
 import org.neo4j.driver.Driver;
 import org.neo4j.driver.GraphDatabase;
+import org.springframework.ai.bedrock.converse.BedrockChatOptions;
+import org.springframework.ai.bedrock.converse.BedrockProxyChatModel;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.embedding.TokenCountBatchingStrategy;
 import org.springframework.ai.ollama.OllamaChatModel;
@@ -24,6 +27,8 @@ import org.springframework.ai.ollama.api.OllamaEmbeddingOptions;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.neo4j.Neo4jVectorStore;
 import org.springframework.ai.vectorstore.neo4j.Neo4jVectorStore.Neo4jDistanceType;
+
+import software.amazon.awssdk.regions.Region;
 
 import io.labber.kbadm.KBException;
 import io.labber.kbadm.config.Config;
@@ -96,6 +101,7 @@ public class Neo4jStoreDriverBuilder extends StoreDriverBuilder {
 
 		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
 		EndpointConfig endpoint = config.getEndpointConfig(kb, knowledgebase);
+		EndpointConfig chatEndpoint = config.getChatEndpointConfig(kb, knowledgebase);
 		VectorstoreConfig vectorstore = config.getVectorstoreConfig(kb, knowledgebase);
 		DatasourceConfig datasource = config.getDatasourceConfig(kb, vectorstore);
 		TextsplitterConfig textsplitter = config.getTextsplitterConfig(kb, knowledgebase);
@@ -103,6 +109,7 @@ public class Neo4jStoreDriverBuilder extends StoreDriverBuilder {
 		return this.getDriver(
 			kb, 
 			endpoint, 
+			chatEndpoint, 
 			datasource, 
 			textsplitter, 
 			vectorstore, 
@@ -128,9 +135,44 @@ public class Neo4jStoreDriverBuilder extends StoreDriverBuilder {
 		VectorstoreConfig vectorstore, 
 		KnowledgebaseConfig knowledgebase
 	) throws KBException {
+		return this.getDriver(
+			kb, 
+			endpoint, 
+			null, 
+			datasource, 
+			textsplitter, 
+			vectorstore, 
+			knowledgebase
+		);
+	}
+
+	/**
+	 * Builds a driver with an explicit chat endpoint: the chat model
+	 * comes from the chat endpoint while the embedding model keeps
+	 * coming from the knowledge base's normal endpoint. A null chat
+	 * endpoint falls back to the normal endpoint for both.
+	 *
+	 * @param kb
+	 * @param endpoint
+	 * @param chatEndpoint
+	 * @param datasource
+	 * @param textsplitter
+	 * @param vectorstore
+	 * @param knowledgebase
+	 */
+	public Neo4jStoreDriverImpl getDriver(
+		String kb, 
+		EndpointConfig endpoint, 
+		EndpointConfig chatEndpoint, 
+		DatasourceConfig datasource, 
+		TextsplitterConfig textsplitter, 
+		VectorstoreConfig vectorstore, 
+		KnowledgebaseConfig knowledgebase
+	) throws KBException {
 		return this.buildDriver(
 			kb, 
 			endpoint, 
+			chatEndpoint, 
 			datasource, 
 			textsplitter, 
 			vectorstore, 
@@ -150,6 +192,40 @@ public class Neo4jStoreDriverBuilder extends StoreDriverBuilder {
 	public Neo4jStoreDriverImpl buildDriver(
 		String kb, 
 		EndpointConfig endpoint, 
+		DatasourceConfig datasource, 
+		TextsplitterConfig textsplitter, 
+		VectorstoreConfig vectorstore, 
+		KnowledgebaseConfig knowledgebase
+	) throws KBException {
+		return this.buildDriver(
+			kb, 
+			endpoint, 
+			null, 
+			datasource, 
+			textsplitter, 
+			vectorstore, 
+			knowledgebase
+		);
+	}
+
+	/**
+	 * Builds a driver with an explicit chat endpoint: the chat model
+	 * comes from the chat endpoint while the embedding model keeps
+	 * coming from the knowledge base's normal endpoint. A null chat
+	 * endpoint falls back to the normal endpoint for both.
+	 *
+	 * @param kb
+	 * @param endpoint
+	 * @param chatEndpoint
+	 * @param datasource
+	 * @param textsplitter
+	 * @param vectorstore
+	 * @param knowledgebase
+	 */
+	public Neo4jStoreDriverImpl buildDriver(
+		String kb, 
+		EndpointConfig endpoint, 
+		EndpointConfig chatEndpoint, 
 		DatasourceConfig datasource, 
 		TextsplitterConfig textsplitter, 
 		VectorstoreConfig vectorstore, 
@@ -197,15 +273,49 @@ public class Neo4jStoreDriverBuilder extends StoreDriverBuilder {
 			endpoint.getConfig().get("url").toString()
 		).build();
 
-		OllamaChatModel chatModel = OllamaChatModel.builder().ollamaApi(
-			ollamaApi
-		// ).defaultOptions(
-		).options(
-			OllamaChatOptions.builder().model(
-				// endpoint.getConfig().get("model").toString()
-				knowledgebase.getConfig().get("model").toString()
-			).build()
-		).build();
+		// The chat model is built from the knowledge base's chat
+		// endpoint: a "bedrock" type endpoint builds the Spring AI
+		// Bedrock Converse chat model (Amazon Nova through the
+		// Converse API, credentials from the Spring AWS SDK default
+		// credentials chain), any other type the Ollama one. A null
+		// chat endpoint falls back to the normal endpoint. The
+		// embedding model below always comes from the normal
+		// endpoint: the vector index's dimensions are pinned to its
+		// embedding model, so the embeddings must not move with the
+		// chat model.
+		EndpointConfig chatSource = (chatEndpoint != null) ? chatEndpoint : endpoint;
+
+		ChatModel chatModel;
+
+		if( "bedrock".equalsIgnoreCase(chatSource.getType()) ) {
+
+			String region = chatSource.getConfig().get("region").toString();
+			String model = (knowledgebase.getConfig().containsKey("chatModel")) ?
+				knowledgebase.getConfig().get("chatModel").toString() :
+				chatSource.getConfig().get("model").toString();
+
+			chatModel = BedrockProxyChatModel.builder()
+				.region(
+					Region.of(region)
+				).options(
+					BedrockChatOptions.builder().model(
+						model
+					).build()
+				).build();
+
+		} else {
+
+			chatModel = OllamaChatModel.builder().ollamaApi(
+				ollamaApi
+			// ).defaultOptions(
+			).options(
+				OllamaChatOptions.builder().model(
+					// endpoint.getConfig().get("model").toString()
+					knowledgebase.getConfig().get("model").toString()
+				).build()
+			).build();
+
+		}
 
 		chatClient = ChatClient.builder(
 			chatModel

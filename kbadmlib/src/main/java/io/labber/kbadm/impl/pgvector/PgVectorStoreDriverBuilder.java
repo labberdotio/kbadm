@@ -15,6 +15,8 @@ import javax.sql.DataSource;
 
 import com.zaxxer.hikari.HikariDataSource;
 
+import org.springframework.ai.bedrock.converse.BedrockChatOptions;
+import org.springframework.ai.bedrock.converse.BedrockProxyChatModel;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.MetadataMode;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -35,6 +37,8 @@ import org.springframework.ai.vectorstore.pgvector.PgVectorStore.PgDistanceType;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore.PgIndexType;
 import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import software.amazon.awssdk.regions.Region;
 
 import io.labber.kbadm.KBException;
 import io.labber.kbadm.config.Config;
@@ -131,6 +135,7 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 
 		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
 		EndpointConfig endpoint = config.getEndpointConfig(kb, knowledgebase);
+		EndpointConfig chatEndpoint = config.getChatEndpointConfig(kb, knowledgebase);
 		VectorstoreConfig vectorstore = config.getVectorstoreConfig(kb, knowledgebase);
 		DatasourceConfig datasource = config.getDatasourceConfig(kb, vectorstore);
 		TextsplitterConfig textsplitter = config.getTextsplitterConfig(kb, knowledgebase);
@@ -138,6 +143,7 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 		return this.getDriver(
 			kb, 
 			endpoint, 
+			chatEndpoint, 
 			datasource, 
 			textsplitter, 
 			vectorstore, 
@@ -163,9 +169,44 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 		VectorstoreConfig vectorstore, 
 		KnowledgebaseConfig knowledgebase
 	) throws KBException {
+		return this.getDriver(
+			kb, 
+			endpoint, 
+			null, 
+			datasource, 
+			textsplitter, 
+			vectorstore, 
+			knowledgebase
+		);
+	}
+
+	/**
+	 * Builds a driver with an explicit chat endpoint: the chat model
+	 * comes from the chat endpoint while the embedding model keeps
+	 * coming from the knowledge base's normal endpoint. A null chat
+	 * endpoint falls back to the normal endpoint for both.
+	 *
+	 * @param kb
+	 * @param endpoint
+	 * @param chatEndpoint
+	 * @param datasource
+	 * @param textsplitter
+	 * @param vectorstore
+	 * @param knowledgebase
+	 */
+	public PgVectorStoreDriverImpl getDriver(
+		String kb, 
+		EndpointConfig endpoint, 
+		EndpointConfig chatEndpoint, 
+		DatasourceConfig datasource, 
+		TextsplitterConfig textsplitter, 
+		VectorstoreConfig vectorstore, 
+		KnowledgebaseConfig knowledgebase
+	) throws KBException {
 		return this.buildDriver(
 			kb, 
 			endpoint, 
+			chatEndpoint, 
 			datasource, 
 			textsplitter, 
 			vectorstore, 
@@ -185,6 +226,40 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 	public PgVectorStoreDriverImpl buildDriver(
 		String kb, 
 		EndpointConfig endpoint, 
+		DatasourceConfig datasource, 
+		TextsplitterConfig textsplitter, 
+		VectorstoreConfig vectorstore, 
+		KnowledgebaseConfig knowledgebase
+	) throws KBException {
+		return this.buildDriver(
+			kb, 
+			endpoint, 
+			null, 
+			datasource, 
+			textsplitter, 
+			vectorstore, 
+			knowledgebase
+		);
+	}
+
+	/**
+	 * Builds a driver with an explicit chat endpoint: the chat model
+	 * comes from the chat endpoint while the embedding model keeps
+	 * coming from the knowledge base's normal endpoint. A null chat
+	 * endpoint falls back to the normal endpoint for both.
+	 *
+	 * @param kb
+	 * @param endpoint
+	 * @param chatEndpoint
+	 * @param datasource
+	 * @param textsplitter
+	 * @param vectorstore
+	 * @param knowledgebase
+	 */
+	public PgVectorStoreDriverImpl buildDriver(
+		String kb, 
+		EndpointConfig endpoint, 
+		EndpointConfig chatEndpoint, 
 		DatasourceConfig datasource, 
 		TextsplitterConfig textsplitter, 
 		VectorstoreConfig vectorstore, 
@@ -270,33 +345,76 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 			// 	).build()
 			// ).build();
 
-			OpenAiChatModel chatModel = OpenAiChatModel.builder().options(
-				OpenAiChatOptions.builder().baseUrl(
-					endpoint.getConfig().get("url").toString()
-				).apiKey(
-					"sk-none"
-				).model(
-					// endpoint.getConfig().get("model").toString()
-					knowledgebase.getConfig().get("model").toString()
-				).timeout(
-					timeout
-				// Hybrid-thinking models (qwen3 on llama.cpp) only stream
-				// reasoning_content when chat_template_kwargs.thinking is
-				// true; extraBody is forwarded as additional request body
-				// properties by the OpenAI client.
-				).extraBody(
-					Map.of("chat_template_kwargs", Map.of("thinking", true))
-				// Keep reasoning content out of the replayed history; the
-				// llama.cpp template does not need past thinking and it
-				// bloats every follow-up request.
-				).replayReasoningContent(
-					false
-				).build()
-			).build();
+			// The chat model is built from the knowledge base's chat
+			// endpoint: a "bedrock" type endpoint builds the Spring AI
+			// Bedrock Converse chat model (Amazon Nova through the
+			// Converse API), any other type the OpenAI-compatible one.
+			// A null chat endpoint falls back to the knowledge base's
+			// normal endpoint. The embedding model below always comes
+			// from the normal endpoint: the vector store's dimensions
+			// are pinned to its embedding model, so the embeddings
+			// must not move with the chat model.
+			EndpointConfig chatSource = (chatEndpoint != null) ? chatEndpoint : endpoint;
 
-			chatClient = ChatClient.builder(
-				chatModel
-			).build();
+			if( "bedrock".equalsIgnoreCase(chatSource.getType()) ) {
+
+				// No credentials are configured: the Spring AWS SDK
+				// default credentials chain supplies them - the EC2
+				// instance role in production, AWS_PROFILE in
+				// development and test. The model id must be an
+				// inference profile id (us.-prefixed for on-demand
+				// Nova); the bare model id is rejected by Bedrock.
+				String region = chatSource.getConfig().get("region").toString();
+				String model = (knowledgebase.getConfig().containsKey("chatModel")) ?
+					knowledgebase.getConfig().get("chatModel").toString() :
+					chatSource.getConfig().get("model").toString();
+
+				BedrockProxyChatModel bedrockChatModel = BedrockProxyChatModel.builder()
+					.region(
+						Region.of(region)
+					).timeout(
+						timeout
+					).options(
+						BedrockChatOptions.builder().model(
+							model
+						).build()
+					).build();
+
+				chatClient = ChatClient.builder(
+					bedrockChatModel
+				).build();
+
+			} else {
+
+				OpenAiChatModel chatModel = OpenAiChatModel.builder().options(
+					OpenAiChatOptions.builder().baseUrl(
+						endpoint.getConfig().get("url").toString()
+					).apiKey(
+						"sk-none"
+					).model(
+						// endpoint.getConfig().get("model").toString()
+						knowledgebase.getConfig().get("model").toString()
+					).timeout(
+						timeout
+					// Hybrid-thinking models (qwen3 on llama.cpp) only stream
+					// reasoning_content when chat_template_kwargs.thinking is
+					// true; extraBody is forwarded as additional request body
+					// properties by the OpenAI client.
+					).extraBody(
+						Map.of("chat_template_kwargs", Map.of("thinking", true))
+					// Keep reasoning content out of the replayed history; the
+					// llama.cpp template does not need past thinking and it
+					// bloats every follow-up request.
+					).replayReasoningContent(
+						false
+					).build()
+				).build();
+
+				chatClient = ChatClient.builder(
+					chatModel
+				).build();
+
+			}
 
 			// embeddingModel = OllamaEmbeddingModel.builder().ollamaApi(
 			// 	ollamaApi
