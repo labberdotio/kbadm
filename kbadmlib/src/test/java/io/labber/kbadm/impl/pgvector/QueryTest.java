@@ -23,6 +23,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 import org.springframework.test.context.support.AnnotationConfigContextLoader;
 
+import io.labber.kbadm.KBException;
 import io.labber.kbadm.model.Chunk;
 import io.labber.kbadm.model.Document;
 import io.labber.kbadm.model.DocumentChunk;
@@ -98,10 +99,12 @@ public class QueryTest {
 	// }
 
 	@Test
-	public void testDocumentQuery() throws SQLException {
+	public void testDocumentQuery() throws SQLException, KBException {
 
 		PgVectorStoreDriverImpl driver = new PgVectorStoreDriverImpl(
 			this.jdbcTemplate, 
+			null, // the chat client is not used by the statement queries
+			null, // the vector store is not used by the statement queries
 			new PgVectorStoreImpl(
 				new PgVectorStoreConfigImpl(), 
 				new PgVectorStoreMetadataImpl()
@@ -121,10 +124,12 @@ public class QueryTest {
 	}
 
 	@Test
-	public void testChunkQuery() throws SQLException {
+	public void testChunkQuery() throws SQLException, KBException {
 
 		PgVectorStoreDriverImpl driver = new PgVectorStoreDriverImpl(
 			this.jdbcTemplate, 
+			null, // the chat client is not used by the statement queries
+			null, // the vector store is not used by the statement queries
 			new PgVectorStoreImpl(
 				new PgVectorStoreConfigImpl(), 
 				new PgVectorStoreMetadataImpl()
@@ -146,10 +151,12 @@ public class QueryTest {
 	}
 
 	@Test
-	public void testDocumentChunkQuery() throws SQLException {
+	public void testDocumentChunkQuery() throws SQLException, KBException {
 
 		PgVectorStoreDriverImpl driver = new PgVectorStoreDriverImpl(
 			this.jdbcTemplate, 
+			null, // the chat client is not used by the statement queries
+			null, // the vector store is not used by the statement queries
 			new PgVectorStoreImpl(
 				new PgVectorStoreConfigImpl(), 
 				new PgVectorStoreMetadataImpl()

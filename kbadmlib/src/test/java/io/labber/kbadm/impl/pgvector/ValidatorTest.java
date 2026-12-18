@@ -101,10 +101,12 @@ public class ValidatorTest {
 	// 	Configurator.setAllLevels("", Level.ALL);
 	// }
 
-	public PgVectorStoreDriverImpl getDriver() {
+	public PgVectorStoreDriverImpl getDriver() throws KBException {
 
 		PgVectorStoreDriverImpl driver = new PgVectorStoreDriverImpl(
 			this.jdbcTemplate, 
+			null, // the chat client is not used by the validator tests
+			null, // the vector store is not used by the validator tests
 			new PgVectorStoreImpl(
 				new PgVectorStoreConfigImpl(), 
 				new PgVectorStoreMetadataImpl()
