@@ -348,6 +348,34 @@ curl -X POST http://localhost:8080/import/library \
 
 `common.sh` holds environment/host/port variables used by the test scripts.
 
+## Branches and pull requests
+
+Work lands on `master` through pull requests from short-lived branches.
+
+### Branch naming
+
+Branch names start with one of four prefixes, followed by a dash-separated,
+lowercase name that says what the branch is about:
+
+| Prefix | Use | Example |
+|--------|-----|---------|
+| `feat/` | new functionality | `feat/aws-bedrock-support` |
+| `fix/` | bug fixes and test repairs | `fix/stream-reasoning-content` |
+| `chore/` | maintenance: builds, dependencies, tooling | `chore/upgrade-spring-ai` |
+| `docs/` | documentation-only changes | `docs/import-lifecycle` |
+
+### Pull requests
+
+Feature branches merge into `master` via pull requests. A PR body carries a
+one-line summary of what the change does, followed by three sections:
+
+- **Problem** — what was broken or missing, and why it matters.
+- **Changes** — what the branch does, area by area (files, classes, config).
+- **Verified** — how the change was tested: builds, test suites, live runs.
+
+PR titles are written in the imperative like commit subjects; commit messages
+follow the 50/70 rule (subject at most 50 characters, body wrapped at 70).
+
 ## Project status
 
 Actively under early development. The pgvector and Neo4j backends, the config
