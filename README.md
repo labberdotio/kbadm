@@ -220,11 +220,35 @@ Knowledge bases are declared in `kbadmapp/src/main/resources/config.json`
 
 | Section | Purpose |
 | --- | --- |
-| `endpoints` | LLM endpoints (e.g. llama.cpp OpenAI-compatible URL, chat model, embedding model) |
+| `endpoints` | LLM endpoints: `openai`-type entries point at an OpenAI-compatible server (llama.cpp URL, chat model, embedding model); `bedrock`-type entries name an AWS region and a Bedrock model id |
 | `datasources` | JDBC connections to existing databases |
 | `textsplitters` | Chunking options (chunk size, minimums, keep separator) |
 | `vectorstores` | Where vectors live: datasource + schema/table, index type, distance type, dimensions |
 | `knowledgebases` | A named KB binding an endpoint + vectorstore + splitter; its `config` block overrides the splitter's values key for key (e.g. `defaultChunkSize`), so a KB can size its chunks to its embedding model without naming a splitter of its own |
+
+A KB's `config` also accepts `chatEndpoint`: the name of an endpoint whose
+chat model serves the KB's chat while its embeddings keep coming from the
+KB's normal endpoint. A `bedrock`-type chat endpoint builds the Spring AI
+Bedrock Converse chat model (Amazon Nova via the Converse API): its config
+carries `region` and `model` (an on-demand inference profile id such as
+`us.amazon.nova-lite-v1:0` — Bedrock rejects the bare model id). A KB
+config's optional `chatModel` overrides the endpoint's model. Bedrock
+endpoints carry no credentials: the Spring AWS SDK default credentials
+chain supplies them — the EC2 instance role in production, `AWS_PROFILE`
+in development. Embeddings must not move to a Bedrock endpoint without a
+re-embedding migration: the vector store's dimensions are pinned to the
+embedding model's.
+
+```json
+{
+	"name": "bedrock",
+	"type": "bedrock",
+	"config": {
+		"region": "us-west-1",
+		"model": "us.amazon.nova-lite-v1:0"
+	}
+}
+```
 
 A KB's `config` also accepts `embeddingContextSize`: the input size in
 tokens the KB's embedding model accepts (e.g. `512` for the mxbai models,
