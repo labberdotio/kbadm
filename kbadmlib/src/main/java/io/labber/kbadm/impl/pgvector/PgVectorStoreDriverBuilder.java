@@ -243,121 +243,141 @@ public class PgVectorStoreDriverBuilder extends StoreDriverBuilder {
 		// Apply the pool cap before the pool is first used.
 		HikariDataSource hikariDataSource = (HikariDataSource)dataSource;
 		hikariDataSource.setMaximumPoolSize(maximumPoolSize);
-		jdbcTemplate =  new JdbcTemplate(dataSource);
 
-		// ollamaApi = OllamaApi.builder().baseUrl(
-		// 	endpoint.getConfig().get("url").toString()
-		// ).build();
+		// The pool is open from here on. A failed build must close
+		// it: the driver cache never holds a failed build, so every
+		// retry against a broken knowledge base would otherwise leak
+		// another pool until the database server refuses connections.
+		try {
 
-		// openAiApi = OpenAiApi.builder().baseUrl(
-		// 	endpoint.getConfig().get("url").toString()
-		// ).build();
+			jdbcTemplate =  new JdbcTemplate(dataSource);
 
-		// OllamaChatModel chatModel = OllamaChatModel.builder().ollamaApi(
-		// 	ollamaApi
-		// // ).defaultOptions(
-		// ).options(
-		// 	OllamaChatOptions.builder().model(
-		// 		// endpoint.getConfig().get("model").toString()
-		// 		knowledgebase.getConfig().get("model").toString()
-		// 	).build()
-		// ).build();
+			// ollamaApi = OllamaApi.builder().baseUrl(
+			// 	endpoint.getConfig().get("url").toString()
+			// ).build();
 
-		OpenAiChatModel chatModel = OpenAiChatModel.builder().options(
-			OpenAiChatOptions.builder().baseUrl(
-				endpoint.getConfig().get("url").toString()
-			).apiKey(
-				"sk-none"
-			).model(
-				// endpoint.getConfig().get("model").toString()
-				knowledgebase.getConfig().get("model").toString()
-			).timeout(
-				timeout
-			// Hybrid-thinking models (qwen3 on llama.cpp) only stream
-			// reasoning_content when chat_template_kwargs.thinking is
-			// true; extraBody is forwarded as additional request body
-			// properties by the OpenAI client.
-			).extraBody(
-				Map.of("chat_template_kwargs", Map.of("thinking", true))
-			// Keep reasoning content out of the replayed history; the
-			// llama.cpp template does not need past thinking and it
-			// bloats every follow-up request.
-			).replayReasoningContent(
+			// openAiApi = OpenAiApi.builder().baseUrl(
+			// 	endpoint.getConfig().get("url").toString()
+			// ).build();
+
+			// OllamaChatModel chatModel = OllamaChatModel.builder().ollamaApi(
+			// 	ollamaApi
+			// // ).defaultOptions(
+			// ).options(
+			// 	OllamaChatOptions.builder().model(
+			// 		// endpoint.getConfig().get("model").toString()
+			// 		knowledgebase.getConfig().get("model").toString()
+			// 	).build()
+			// ).build();
+
+			OpenAiChatModel chatModel = OpenAiChatModel.builder().options(
+				OpenAiChatOptions.builder().baseUrl(
+					endpoint.getConfig().get("url").toString()
+				).apiKey(
+					"sk-none"
+				).model(
+					// endpoint.getConfig().get("model").toString()
+					knowledgebase.getConfig().get("model").toString()
+				).timeout(
+					timeout
+				// Hybrid-thinking models (qwen3 on llama.cpp) only stream
+				// reasoning_content when chat_template_kwargs.thinking is
+				// true; extraBody is forwarded as additional request body
+				// properties by the OpenAI client.
+				).extraBody(
+					Map.of("chat_template_kwargs", Map.of("thinking", true))
+				// Keep reasoning content out of the replayed history; the
+				// llama.cpp template does not need past thinking and it
+				// bloats every follow-up request.
+				).replayReasoningContent(
+					false
+				).build()
+			).build();
+
+			chatClient = ChatClient.builder(
+				chatModel
+			).build();
+
+			// embeddingModel = OllamaEmbeddingModel.builder().ollamaApi(
+			// 	ollamaApi
+			// // ).defaultOptions(
+			// ).options(
+			// 	OllamaEmbeddingOptions.builder().model(
+			// 		// endpoint.getConfig().get("embeddingModel").toString()
+			// 		knowledgebase.getConfig().get("embeddingModel").toString()
+			// 	).build()
+			// ).build();
+
+			embeddingModel = OpenAiEmbeddingModel.builder().metadataMode(
+				MetadataMode.EMBED
+			).options(
+				OpenAiEmbeddingOptions.builder().baseUrl(
+					endpoint.getConfig().get("url").toString()
+				).apiKey(
+					"sk-none"
+				).model(
+					// endpoint.getConfig().get("embeddingModel").toString()
+					knowledgebase.getConfig().get("embeddingModel").toString()
+				).timeout(
+					timeout
+				).build()
+			).build();
+
+			// // createSchema(
+			// initSchema();
+
+			vectorStore = PgVectorStore.builder(
+				jdbcTemplate, 
+				embeddingModel
+			).indexType(
+				indexType
+			).distanceType(
+				distanceType
+			).dimensions(
+				dimensions
+			).schemaName(
+				schemaName
+			).vectorTableName(
+				vectorTableName
+			).initializeSchema(
 				false
-			).build()
-		).build();
+			).removeExistingVectorStoreTable(
+				false
+			).build();
 
-		chatClient = ChatClient.builder(
-			chatModel
-		).build();
+			Map<String, Object> properties = new HashMap<String, Object>();
+			properties.put("name", "");
 
-		// embeddingModel = OllamaEmbeddingModel.builder().ollamaApi(
-		// 	ollamaApi
-		// // ).defaultOptions(
-		// ).options(
-		// 	OllamaEmbeddingOptions.builder().model(
-		// 		// endpoint.getConfig().get("embeddingModel").toString()
-		// 		knowledgebase.getConfig().get("embeddingModel").toString()
-		// 	).build()
-		// ).build();
+			properties.put("dimensions", dimensions);
+			properties.put("schemaName", schemaName);
+			properties.put("vectorTableName", vectorTableName);
+			properties.put("initializeSchema", false);
+			properties.put("recreateSchema", false);
 
-		embeddingModel = OpenAiEmbeddingModel.builder().metadataMode(
-			MetadataMode.EMBED
-		).options(
-			OpenAiEmbeddingOptions.builder().baseUrl(
-				endpoint.getConfig().get("url").toString()
-			).apiKey(
-				"sk-none"
-			).model(
-				// endpoint.getConfig().get("embeddingModel").toString()
-				knowledgebase.getConfig().get("embeddingModel").toString()
-			).timeout(
-				timeout
-			).build()
-		).build();
+			driver = new PgVectorStoreDriverImpl(
+				jdbcTemplate, 
+				chatClient, 
+				vectorStore, 
+				new PgVectorStoreImpl(
+					new PgVectorStoreConfigImpl(properties), 
+					new PgVectorStoreMetadataImpl()
+				)
+			);
 
-		// // createSchema(
-		// initSchema();
+			return driver;
 
-		vectorStore = PgVectorStore.builder(
-			jdbcTemplate, 
-			embeddingModel
-		).indexType(
-			indexType
-		).distanceType(
-			distanceType
-		).dimensions(
-			dimensions
-		).schemaName(
-			schemaName
-		).vectorTableName(
-			vectorTableName
-		).initializeSchema(
-			false
-		).removeExistingVectorStoreTable(
-			false
-		).build();
-
-		Map<String, Object> properties = new HashMap<String, Object>();
-		properties.put("name", "");
-
-		properties.put("dimensions", dimensions);
-		properties.put("schemaName", schemaName);
-		properties.put("vectorTableName", vectorTableName);
-		properties.put("initializeSchema", false);
-		properties.put("recreateSchema", false);
-
-		driver = new PgVectorStoreDriverImpl(
-			jdbcTemplate, 
-			chatClient, 
-			vectorStore, 
-			new PgVectorStoreImpl(
-				new PgVectorStoreConfigImpl(properties), 
-				new PgVectorStoreMetadataImpl()
-			)
-		);
-
-		return driver;
+		} catch( Exception e ) {
+			// The pool is open: close it so a failed build never
+			// leaks its connections back onto the server.
+			hikariDataSource.close();
+			if( e instanceof KBException ) {
+				throw (KBException)e;
+			}
+			if( e instanceof RuntimeException ) {
+				throw (RuntimeException)e;
+			}
+			throw new KBException(e);
+		}
 	}
 
 }

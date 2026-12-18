@@ -11,6 +11,8 @@ import java.util.Map;
 
 import javax.sql.DataSource;
 
+import com.zaxxer.hikari.HikariDataSource;
+
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.MetadataMode;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -162,105 +164,128 @@ public class PgVectorStoreConfigLoader {
 		// this.embeddingModel = knowledgebase.getConfig().get("embeddingModel").toString();
 
 		this.dataSource = dataSourceBuilder.build();
-		this.jdbcTemplate =  new JdbcTemplate(this.dataSource);
 
-		// this.ollamaApi = OllamaApi.builder().baseUrl(
-		// 	endpoint.getConfig().get("url").toString()
-		// ).build();
+		// The pool is open from here on. A failed init must close
+		// it: nothing caches this loader, so every retry against a
+		// broken knowledge base would otherwise leak another pool
+		// until the database server refuses connections.
+		try {
 
-		// this.openAiApi = OpenAiApi.builder().baseUrl(
-		// 	endpoint.getConfig().get("url").toString()
-		// ).build();
+			this.jdbcTemplate =  new JdbcTemplate(this.dataSource);
 
-		// OllamaChatModel chatModel = OllamaChatModel.builder().ollamaApi(
-		// 	this.ollamaApi
-		// // ).defaultOptions(
-		// ).options(
-		// 	OllamaChatOptions.builder().model(
-		// 		// endpoint.getConfig().get("model").toString()
-		// 		knowledgebase.getConfig().get("model").toString()
-		// 	).build()
-		// ).build();
+			// this.ollamaApi = OllamaApi.builder().baseUrl(
+			// 	endpoint.getConfig().get("url").toString()
+			// ).build();
 
-		OpenAiChatModel chatModel = OpenAiChatModel.builder().options(
-			OpenAiChatOptions.builder().baseUrl(
-				endpoint.getConfig().get("url").toString()
-			).apiKey(
-				"sk-none"
-			).model(
-				// endpoint.getConfig().get("model").toString()
-				knowledgebase.getConfig().get("model").toString()
-			).build()
-		).build();
+			// this.openAiApi = OpenAiApi.builder().baseUrl(
+			// 	endpoint.getConfig().get("url").toString()
+			// ).build();
 
-		this.chatClient = ChatClient.builder(
-			chatModel
-		).build();
+			// OllamaChatModel chatModel = OllamaChatModel.builder().ollamaApi(
+			// 	this.ollamaApi
+			// // ).defaultOptions(
+			// ).options(
+			// 	OllamaChatOptions.builder().model(
+			// 		// endpoint.getConfig().get("model").toString()
+			// 		knowledgebase.getConfig().get("model").toString()
+			// 	).build()
+			// ).build();
 
-		// this.embeddingModel = OllamaEmbeddingModel.builder().ollamaApi(
-		// 	this.ollamaApi
-		// // ).defaultOptions(
-		// ).options(
-		// 	OllamaEmbeddingOptions.builder().model(
-		// 		// endpoint.getConfig().get("embeddingModel").toString()
-		// 		knowledgebase.getConfig().get("embeddingModel").toString()
-		// 	).build()
-		// ).build();
+			OpenAiChatModel chatModel = OpenAiChatModel.builder().options(
+				OpenAiChatOptions.builder().baseUrl(
+					endpoint.getConfig().get("url").toString()
+				).apiKey(
+					"sk-none"
+				).model(
+					// endpoint.getConfig().get("model").toString()
+					knowledgebase.getConfig().get("model").toString()
+				).build()
+			).build();
 
-		this.embeddingModel = OpenAiEmbeddingModel.builder().metadataMode(
-			MetadataMode.EMBED
-		).options(
-			OpenAiEmbeddingOptions.builder().baseUrl(
-				endpoint.getConfig().get("url").toString()
-			).apiKey(
-				"sk-none"
-			).model(
-				// endpoint.getConfig().get("embeddingModel").toString()
-				knowledgebase.getConfig().get("embeddingModel").toString()
-			).build()
-		).build();
+			this.chatClient = ChatClient.builder(
+				chatModel
+			).build();
 
-		// // this.createSchema(
-		// this.initSchema();
+			// this.embeddingModel = OllamaEmbeddingModel.builder().ollamaApi(
+			// 	this.ollamaApi
+			// // ).defaultOptions(
+			// ).options(
+			// 	OllamaEmbeddingOptions.builder().model(
+			// 		// endpoint.getConfig().get("embeddingModel").toString()
+			// 		knowledgebase.getConfig().get("embeddingModel").toString()
+			// 	).build()
+			// ).build();
 
-		this.vectorStore = PgVectorStore.builder(
-			this.jdbcTemplate, 
-			this.embeddingModel
-		).indexType(
-			this.indexType
-		).distanceType(
-			this.distanceType
-		).dimensions(
-			this.dimensions
-		).schemaName(
-			this.schemaName
-		).vectorTableName(
-			this.vectorTableName
-		).initializeSchema(
-			false
-		).removeExistingVectorStoreTable(
-			false
-		).build();
+			this.embeddingModel = OpenAiEmbeddingModel.builder().metadataMode(
+				MetadataMode.EMBED
+			).options(
+				OpenAiEmbeddingOptions.builder().baseUrl(
+					endpoint.getConfig().get("url").toString()
+				).apiKey(
+					"sk-none"
+				).model(
+					// endpoint.getConfig().get("embeddingModel").toString()
+					knowledgebase.getConfig().get("embeddingModel").toString()
+				).build()
+			).build();
 
-		Map<String, Object> properties = new HashMap<String, Object>();
-		properties.put("name", "");
+			// // this.createSchema(
+			// this.initSchema();
 
-		properties.put("dimensions", this.dimensions);
-		properties.put("schemaName", this.schemaName);
-		properties.put("vectorTableName", this.vectorTableName);
-		properties.put("initializeSchema", false);
-		properties.put("recreateSchema", false);
+			this.vectorStore = PgVectorStore.builder(
+				this.jdbcTemplate, 
+				this.embeddingModel
+			).indexType(
+				this.indexType
+			).distanceType(
+				this.distanceType
+			).dimensions(
+				this.dimensions
+			).schemaName(
+				this.schemaName
+			).vectorTableName(
+				this.vectorTableName
+			).initializeSchema(
+				false
+			).removeExistingVectorStoreTable(
+				false
+			).build();
 
-		this.driver = new PgVectorStoreDriverImpl(
-			jdbcTemplate, 
-			chatClient, 
-			vectorStore, 
-			new PgVectorStoreImpl(
-				new PgVectorStoreConfigImpl(properties), 
-				new PgVectorStoreMetadataImpl()
-			)
-		);
+			Map<String, Object> properties = new HashMap<String, Object>();
+			properties.put("name", "");
 
+			properties.put("dimensions", this.dimensions);
+			properties.put("schemaName", this.schemaName);
+			properties.put("vectorTableName", this.vectorTableName);
+			properties.put("initializeSchema", false);
+			properties.put("recreateSchema", false);
+
+			this.driver = new PgVectorStoreDriverImpl(
+				jdbcTemplate, 
+				chatClient, 
+				vectorStore, 
+				new PgVectorStoreImpl(
+					new PgVectorStoreConfigImpl(properties), 
+					new PgVectorStoreMetadataImpl()
+				)
+			);
+
+
+		} catch( Exception e ) {
+			// The pool is open: close it so a failed init never
+			// leaks its connections back onto the server.
+			if( this.dataSource instanceof HikariDataSource ) {
+				((HikariDataSource)this.dataSource).close();
+			}
+			this.dataSource = null;
+			if( e instanceof KBException ) {
+				throw (KBException)e;
+			}
+			if( e instanceof RuntimeException ) {
+				throw (RuntimeException)e;
+			}
+			throw new KBException(e);
+		}
 	}
 
 	/**
