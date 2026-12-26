@@ -40,6 +40,12 @@ public class Document {
 	protected String sha256;
 	protected List<String> tags;
 
+	// Retrieval scope stamped by scoped imports. Null values are the
+	// legacy, unscoped representation; they are only safe in a private
+	// physical store.
+	protected String knowledgebase;
+	protected String organization;
+
 	/**
 	 * 
 	 * @return
@@ -233,6 +239,39 @@ public class Document {
 	}
 
 	/**
+	 * The canonical knowledge-base scope of this registration, or null
+	 * for a legacy row in a private store.
+	 *
+	 * @return
+	 */
+	public String getKnowledgebase() {
+		return knowledgebase;
+	}
+
+	/**
+	 * @param knowledgebase
+	 */
+	public void setKnowledgebase(String knowledgebase) {
+		this.knowledgebase = knowledgebase;
+	}
+
+	/**
+	 * The organization scope of this registration, or null for a legacy row.
+	 *
+	 * @return
+	 */
+	public String getOrganization() {
+		return organization;
+	}
+
+	/**
+	 * @param organization
+	 */
+	public void setOrganization(String organization) {
+		this.organization = organization;
+	}
+
+	/**
 	 * 
 	 * @param id
 	 * @return
@@ -349,6 +388,24 @@ public class Document {
 	 */
 	public Document withTags(List<String> tags) {
 		this.tags = tags;
+		return this;
+	}
+
+	/**
+	 * @param knowledgebase
+	 * @return
+	 */
+	public Document withKnowledgebase(String knowledgebase) {
+		this.knowledgebase = knowledgebase;
+		return this;
+	}
+
+	/**
+	 * @param organization
+	 * @return
+	 */
+	public Document withOrganization(String organization) {
+		this.organization = organization;
 		return this;
 	}
 
