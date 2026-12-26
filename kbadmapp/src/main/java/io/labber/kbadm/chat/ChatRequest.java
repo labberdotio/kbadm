@@ -25,6 +25,12 @@ public class ChatRequest {
 
 	private String kb;
 
+	/** Text documents to import through the normal document lifecycle. */
+	private List<ChatImport> imports;
+
+	/** An explicit, server-issued write-plan confirmation. */
+	private String confirmPlanId;
+
 	/**
 	 * 
 	 * @return
@@ -89,9 +95,9 @@ public class ChatRequest {
 	/**
 	 * The chat this request belongs to: the UUID of the chat the
 	 * server reported when the chat was created, so the conversation
-	 * continues with its stored history. Null or invalid starts a new
-	 * chat; the server reports the new chat's id through the stream's
-	 * first event.
+	 * continues with its stored history. Null starts a new chat; a
+	 * supplied id must be an owned UUID, and an invalid or foreign id is
+	 * rejected rather than creating a replacement conversation.
 	 * 
 	 * @return
 	 */
@@ -128,6 +134,44 @@ public class ChatRequest {
 		String kb
 	) {
 		this.kb = kb;
+	}
+
+	/**
+	 * Text documents to import before answering the prompt. Each entry
+	 * contains a document name and text, never a client-selected file path.
+	 *
+	 * @return the imports, possibly null
+	 */
+	public List<ChatImport> getImports() {
+		return imports;
+	}
+
+	/**
+	 * @param imports the imports to process
+	 */
+	public void setImports(
+		List<ChatImport> imports
+	) {
+		this.imports = imports;
+	}
+
+	/**
+	 * Confirm a previously emitted data-action plan. Confirmation is a
+	 * separate request and never a tool that writes automatically.
+	 *
+	 * @return the server-issued plan id, possibly null
+	 */
+	public String getConfirmPlanId() {
+		return confirmPlanId;
+	}
+
+	/**
+	 * @param confirmPlanId the plan to confirm
+	 */
+	public void setConfirmPlanId(
+		String confirmPlanId
+	) {
+		this.confirmPlanId = confirmPlanId;
 	}
 
 	/**
