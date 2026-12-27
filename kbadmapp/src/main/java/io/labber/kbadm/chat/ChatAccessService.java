@@ -19,6 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import io.labber.kbadm.config.ChatSecurity;
+import io.labber.kbadm.config.Config;
+import io.labber.kbadm.config.ConfigLoader;
+import io.labber.kbadm.config.KnowledgebaseConfig;
 import io.labber.kbadm.data.DataActionContext;
 
 /** Derives all chat permissions from the authenticated server principal. */
@@ -26,12 +29,15 @@ import io.labber.kbadm.data.DataActionContext;
 public class ChatAccessService {
 
 	private final String defaultKnowledgebase;
+	private final ConfigLoader configLoader;
 
 	@Autowired
 	public ChatAccessService(
-		@Value("${kbadm.chat.kb:kbzero}") String defaultKnowledgebase
+		@Value("${kbadm.chat.kb:kbzero}") String defaultKnowledgebase,
+		ConfigLoader configLoader
 	) {
 		this.defaultKnowledgebase = defaultKnowledgebase;
+		this.configLoader = configLoader;
 	}
 
 	/** Validate a principal without selecting a knowledgebase (used by 
@@ -74,6 +80,12 @@ public class ChatAccessService {
 				"The requested knowledge base is not assigned to this user."
 			);
 		}
+		// The per-user grant above is the within-organization access control;
+		// the KB's declared organization is the cross-organization boundary. Both
+		// must hold: different users inside one organization may still hold
+		// different KB grants, but no KB is reachable outside the
+		// organization it declares.
+		requireOrganization(base.organization(), target);
 		return new ChatContext(
 			base.principal(), base.organization(), target, base.authorities()
 		);
@@ -182,6 +194,39 @@ public class ChatAccessService {
 			context.principal(), context.organization(), context.knowledgebase(),
 			conversationId, Set.of(actionId)
 		);
+	}
+
+	/**
+	 * The knowledgebase must declare the organization it belongs to, and
+	 * the request is authorized only when the principal's organization
+	 * matches the declared value. An unknown knowledgebase, or one that
+	 * declares no organization, fails closed: its boundary cannot be
+	 * verified, so the request is denied rather than widened.
+	 */
+	private void requireOrganization(
+		String organization,
+		String knowledgebase
+	) {
+		Config config;
+		try {
+			config = configLoader.loadConfig();
+		} catch( Exception e ) {
+			throw new AccessDeniedException(
+				"The knowledge base configuration could not be verified."
+			);
+		}
+		KnowledgebaseConfig kbConfig = (config == null)
+			? null
+			: config.getKnowledgebaseConfig(knowledgebase);
+		String declared = (kbConfig == null)
+			? null
+			: kbConfig.getOrganization();
+		if( !StringUtils.hasText(declared) ||
+			!declared.equals(organization) ) {
+			throw new AccessDeniedException(
+				"The requested knowledge base is not assigned to this organization."
+			);
+		}
 	}
 
 	private String organization(

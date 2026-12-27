@@ -26,6 +26,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 
 import io.labber.kbadm.config.ChatSecurity;
+import io.labber.kbadm.config.Config;
+import io.labber.kbadm.config.ConfigLoader;
+import io.labber.kbadm.config.KnowledgebaseConfig;
 
 import reactor.core.publisher.Flux;
 
@@ -147,6 +150,21 @@ class ChatServiceAuthorizationTest {
 		);
 	}
 
+	/** A config loader in which kb-a declares ou-a. */
+	private static ConfigLoader configLoader() {
+		KnowledgebaseConfig kb = new KnowledgebaseConfig();
+		kb.setName("kb-a");
+		kb.setOrganization("ou-a");
+		Config config = new Config();
+		config.setKnowledgebases(List.of(kb));
+		return new ConfigLoader() {
+			@Override
+			public Config loadConfig() {
+				return config;
+			}
+		};
+	}
+
 	/** Avoid model and datasource work; the test observes authorization order. */
 	private static class TestChatService extends ChatService {
 
@@ -157,7 +175,9 @@ class ChatServiceAuthorizationTest {
 			JdbcChatMemoryRepository repository
 		) {
 			this.repository = repository;
-			this.chatAccessService = new ChatAccessService("kb-a");
+			this.chatAccessService = new ChatAccessService(
+				"kb-a", configLoader()
+			);
 		}
 
 		@Override

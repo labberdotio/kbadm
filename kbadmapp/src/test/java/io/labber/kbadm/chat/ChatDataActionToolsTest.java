@@ -62,7 +62,18 @@ class ChatDataActionToolsTest {
 		this.tools = new ChatDataActionTools(
 			registry,
 			this.dataActionService,
-			new ChatAccessService("kb-default")
+			// requireChat is never exercised here, so the organization
+			// check's config loader is unused; an empty config keeps it
+			// inert.
+			new ChatAccessService(
+				"kb-default",
+				new ConfigLoader() {
+					@Override
+					public Config loadConfig() {
+						return new Config();
+					}
+				}
+			)
 		);
 	}
 

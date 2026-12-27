@@ -9,6 +9,17 @@ public class KnowledgebaseConfig {
 	private String vectorstore;
 	private String textsplitter;
 
+	/**
+	 * The organization this knowledge base is declared for. A KB and its
+	 * datasource belong to exactly one organization; a chat principal may
+	 * reach the KB only when its authenticated organization matches this
+	 * declared value. A KB without a declared organization is unreachable
+	 * (the runtime check fails closed). This is the authoritative
+	 * organization binding, enforced per request rather than derived
+	 * from the user roster at startup.
+	 */
+	private String organization;
+
 	private Map<String, Object> config;
 
 	/**
@@ -73,6 +84,25 @@ public class KnowledgebaseConfig {
 	 */
 	public void setTextsplitter(String textsplitter) {
 		this.textsplitter = textsplitter;
+	}
+
+	/**
+	 * The organization this knowledge base is declared for; null when the
+	 * configuration does not declare one (which makes the KB
+	 * unreachable, since the runtime organization check fails closed).
+	 * 
+	 * @return the declared organization, possibly null
+	 */
+	public String getOrganization() {
+		return organization;
+	}
+
+	/**
+	 * 
+	 * @param organization
+	 */
+	public void setOrganization(String organization) {
+		this.organization = organization;
 	}
 
 	/**

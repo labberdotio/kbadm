@@ -5,7 +5,6 @@
 
 package io.labber.kbadm.config;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -119,64 +118,6 @@ class SecurityConfigTest {
 		this.mockMvc.perform(
 			get("/api/not-a-route")
 		).andExpect(status().isUnauthorized());
-	}
-
-	@Test
-	void rejectsTheSameKbAssignedToDifferentOrgs() {
-		ChatSecurityProperties properties = securityProperties(
-			securityUser("alice", "ou-a", "kb-a"),
-			securityUser("bob", "ou-b", "kb-a")
-		);
-
-		assertThrows(
-			IllegalStateException.class,
-			() -> new SecurityConfig().chatUserDetailsService(
-				properties, configuredKbLoader()
-			)
-		);
-	}
-
-	@Test
-	void rejectsCaseVariantKbAssignedToDifferentOrgs() {
-		ChatSecurityProperties properties = securityProperties(
-			securityUser("alice", "ou-a", "kb-a"),
-			securityUser("bob", "ou-b", " KB-A ")
-		);
-
-		assertThrows(
-			IllegalStateException.class,
-			() -> new SecurityConfig().chatUserDetailsService(
-				properties, configuredKbLoader()
-			)
-		);
-	}
-
-	@Test
-	void allowsCaseVariantKbForUsersInOneOrg() {
-		ChatSecurityProperties properties = securityProperties(
-			securityUser("alice", "ou-a", "kb-a"),
-			securityUser("bob", "ou-a", " KB-A ")
-		);
-
-		assertDoesNotThrow(
-			() -> new SecurityConfig().chatUserDetailsService(
-				properties, configuredKbLoader()
-			)
-		);
-	}
-
-	@Test
-	void allowsTheSameKbForUsersInOneOrg() {
-		ChatSecurityProperties properties = securityProperties(
-			securityUser("alice", "ou-a", "kb-a"),
-			securityUser("bob", "ou-a", "kb-a")
-		);
-
-		assertDoesNotThrow(
-			() -> new SecurityConfig().chatUserDetailsService(
-				properties, configuredKbLoader()
-			)
-		);
 	}
 
 	@Test

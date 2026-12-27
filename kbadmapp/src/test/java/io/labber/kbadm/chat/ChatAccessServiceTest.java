@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -20,6 +22,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 
 import io.labber.kbadm.config.ChatSecurity;
+import io.labber.kbadm.config.Config;
+import io.labber.kbadm.config.ConfigLoader;
+import io.labber.kbadm.config.KnowledgebaseConfig;
 import io.labber.kbadm.data.DataActionContext;
 
 class ChatAccessServiceTest {
@@ -33,7 +38,39 @@ class ChatAccessServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		this.access = new ChatAccessService("kb-default");
+		this.access = new ChatAccessService(
+			"kb-default",
+			configLoader(
+				"kb-a", "ou-a",
+				"kb-b", "ou-b"
+			)
+		);
+	}
+
+	/**
+	 * A config loader serving an in-memory config in which each named
+	 * knowledgebase declares the given organization (name, organization, name, organization, ...).
+	 * A null organization leaves the knowledgebase without a declared organization.
+	 */
+	private static ConfigLoader configLoader(
+		String... organizationPairs
+	) {
+		List<KnowledgebaseConfig> kbs =
+			new ArrayList<KnowledgebaseConfig>();
+		for( int i = 0; i + 1 < organizationPairs.length; i += 2 ) {
+			KnowledgebaseConfig kb = new KnowledgebaseConfig();
+			kb.setName(organizationPairs[i]);
+			kb.setOrganization(organizationPairs[i + 1]);
+			kbs.add(kb);
+		}
+		Config config = new Config();
+		config.setKnowledgebases(kbs);
+		return new ConfigLoader() {
+			@Override
+			public Config loadConfig() {
+				return config;
+			}
+		};
 	}
 
 	@Test
@@ -71,6 +108,44 @@ class ChatAccessServiceTest {
 
 		assertEquals("kb-a", context.knowledgebase());
 		assertEquals("kb-a", context.forKnowledgebase("KB-A").knowledgebase());
+	}
+
+	@Test
+	void crossOrgKbAccessIsDenied() {
+		// The user holds a grant on kb-a, but belongs to ou-b.
+		// kb-a declares ou-a, so the runtime organization check denies
+		// the request even though the per-user grant is present: the
+		// grant is within-organization access, the declared organization
+		// is the cross-organization boundary.
+		Authentication authentication = authentication(
+			ChatSecurity.ROLE_CHAT_READER,
+			ChatSecurity.ORGANIZATION_PREFIX + "ou-b",
+			ChatSecurity.KNOWLEDGEBASE_PREFIX + "kb-a"
+		);
+
+		assertThrows(
+			AccessDeniedException.class,
+			() -> this.access.requireChat(authentication, "kb-a")
+		);
+	}
+
+	@Test
+	void unknownKbIsDeniedFailClosed() {
+		// The user holds a grant, but the KB is not in the configuration;
+		// its declared organization cannot be verified, so the request
+		// fails closed rather than widening access.
+		Authentication authentication = authentication(
+			ChatSecurity.ROLE_CHAT_READER,
+			ChatSecurity.ORGANIZATION_PREFIX + "ou-a",
+			ChatSecurity.KNOWLEDGEBASE_PREFIX + "ou-unknown"
+		);
+
+		assertThrows(
+			AccessDeniedException.class,
+			() -> this.access.requireChat(
+				authentication, "ou-unknown"
+			)
+		);
 	}
 
 	@Test
