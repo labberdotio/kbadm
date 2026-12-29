@@ -107,8 +107,14 @@
 			"vectorTableName": "vector_store"
 		}
 	}], 
+	"organizations": [{
+		"name": "default", 
+		"config": {
+		}
+	}], 
 	"knowledgebases": [{
 		"name": "postgres1", 
+		"organization": "default",
 		"endpoint": "ollama", 
 		"vectorstore": "postgres1", 
 		"textsplitter": "splitter", 
@@ -121,6 +127,7 @@
 		}
 	}, {
 		"name": "postgres2", 
+		"organization": "default", 
 		"endpoint": "ollama", 
 		"vectorstore": "postgres2", 
 		"textsplitter": "splitter", 
@@ -133,6 +140,7 @@
 		}
 	}, {
 		"name": "postgres3", 
+		"organization": "default", 
 		"endpoint": "ollama", 
 		"vectorstore": "postgres3", 
 		"textsplitter": "splitter", 
@@ -145,6 +153,7 @@
 		}
 	}, {
 		"name": "kbzero", 
+		"organization": "default", 
 		"endpoint": "llamacpp", 
 		"vectorstore": "kbzero", 
 		"textsplitter": "splitter", 
@@ -157,6 +166,7 @@
 		}
 	}, {
 		"name": "intervaldata", 
+		"organization": "default", 
 		"endpoint": "llamacpp", 
 		"vectorstore": "intervaldata", 
 		"textsplitter": "splitter", 
@@ -169,6 +179,7 @@
 		}
 	}, {
 		"name": "library", 
+		"organization": "default", 
 		"endpoint": "llamacpp", 
 		"vectorstore": "library", 
 		"textsplitter": "librarysplitter", 

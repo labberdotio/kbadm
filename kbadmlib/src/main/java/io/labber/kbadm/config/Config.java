@@ -10,6 +10,7 @@ public class Config {
 	private Collection<DatasourceConfig> datasources = new ArrayList<DatasourceConfig>();
 	private Collection<TextsplitterConfig> textsplitters = new ArrayList<TextsplitterConfig>();
 	private Collection<VectorstoreConfig> vectorstores = new ArrayList<VectorstoreConfig>();
+	private Collection<OrganizationConfig> organizations = new ArrayList<OrganizationConfig>();
 	private Collection<KnowledgebaseConfig> knowledgebases = new ArrayList<KnowledgebaseConfig>();
 	private Collection<DataActionConfig> dataActions = new ArrayList<DataActionConfig>();
 
@@ -75,6 +76,22 @@ public class Config {
 	 */
 	public void setVectorstores(Collection<VectorstoreConfig> vectorstores) {
 		this.vectorstores = vectorstores;
+	}
+
+	/**
+	 * 
+	 * @return
+	 */
+	public Collection<OrganizationConfig> getOrganizations() {
+		return organizations;
+	}
+
+	/**
+	 * 
+	 * @param organizations
+	 */
+	public void setOrganizations(Collection<OrganizationConfig> organizations) {
+		this.organizations = organizations;
 	}
 
 	/**
