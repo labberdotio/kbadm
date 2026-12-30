@@ -29,13 +29,13 @@ public record ChatContext(
 			);
 		}
 		if( knowledgebase != null ) {
-			knowledgebase = ChatSecurity.normalizeKb(knowledgebase);
+			knowledgebase = ChatSecurity.normalize(knowledgebase);
 		}
 		Set<String> normalizedAuthorities = new LinkedHashSet<String>();
 		if( authorities != null ) {
 			for( String authority : authorities ) {
 				if( authority != null && authority.startsWith(ChatSecurity.KNOWLEDGEBASE_PREFIX) ) {
-					String normalizedKnowledgebase = ChatSecurity.normalizeKb(
+					String normalizedKnowledgebase = ChatSecurity.normalize(
 						authority.substring(ChatSecurity.KNOWLEDGEBASE_PREFIX.length())
 					);
 					if( normalizedKnowledgebase != null && !normalizedKnowledgebase.isEmpty() ) {
@@ -110,7 +110,7 @@ public record ChatContext(
 		String requestedKnowledgebase
 	) {
 		String normalizedKnowledgebase = StringUtils.hasText(requestedKnowledgebase)
-			? ChatSecurity.normalizeKb(requestedKnowledgebase) : null;
+			? ChatSecurity.normalize(requestedKnowledgebase) : null;
 		if( normalizedKnowledgebase == null || normalizedKnowledgebase.isEmpty() ||
 			!hasAuthority(ChatSecurity.authority(normalizedKnowledgebase)) ) {
 			throw new AccessDeniedException(

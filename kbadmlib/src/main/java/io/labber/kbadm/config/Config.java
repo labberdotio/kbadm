@@ -133,13 +133,13 @@ public class Config {
 	 * been case-insensitive; authorization must use the same identity so
 	 * a case variant cannot select a different security scope.
 	 *
-	 * @param kb the configured or requested knowledge-base name
+	 * @param knowledgebase the configured or requested name
 	 * @return trimmed lowercase name, or null for a null input
 	 */
-	public static String normalizeKb(
-		String kb
+	public static String normalize(
+		String knowledgebase
 	) {
-		return kb == null ? null : kb.trim().toLowerCase(Locale.ROOT);
+		return knowledgebase == null ? null : knowledgebase.trim().toLowerCase(Locale.ROOT);
 	}
 
 	/**
@@ -150,15 +150,15 @@ public class Config {
 	public KnowledgebaseConfig getKnowledgebaseConfig(
 		String kb
 	) {
-		String normalizedKb = normalizeKb(kb);
-		if( normalizedKb == null || normalizedKb.isEmpty() ) {
+		String normalized = normalize(kb);
+		if( normalized == null || normalized.isEmpty() ) {
 			return null;
 		}
 		KnowledgebaseConfig match = null;
 		for( KnowledgebaseConfig knowledgebase : this.getKnowledgebases() ) {
 			if( knowledgebase != null &&
-				normalizeKb(knowledgebase.getName()) != null &&
-				normalizeKb(knowledgebase.getName()).equals(normalizedKb) ) {
+				normalize(knowledgebase.getName()) != null &&
+				normalize(knowledgebase.getName()).equals(normalized) ) {
 				if( match != null ) {
 					throw new IllegalStateException(
 						"Duplicate knowledge base name: " + kb

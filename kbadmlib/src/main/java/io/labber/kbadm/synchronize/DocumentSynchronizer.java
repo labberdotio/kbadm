@@ -548,7 +548,7 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		if( !hasKnowledgebase || !hasOrganization ) {
 			return false;
 		}
-		return Config.normalizeKb(rowKnowledgebase).equals(Config.normalizeKb(context.getKnowledgebase()))
+		return Config.normalize(rowKnowledgebase).equals(Config.normalize(context.getKnowledgebase()))
 			&& rowOrganization.trim().equals(context.getOrganization().trim());
 	}
 
@@ -880,7 +880,7 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 				// The retrieval scope: a shared physical store only
 				// serves chunks whose knowledgebase and organization
 				// match exactly.
-				metadata.put("knowledgebase", Config.normalizeKb(context.getKnowledgebase()));
+				metadata.put("knowledgebase", Config.normalize(context.getKnowledgebase()));
 				metadata.put("organization", context.getOrganization().trim());
 			}
 			if( (context != null) && (context.getTags() != null) && !context.getTags().isEmpty() ) {
@@ -1288,7 +1288,7 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		}
 
 		if( context.isScoped() ) {
-			document.setKnowledgebase(Config.normalizeKb(context.getKnowledgebase()));
+			document.setKnowledgebase(Config.normalize(context.getKnowledgebase()));
 			document.setOrganization(context.getOrganization().trim());
 		}
 

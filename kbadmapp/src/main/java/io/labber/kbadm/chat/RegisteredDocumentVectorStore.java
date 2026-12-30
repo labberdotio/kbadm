@@ -78,7 +78,7 @@ public class RegisteredDocumentVectorStore implements VectorStore {
 				"A vector store and its bound driver are required."
 			);
 		}
-		String normalized = Config.normalizeKb(knowledgebase);
+		String normalized = Config.normalize(knowledgebase);
 		if( normalized == null || normalized.isEmpty() ||
 			organization == null || organization.trim().isEmpty() ) {
 			throw new IllegalArgumentException(
@@ -291,7 +291,7 @@ public class RegisteredDocumentVectorStore implements VectorStore {
 		boolean hasOrganization = rowOrganization != null && !rowOrganization.trim().isEmpty();
 		if( this.sharedStore ) {
 			return hasKnowledgebase && hasOrganization && this.knowledgebase.equals(
-				Config.normalizeKb(rowKnowledgebase)
+				Config.normalize(rowKnowledgebase)
 			) && this.organization.equals(rowOrganization.trim());
 		}
 		if( hasKnowledgebase != hasOrganization ) {
@@ -300,7 +300,7 @@ public class RegisteredDocumentVectorStore implements VectorStore {
 		if( !hasKnowledgebase ) {
 			return true;
 		}
-		return this.knowledgebase.equals(Config.normalizeKb(rowKnowledgebase)) &&
+		return this.knowledgebase.equals(Config.normalize(rowKnowledgebase)) &&
 			this.organization.equals(rowOrganization.trim());
 	}
 

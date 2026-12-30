@@ -107,7 +107,7 @@ public class SecurityConfig {
 				if( !StringUtils.hasText(kb) ) {
 					continue;
 				}
-				String normalized = ChatSecurity.normalizeKb(kb);
+				String normalized = ChatSecurity.normalize(kb);
 				KnowledgebaseConfig knowledgebase =
 					config.getKnowledgebaseConfig(kb);
 				if( knowledgebase == null ) {
