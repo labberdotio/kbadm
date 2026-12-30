@@ -549,8 +549,8 @@ public class KbManagerService {
 	) throws Exception {
 
 		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
-		VectorstoreConfig vectorstore = config.getVectorstoreConfig(kb, knowledgebase);
-		DatasourceConfig datasource = config.getDatasourceConfig(kb, vectorstore);
+		VectorstoreConfig vectorstore = config.getVectorstoreConfig(knowledgebase);
+		DatasourceConfig datasource = config.getDatasourceConfig(vectorstore);
 
 		Map<String, Object> row = new LinkedHashMap<String, Object>();
 		row.put("name", kb);
@@ -692,7 +692,7 @@ public class KbManagerService {
 	) throws Exception {
 
 		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
-		VectorstoreConfig vectorstore = config.getVectorstoreConfig(kb, knowledgebase);
+		VectorstoreConfig vectorstore = config.getVectorstoreConfig(knowledgebase);
 		Map<String, Object> vsConfig = vectorstore.getConfig();
 		String schema = trimToNull(String.valueOf(vsConfig.get("schemaName")));
 		String vectorTableName = trimToNull(String.valueOf(vsConfig.get("vectorTableName")));

@@ -493,7 +493,7 @@ public class DataActionService {
 			);
 		}
 		VectorstoreConfig vectorstore = config.getVectorstoreConfig(
-			action.getKnowledgebase(), knowledgebase
+			knowledgebase
 		);
 		if( vectorstore == null ) {
 			throw new IllegalStateException(
@@ -501,7 +501,7 @@ public class DataActionService {
 			);
 		}
 		DatasourceConfig datasource = config.getDatasourceConfig(
-			action.getKnowledgebase(), vectorstore
+			vectorstore
 		);
 		if( datasource == null ) {
 			throw new IllegalStateException(

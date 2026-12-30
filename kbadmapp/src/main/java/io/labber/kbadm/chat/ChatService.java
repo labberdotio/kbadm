@@ -1064,7 +1064,6 @@ public class ChatService {
 
 		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(target);
 		TextsplitterConfig textsplitter = config.getTextsplitterConfig(
-			target, 
 			knowledgebase
 		);
 		if( textsplitter == null ) {
@@ -1080,7 +1079,7 @@ public class ChatService {
 			driver.getStore(), 
 			driver, 
 			knowledgebase, 
-			config.getEndpointConfig(target, knowledgebase), 
+			config.getEndpointConfig(knowledgebase), 
 			textsplitter
 		);
 
