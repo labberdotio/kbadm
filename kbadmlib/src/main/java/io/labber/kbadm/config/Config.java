@@ -144,27 +144,27 @@ public class Config {
 
 	/**
 	 * 
-	 * @param kb
+	 * @param knowledgebase
 	 * @return
 	 */
 	public KnowledgebaseConfig getKnowledgebaseConfig(
-		String kb
+		String knowledgebase
 	) {
-		String normalized = normalize(kb);
+		String normalized = normalize(knowledgebase);
 		if( normalized == null || normalized.isEmpty() ) {
 			return null;
 		}
 		KnowledgebaseConfig match = null;
-		for( KnowledgebaseConfig knowledgebase : this.getKnowledgebases() ) {
-			if( knowledgebase != null &&
-				normalize(knowledgebase.getName()) != null &&
-				normalize(knowledgebase.getName()).equals(normalized) ) {
+		for( KnowledgebaseConfig config : this.getKnowledgebases() ) {
+			if( config != null &&
+				normalize(config.getName()) != null &&
+				normalize(config.getName()).equals(normalized) ) {
 				if( match != null ) {
 					throw new IllegalStateException(
-						"Duplicate knowledge base name: " + kb
+						"Duplicate knowledge base name: " + knowledgebase
 					);
 				}
-				match = knowledgebase;
+				match = config;
 			}
 		}
 		return match;
@@ -172,12 +172,10 @@ public class Config {
 
 	/**
 	 * 
-	 * @param kb
 	 * @param knowledgebase
 	 * @return
 	 */
 	public EndpointConfig getEndpointConfig(
-		String kb, 
 		KnowledgebaseConfig knowledgebase
 	) {
 		Config config = this;
@@ -207,12 +205,10 @@ public class Config {
 	 * knowledge base can chat through a different backend (AWS
 	 * Bedrock) without moving its embeddings.
 	 *
-	 * @param kb
 	 * @param knowledgebase
 	 * @return
 	 */
 	public EndpointConfig getChatEndpointConfig(
-		String kb, 
 		KnowledgebaseConfig knowledgebase
 	) {
 		if( (knowledgebase != null) && 
@@ -231,17 +227,15 @@ public class Config {
 				}
 			}
 		}
-		return this.getEndpointConfig(kb, knowledgebase);
+		return this.getEndpointConfig(knowledgebase);
 	}
 
 	/**
 	 * 
-	 * @param kb
 	 * @param knowledgebase
 	 * @return
 	 */
 	public VectorstoreConfig getVectorstoreConfig(
-		String kb, 
 		KnowledgebaseConfig knowledgebase
 	) {
 		Config config = this;
@@ -264,12 +258,10 @@ public class Config {
 
 	/**
 	 * 
-	 * @param kb
 	 * @param vectorstore
 	 * @return
 	 */
 	public DatasourceConfig getDatasourceConfig(
-		String kb, 
 		VectorstoreConfig vectorstore
 	) {
 		Config config = this;
@@ -292,12 +284,10 @@ public class Config {
 
 	/**
 	 * 
-	 * @param kb
 	 * @param knowledgebase
 	 * @return
 	 */
 	public TextsplitterConfig getTextsplitterConfig(
-		String kb, 
 		KnowledgebaseConfig knowledgebase
 	) {
 		Config config = this;
@@ -328,28 +318,28 @@ public class Config {
 	 * private. That is the fail-closed choice: without a complete chain we
 	 * cannot prove that legacy unscoped rows are safe to read.</p>
 	 *
-	 * @param kb the knowledge base to inspect
+	 * @param knowledgebase the knowledge base to inspect
 	 * @return true when sharing is possible
-	 * @throws IllegalStateException when the selected KB chain is incomplete
+	 * @throws IllegalStateException when the selected knowledgebase chain is incomplete
 	 */
 	public boolean isVectorStoreShared(
-		String kb
+		KnowledgebaseConfig knowledgebase
 	) {
-		KnowledgebaseConfig knowledgebase = this.getKnowledgebaseConfig(kb);
+		// KnowledgebaseConfig knowledgebase = ...
 		if( knowledgebase == null ) {
 			throw new IllegalStateException(
-				"Unknown knowledge base: " + kb
+				"Unknown knowledge base: " + knowledgebase
 			);
 		}
 		VectorstoreConfig vectorstore = this.getVectorstoreConfig(
-			kb, knowledgebase
+			knowledgebase
 		);
 		DatasourceConfig datasource = this.getDatasourceConfig(
-			kb, vectorstore
+			vectorstore
 		);
 		if( vectorstore == null || datasource == null ) {
 			throw new IllegalStateException(
-				"Incomplete vector-store configuration for knowledge base: " + kb
+				"Incomplete vector-store configuration for knowledge base: " + knowledgebase
 			);
 		}
 
@@ -361,10 +351,10 @@ public class Config {
 					continue;
 				}
 				VectorstoreConfig candidateStore = this.getVectorstoreConfig(
-					candidate.getName(), candidate
+					candidate
 				);
 				DatasourceConfig candidateDatasource = this.getDatasourceConfig(
-					candidate.getName(), candidateStore
+					candidateStore
 				);
 				if( candidateStore == null || candidateDatasource == null ) {
 					return true;
