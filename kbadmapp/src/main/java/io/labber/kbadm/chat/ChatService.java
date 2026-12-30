@@ -911,7 +911,9 @@ public class ChatService {
 		return new io.labber.kbadm.synchronize.ImportContext()
 			.withKnowledgebase(context.knowledgebase())
 			.withOrganization(context.organization())
-			.withSharedStore(config.isVectorStoreShared(context.knowledgebase()));
+			.withSharedStore(config.isVectorStoreShared(
+				config.getKnowledgebaseConfig(context.knowledgebase())
+			));
 	}
 
 	/** The public, content-free result of a document lifecycle operation. */
@@ -1382,7 +1384,9 @@ public class ChatService {
 		}
 		try {
 			Config config = this.configLoader.loadConfig();
-			boolean sharedStore = config.isVectorStoreShared(context.knowledgebase());
+			boolean sharedStore = config.isVectorStoreShared(
+				config.getKnowledgebaseConfig(context.knowledgebase())
+			);
 			IDriver driver = this.storeDriverBuilder.getDriver(
 				context.knowledgebase(), config
 			);

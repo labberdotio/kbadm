@@ -85,8 +85,8 @@ class ConfigSharedStoreTest {
 			List.of(datasource("pg", "jdbc:postgresql://host/db"))
 		);
 
-		assertTrue(config.isVectorStoreShared("kb-a"));
-		assertTrue(config.isVectorStoreShared("kb-b"));
+		assertTrue(config.isVectorStoreShared(config.getKnowledgebaseConfig("kb-a")));
+		assertTrue(config.isVectorStoreShared(config.getKnowledgebaseConfig("kb-b")));
 	}
 
 	@Test
@@ -103,7 +103,7 @@ class ConfigSharedStoreTest {
 			List.of(datasource("pg", "jdbc:postgresql://host/db"))
 		);
 
-		assertFalse(config.isVectorStoreShared("kb-a"));
+		assertFalse(config.isVectorStoreShared(config.getKnowledgebaseConfig("kb-a")));
 	}
 
 	@Test
@@ -120,7 +120,7 @@ class ConfigSharedStoreTest {
 			List.of(datasource("pg", "jdbc:postgresql://host/db"))
 		);
 
-		assertFalse(config.isVectorStoreShared("kb-a"));
+		assertFalse(config.isVectorStoreShared(config.getKnowledgebaseConfig("kb-a")));
 	}
 
 	@Test
@@ -140,7 +140,7 @@ class ConfigSharedStoreTest {
 			)
 		);
 
-		assertFalse(config.isVectorStoreShared("kb-a"));
+		assertFalse(config.isVectorStoreShared(config.getKnowledgebaseConfig("kb-a")));
 	}
 
 	@Test
@@ -156,7 +156,7 @@ class ConfigSharedStoreTest {
 
 		assertThrows(
 			IllegalStateException.class,
-			() -> config.isVectorStoreShared("kb-a")
+			() -> config.isVectorStoreShared(config.getKnowledgebaseConfig("kb-a"))
 		);
 	}
 
@@ -169,7 +169,7 @@ class ConfigSharedStoreTest {
 
 		assertThrows(
 			IllegalStateException.class,
-			() -> config.isVectorStoreShared("kb-a")
+			() -> config.isVectorStoreShared(config.getKnowledgebaseConfig("kb-a"))
 		);
 	}
 
@@ -189,7 +189,7 @@ class ConfigSharedStoreTest {
 			List.of(datasource("pg", "jdbc:postgresql://host/db"))
 		);
 
-		assertTrue(config.isVectorStoreShared("kb-a"));
+		assertTrue(config.isVectorStoreShared(config.getKnowledgebaseConfig("kb-a")));
 	}
 
 	@Test
@@ -207,7 +207,7 @@ class ConfigSharedStoreTest {
 		);
 
 		// The case variant resolves to the same knowledge base.
-		assertFalse(config.isVectorStoreShared(" kb-a "));
+		assertFalse(config.isVectorStoreShared(config.getKnowledgebaseConfig(" kb-a ")));
 	}
 
 }
