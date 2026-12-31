@@ -10,6 +10,7 @@ public class Config {
 	private Collection<DatasourceConfig> datasources = new ArrayList<DatasourceConfig>();
 	private Collection<TextsplitterConfig> textsplitters = new ArrayList<TextsplitterConfig>();
 	private Collection<VectorstoreConfig> vectorstores = new ArrayList<VectorstoreConfig>();
+	private Collection<OrganizationConfig> organizations = new ArrayList<OrganizationConfig>();
 	private Collection<KnowledgebaseConfig> knowledgebases = new ArrayList<KnowledgebaseConfig>();
 	private Collection<DataActionConfig> dataActions = new ArrayList<DataActionConfig>();
 
@@ -81,6 +82,22 @@ public class Config {
 	 * 
 	 * @return
 	 */
+	public Collection<OrganizationConfig> getOrganizations() {
+		return organizations;
+	}
+
+	/**
+	 * 
+	 * @param organizations
+	 */
+	public void setOrganizations(Collection<OrganizationConfig> organizations) {
+		this.organizations = organizations;
+	}
+
+	/**
+	 * 
+	 * @return
+	 */
 	public Collection<KnowledgebaseConfig> getKnowledgebases() {
 		return knowledgebases;
 	}
@@ -116,38 +133,38 @@ public class Config {
 	 * been case-insensitive; authorization must use the same identity so
 	 * a case variant cannot select a different security scope.
 	 *
-	 * @param kb the configured or requested knowledge-base name
+	 * @param knowledgebase the configured or requested name
 	 * @return trimmed lowercase name, or null for a null input
 	 */
-	public static String normalizeKb(
-		String kb
+	public static String normalize(
+		String knowledgebase
 	) {
-		return kb == null ? null : kb.trim().toLowerCase(Locale.ROOT);
+		return knowledgebase == null ? null : knowledgebase.trim().toLowerCase(Locale.ROOT);
 	}
 
 	/**
 	 * 
-	 * @param kb
+	 * @param knowledgebase
 	 * @return
 	 */
 	public KnowledgebaseConfig getKnowledgebaseConfig(
-		String kb
+		String knowledgebase
 	) {
-		String normalizedKb = normalizeKb(kb);
-		if( normalizedKb == null || normalizedKb.isEmpty() ) {
+		String normalized = normalize(knowledgebase);
+		if( normalized == null || normalized.isEmpty() ) {
 			return null;
 		}
 		KnowledgebaseConfig match = null;
-		for( KnowledgebaseConfig knowledgebase : this.getKnowledgebases() ) {
-			if( knowledgebase != null &&
-				normalizeKb(knowledgebase.getName()) != null &&
-				normalizeKb(knowledgebase.getName()).equals(normalizedKb) ) {
+		for( KnowledgebaseConfig config : this.getKnowledgebases() ) {
+			if( config != null &&
+				normalize(config.getName()) != null &&
+				normalize(config.getName()).equals(normalized) ) {
 				if( match != null ) {
 					throw new IllegalStateException(
-						"Duplicate knowledge base name: " + kb
+						"Duplicate knowledge base name: " + knowledgebase
 					);
 				}
-				match = knowledgebase;
+				match = config;
 			}
 		}
 		return match;
@@ -155,12 +172,10 @@ public class Config {
 
 	/**
 	 * 
-	 * @param kb
 	 * @param knowledgebase
 	 * @return
 	 */
 	public EndpointConfig getEndpointConfig(
-		String kb, 
 		KnowledgebaseConfig knowledgebase
 	) {
 		Config config = this;
@@ -190,12 +205,10 @@ public class Config {
 	 * knowledge base can chat through a different backend (AWS
 	 * Bedrock) without moving its embeddings.
 	 *
-	 * @param kb
 	 * @param knowledgebase
 	 * @return
 	 */
 	public EndpointConfig getChatEndpointConfig(
-		String kb, 
 		KnowledgebaseConfig knowledgebase
 	) {
 		if( (knowledgebase != null) && 
@@ -214,17 +227,15 @@ public class Config {
 				}
 			}
 		}
-		return this.getEndpointConfig(kb, knowledgebase);
+		return this.getEndpointConfig(knowledgebase);
 	}
 
 	/**
 	 * 
-	 * @param kb
 	 * @param knowledgebase
 	 * @return
 	 */
 	public VectorstoreConfig getVectorstoreConfig(
-		String kb, 
 		KnowledgebaseConfig knowledgebase
 	) {
 		Config config = this;
@@ -247,12 +258,10 @@ public class Config {
 
 	/**
 	 * 
-	 * @param kb
 	 * @param vectorstore
 	 * @return
 	 */
 	public DatasourceConfig getDatasourceConfig(
-		String kb, 
 		VectorstoreConfig vectorstore
 	) {
 		Config config = this;
@@ -275,12 +284,10 @@ public class Config {
 
 	/**
 	 * 
-	 * @param kb
 	 * @param knowledgebase
 	 * @return
 	 */
 	public TextsplitterConfig getTextsplitterConfig(
-		String kb, 
 		KnowledgebaseConfig knowledgebase
 	) {
 		Config config = this;
@@ -311,28 +318,28 @@ public class Config {
 	 * private. That is the fail-closed choice: without a complete chain we
 	 * cannot prove that legacy unscoped rows are safe to read.</p>
 	 *
-	 * @param kb the knowledge base to inspect
+	 * @param knowledgebase the knowledge base to inspect
 	 * @return true when sharing is possible
-	 * @throws IllegalStateException when the selected KB chain is incomplete
+	 * @throws IllegalStateException when the selected knowledgebase chain is incomplete
 	 */
 	public boolean isVectorStoreShared(
-		String kb
+		KnowledgebaseConfig knowledgebase
 	) {
-		KnowledgebaseConfig knowledgebase = this.getKnowledgebaseConfig(kb);
+		// KnowledgebaseConfig knowledgebase = ...
 		if( knowledgebase == null ) {
 			throw new IllegalStateException(
-				"Unknown knowledge base: " + kb
+				"Unknown knowledge base: " + knowledgebase
 			);
 		}
 		VectorstoreConfig vectorstore = this.getVectorstoreConfig(
-			kb, knowledgebase
+			knowledgebase
 		);
 		DatasourceConfig datasource = this.getDatasourceConfig(
-			kb, vectorstore
+			vectorstore
 		);
 		if( vectorstore == null || datasource == null ) {
 			throw new IllegalStateException(
-				"Incomplete vector-store configuration for knowledge base: " + kb
+				"Incomplete vector-store configuration for knowledge base: " + knowledgebase
 			);
 		}
 
@@ -344,10 +351,10 @@ public class Config {
 					continue;
 				}
 				VectorstoreConfig candidateStore = this.getVectorstoreConfig(
-					candidate.getName(), candidate
+					candidate
 				);
 				DatasourceConfig candidateDatasource = this.getDatasourceConfig(
-					candidate.getName(), candidateStore
+					candidateStore
 				);
 				if( candidateStore == null || candidateDatasource == null ) {
 					return true;

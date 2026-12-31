@@ -158,7 +158,6 @@ public class KBService {
 
 		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
 		TextsplitterConfig textsplitter = config.getTextsplitterConfig(
-			kb, 
 			knowledgebase
 		);
 		if( textsplitter == null ) {
@@ -174,7 +173,7 @@ public class KBService {
 			driver.getStore(), 
 			driver, 
 			knowledgebase, 
-			config.getEndpointConfig(kb, knowledgebase), 
+			config.getEndpointConfig(knowledgebase), 
 			textsplitter
 		);
 
@@ -228,7 +227,6 @@ public class KBService {
 
 		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
 		TextsplitterConfig textsplitter = config.getTextsplitterConfig(
-			kb, 
 			knowledgebase
 		);
 		if( textsplitter == null ) {
@@ -244,7 +242,7 @@ public class KBService {
 			driver.getStore(), 
 			driver, 
 			knowledgebase, 
-			config.getEndpointConfig(kb, knowledgebase), 
+			config.getEndpointConfig(knowledgebase), 
 			textsplitter
 		);
 
@@ -469,7 +467,6 @@ public class KBService {
 
 		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
 		TextsplitterConfig textsplitter = config.getTextsplitterConfig(
-			kb, 
 			knowledgebase
 		);
 		if( textsplitter == null ) {
@@ -485,7 +482,7 @@ public class KBService {
 			driver.getStore(), 
 			driver, 
 			knowledgebase, 
-			config.getEndpointConfig(kb, knowledgebase), 
+			config.getEndpointConfig(knowledgebase), 
 			textsplitter
 		);
 

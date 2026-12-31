@@ -107,7 +107,7 @@ public class SecurityConfig {
 				if( !StringUtils.hasText(kb) ) {
 					continue;
 				}
-				String normalized = ChatSecurity.normalizeKb(kb);
+				String normalized = ChatSecurity.normalize(kb);
 				KnowledgebaseConfig knowledgebase =
 					config.getKnowledgebaseConfig(kb);
 				if( knowledgebase == null ) {
@@ -117,7 +117,7 @@ public class SecurityConfig {
 					);
 				}
 				VectorstoreConfig vectorstore =
-					config.getVectorstoreConfig(kb, knowledgebase);
+					config.getVectorstoreConfig(knowledgebase);
 				if( vectorstore == null ) {
 					throw new IllegalStateException(
 						"Knowledge base '" + normalized +
@@ -125,7 +125,7 @@ public class SecurityConfig {
 					);
 				}
 				DatasourceConfig datasource =
-					config.getDatasourceConfig(kb, vectorstore);
+					config.getDatasourceConfig(vectorstore);
 				if( datasource == null ) {
 					throw new IllegalStateException(
 						"Knowledge base '" + normalized +

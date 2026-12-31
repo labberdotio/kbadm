@@ -68,8 +68,14 @@
 			"vectorTableName": "vector_store"
 		}
 	}], 
+	"organizations": [{
+		"name": "default", 
+		"config": {
+		}
+	}], 
 	"knowledgebases": [{
 		"name": "postgres1", 
+		"organization": "default", 
 		"endpoint": "llamacpp", 
 		"vectorstore": "postgres1", 
 		"textsplitter": "splitter", 
@@ -80,6 +86,7 @@
 		}
 	}, {
 		"name": "postgres2", 
+		"organization": "default", 
 		"endpoint": "llamacpp", 
 		"vectorstore": "postgres2", 
 		"textsplitter": "splitter", 
@@ -90,6 +97,7 @@
 		}
 	}, {
 		"name": "postgres3", 
+		"organization": "default", 
 		"endpoint": "llamacpp", 
 		"vectorstore": "postgres3", 
 		"textsplitter": "splitter", 

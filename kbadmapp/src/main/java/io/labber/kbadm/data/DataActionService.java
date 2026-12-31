@@ -465,8 +465,8 @@ public class DataActionService {
 				"The data action must name its knowledgebase in configuration."
 			);
 		}
-		if( !ChatSecurity.normalizeKb(action.getKnowledgebase()).equals(
-			ChatSecurity.normalizeKb(context.knowledgebase())
+		if( !ChatSecurity.normalize(action.getKnowledgebase()).equals(
+			ChatSecurity.normalize(context.knowledgebase())
 		) ) {
 			throw new DataActionConflictException(
 				"The data action does not belong to this knowledgebase."
@@ -493,7 +493,7 @@ public class DataActionService {
 			);
 		}
 		VectorstoreConfig vectorstore = config.getVectorstoreConfig(
-			action.getKnowledgebase(), knowledgebase
+			knowledgebase
 		);
 		if( vectorstore == null ) {
 			throw new IllegalStateException(
@@ -501,7 +501,7 @@ public class DataActionService {
 			);
 		}
 		DatasourceConfig datasource = config.getDatasourceConfig(
-			action.getKnowledgebase(), vectorstore
+			vectorstore
 		);
 		if( datasource == null ) {
 			throw new IllegalStateException(

@@ -33,17 +33,17 @@ public final class ChatSecurity {
 	}
 
 	/** Canonical identity shared by configuration and authorization. */
-	public static String normalizeKb(
-		String kb
+	public static String normalize(
+		String knowledgebase
 	) {
-		return Config.normalizeKb(kb);
+		return Config.normalize(knowledgebase);
 	}
 
 	/** Convert a configured knowledgebase to its canonical Spring Security authority. */
 	public static String authority(
 		String knowledgebase
 	) {
-		String normalized = normalizeKb(knowledgebase);
+		String normalized = normalize(knowledgebase);
 		if( normalized == null || normalized.isEmpty() ) {
 			throw new IllegalArgumentException("A knowledge base is required.");
 		}

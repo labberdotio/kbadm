@@ -911,7 +911,9 @@ public class ChatService {
 		return new io.labber.kbadm.synchronize.ImportContext()
 			.withKnowledgebase(context.knowledgebase())
 			.withOrganization(context.organization())
-			.withSharedStore(config.isVectorStoreShared(context.knowledgebase()));
+			.withSharedStore(config.isVectorStoreShared(
+				config.getKnowledgebaseConfig(context.knowledgebase())
+			));
 	}
 
 	/** The public, content-free result of a document lifecycle operation. */
@@ -1064,7 +1066,6 @@ public class ChatService {
 
 		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(target);
 		TextsplitterConfig textsplitter = config.getTextsplitterConfig(
-			target, 
 			knowledgebase
 		);
 		if( textsplitter == null ) {
@@ -1080,7 +1081,7 @@ public class ChatService {
 			driver.getStore(), 
 			driver, 
 			knowledgebase, 
-			config.getEndpointConfig(target, knowledgebase), 
+			config.getEndpointConfig(knowledgebase), 
 			textsplitter
 		);
 
@@ -1192,9 +1193,9 @@ public class ChatService {
 		String kb
 	) {
 		if( StringUtils.hasText(kb) ) {
-			return ChatSecurity.normalizeKb(kb);
+			return ChatSecurity.normalize(kb);
 		}
-		return ChatSecurity.normalizeKb(this.kb);
+		return ChatSecurity.normalize(this.kb);
 	}
 
 	/** Compare knowledgebase names using the same canonical identity as 
@@ -1203,8 +1204,8 @@ public class ChatService {
 		String left,
 		String right
 	) {
-		String normalizedLeft = ChatSecurity.normalizeKb(left);
-		String normalizedRight = ChatSecurity.normalizeKb(right);
+		String normalizedLeft = ChatSecurity.normalize(left);
+		String normalizedRight = ChatSecurity.normalize(right);
 		return normalizedLeft != null && normalizedLeft.equals(normalizedRight);
 	}
 
@@ -1220,7 +1221,7 @@ public class ChatService {
 		String kb
 	) throws Exception {
 		return storeDriverBuilder.getDriver(
-			ChatSecurity.normalizeKb(kb),
+			ChatSecurity.normalize(kb),
 			configLoader.loadConfig()
 		);
 	}
@@ -1383,7 +1384,9 @@ public class ChatService {
 		}
 		try {
 			Config config = this.configLoader.loadConfig();
-			boolean sharedStore = config.isVectorStoreShared(context.knowledgebase());
+			boolean sharedStore = config.isVectorStoreShared(
+				config.getKnowledgebaseConfig(context.knowledgebase())
+			);
 			IDriver driver = this.storeDriverBuilder.getDriver(
 				context.knowledgebase(), config
 			);

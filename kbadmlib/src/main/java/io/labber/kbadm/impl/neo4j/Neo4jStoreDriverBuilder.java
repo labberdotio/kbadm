@@ -100,11 +100,11 @@ public class Neo4jStoreDriverBuilder extends StoreDriverBuilder {
 	) throws KBException {
 
 		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(kb);
-		EndpointConfig endpoint = config.getEndpointConfig(kb, knowledgebase);
-		EndpointConfig chatEndpoint = config.getChatEndpointConfig(kb, knowledgebase);
-		VectorstoreConfig vectorstore = config.getVectorstoreConfig(kb, knowledgebase);
-		DatasourceConfig datasource = config.getDatasourceConfig(kb, vectorstore);
-		TextsplitterConfig textsplitter = config.getTextsplitterConfig(kb, knowledgebase);
+		EndpointConfig endpoint = config.getEndpointConfig(knowledgebase);
+		EndpointConfig chatEndpoint = config.getChatEndpointConfig(knowledgebase);
+		VectorstoreConfig vectorstore = config.getVectorstoreConfig(knowledgebase);
+		DatasourceConfig datasource = config.getDatasourceConfig(vectorstore);
+		TextsplitterConfig textsplitter = config.getTextsplitterConfig(knowledgebase);
 
 		return this.getDriver(
 			kb, 

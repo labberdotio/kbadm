@@ -72,8 +72,8 @@ public class ChatAccessService {
 	) {
 		ChatContext base = requireAnyChat(authentication);
 		String target = StringUtils.hasText(requestedKnowledgebase)
-			? ChatSecurity.normalizeKb(requestedKnowledgebase)
-			: ChatSecurity.normalizeKb(this.defaultKnowledgebase);
+			? ChatSecurity.normalize(requestedKnowledgebase)
+			: ChatSecurity.normalize(this.defaultKnowledgebase);
 		if( (target == null) || target.isEmpty() ||
 			!base.hasAuthority(ChatSecurity.authority(target)) ) {
 			throw new AccessDeniedException(
