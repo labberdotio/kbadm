@@ -1,0 +1,14 @@
+/*
+ * Global resets. The CRA default body margin (8px) would leave a white
+ * gutter around the shell; the app manages its own full-bleed layout.
+ */
+
+html,
+body,
+#root {
+	height: 100%;
+}
+
+body {
+	margin: 0;
+}
