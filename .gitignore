@@ -33,7 +33,14 @@ __pycache__/
 # The live config file the KB manager writes newly created
 # knowledge bases to; runtime state, never committed.
 kbadm-config.json
+peskb-config.json
 
 # War staged for the container build (build.sh)
 dist/
 
+
+# Local end-to-end test config with real connection settings and
+# credentials; selected via KBADM_CONFIG_PATH, never committed and
+# kept out of the classpath so it is never packaged.
+kbadm-config.local.json
+config.full.json

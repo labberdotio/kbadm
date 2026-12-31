@@ -30,6 +30,9 @@ public class ImportContext {
 	protected Timestamp created;
 	protected Timestamp modified;
 	protected String sha256;
+	protected String knowledgebase;
+	protected String organization;
+	protected boolean sharedStore;
 
 	/**
 	 * 
@@ -166,6 +169,102 @@ public class ImportContext {
 	public ImportContext withSha256(String sha256) {
 		this.sha256 = sha256;
 		return this;
+	}
+
+	/**
+	 * The canonical knowledge-base scope the import belongs to, or
+	 * null for a legacy import without scope.
+	 *
+	 * @return
+	 */
+	public String getKnowledgebase() {
+		return knowledgebase;
+	}
+
+	/**
+	 * 
+	 * @param knowledgebase
+	 */
+	public void setKnowledgebase(String knowledgebase) {
+		this.knowledgebase = knowledgebase;
+	}
+
+	/**
+	 * The organization scope the import belongs to, or null for a
+	 * legacy import without scope.
+	 *
+	 * @return
+	 */
+	public String getOrganization() {
+		return organization;
+	}
+
+	/**
+	 * 
+	 * @param organization
+	 */
+	public void setOrganization(String organization) {
+		this.organization = organization;
+	}
+
+	/**
+	 * Whether the target store is a shared physical store, where
+	 * every registry row and chunk must carry the exact organization
+	 * scope. A private store keeps its legacy unscoped rows.
+	 *
+	 * @return
+	 */
+	public boolean isSharedStore() {
+		return sharedStore;
+	}
+
+	/**
+	 * 
+	 * @param sharedStore
+	 */
+	public void setSharedStore(boolean sharedStore) {
+		this.sharedStore = sharedStore;
+	}
+
+	/**
+	 * 
+	 * @param knowledgebase
+	 * @return
+	 */
+	public ImportContext withKnowledgebase(String knowledgebase) {
+		this.knowledgebase = knowledgebase;
+		return this;
+	}
+
+	/**
+	 * 
+	 * @param organization
+	 * @return
+	 */
+	public ImportContext withOrganization(String organization) {
+		this.organization = organization;
+		return this;
+	}
+
+	/**
+	 * 
+	 * @param sharedStore
+	 * @return
+	 */
+	public ImportContext withSharedStore(boolean sharedStore) {
+		this.sharedStore = sharedStore;
+		return this;
+	}
+
+	/**
+	 * Whether the context carries a complete retrieval scope: both a
+	 * knowledge-base name and an organization.
+	 *
+	 * @return
+	 */
+	public boolean isScoped() {
+		return (knowledgebase != null) && !knowledgebase.trim().isEmpty()
+			&& (organization != null) && !organization.trim().isEmpty();
 	}
 
 }

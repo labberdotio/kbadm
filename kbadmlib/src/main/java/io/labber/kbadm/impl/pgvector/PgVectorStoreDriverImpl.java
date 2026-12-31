@@ -221,21 +221,33 @@ public class PgVectorStoreDriverImpl extends Driver {
 					reason TEXT,
 					sha256 CHAR(64),
 					tags TEXT,
+					knowledgebase VARCHAR(255),
+					organization VARCHAR(255),
 					created TIMESTAMPTZ,
 					modified TIMESTAMPTZ,
 					timestamp TIMESTAMPTZ
 				)
 				""", this.getDocumentStoreTableName()));
 
-		// The content hash and the tag list were added after the
-		// first document registries; older schemas only gain the
-		// columns, never new data.
+		// The content hash, the tag list, and the organization retrieval
+		// scope were added after the first document registries; older
+		// schemas only gain the columns, never new data. Legacy rows
+		// keep NULL scope and stay readable only in private stores,
+		// where the retrieval wrapper accepts them.
 		this.jdbcTemplate().execute(String.format(
 			"ALTER TABLE %s ADD COLUMN IF NOT EXISTS sha256 CHAR(64)",
 			this.getDocumentStoreTableName()
 		));
 		this.jdbcTemplate().execute(String.format(
 			"ALTER TABLE %s ADD COLUMN IF NOT EXISTS tags TEXT",
+			this.getDocumentStoreTableName()
+		));
+		this.jdbcTemplate().execute(String.format(
+			"ALTER TABLE %s ADD COLUMN IF NOT EXISTS knowledgebase VARCHAR(255)",
+			this.getDocumentStoreTableName()
+		));
+		this.jdbcTemplate().execute(String.format(
+			"ALTER TABLE %s ADD COLUMN IF NOT EXISTS organization VARCHAR(255)",
 			this.getDocumentStoreTableName()
 		));
 		this.jdbcTemplate().execute(String.format(
@@ -953,7 +965,7 @@ public class PgVectorStoreDriverImpl extends Driver {
 		}
 
 		String SQL_INSERT = "INSERT INTO " + this.getDocumentStoreTableName() +
-			"(id, name, description, chunks, total, status, reason, sha256, tags, created, modified, timestamp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+			"(id, name, description, chunks, total, status, reason, sha256, tags, knowledgebase, organization, created, modified, timestamp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 		try {
 
@@ -970,6 +982,9 @@ public class PgVectorStoreDriverImpl extends Driver {
 				tags = String.join(",", document.getTags());
 			}
 
+			String knowledgebase = (document.getKnowledgebase() != null) ? document.getKnowledgebase().trim() : null;
+			String organization = (document.getOrganization() != null) ? document.getOrganization().trim() : null;
+
 			this.jdbcTemplate.update(
 				SQL_INSERT, 
 				UUID.fromString(document.getId()), 
@@ -981,6 +996,8 @@ public class PgVectorStoreDriverImpl extends Driver {
 				document.getReason(), 
 				sha256, 
 				tags, 
+				knowledgebase, 
+				organization, 
 				created, 
 				modified, 
 				timestamp
@@ -1020,6 +1037,7 @@ public class PgVectorStoreDriverImpl extends Driver {
 		String SQL_UPDATE = "UPDATE " + this.getDocumentStoreTableName() +
 			" SET description = ?, chunks = ?, total = ?, status = ?, reason = ?,"
 				+ " sha256 = COALESCE(?, sha256), tags = COALESCE(?, tags),"
+				+ " knowledgebase = COALESCE(?, knowledgebase), organization = COALESCE(?, organization),"
 				+ " created = COALESCE(?, created), modified = COALESCE(?, modified),"
 				+ " timestamp = COALESCE(?, timestamp)"
 				+ " WHERE id = ?";
@@ -1035,6 +1053,9 @@ public class PgVectorStoreDriverImpl extends Driver {
 				tags = String.join(",", document.getTags());
 			}
 
+			String knowledgebase = (document.getKnowledgebase() != null) ? document.getKnowledgebase().trim() : null;
+			String organization = (document.getOrganization() != null) ? document.getOrganization().trim() : null;
+
 			this.jdbcTemplate.update(
 				SQL_UPDATE, 
 				document.getDescription(), 
@@ -1044,6 +1065,8 @@ public class PgVectorStoreDriverImpl extends Driver {
 				document.getReason(), 
 				sha256, 
 				tags, 
+				knowledgebase, 
+				organization, 
 				document.getCreated(), 
 				document.getModified(), 
 				document.getTimestamp(), 

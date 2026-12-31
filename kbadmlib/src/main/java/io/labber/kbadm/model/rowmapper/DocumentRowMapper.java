@@ -63,6 +63,20 @@ public class DocumentRowMapper implements RowMapper<Document> {
 			// The tags column is not in this schema.
 		}
 
+		// The organization retrieval scope are optional columns on
+		// schemas created before the scope lifecycle; legacy rows
+		// simply do not carry them and stay NULL.
+		try {
+			document.setKnowledgebase(rs.getString("knowledgebase"));
+		} catch( SQLException e ) {
+			// The knowledgebase column is not in this schema.
+		}
+		try {
+			document.setOrganization(rs.getString("organization"));
+		} catch( SQLException e ) {
+			// The organization column is not in this schema.
+		}
+
 		return document;
 	}
 

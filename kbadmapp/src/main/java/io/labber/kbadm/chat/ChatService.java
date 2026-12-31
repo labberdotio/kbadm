@@ -11,8 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.function.Consumer;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -21,18 +20,22 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.content.Media;
-import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 import org.springframework.util.StringUtils;
 
+import io.labber.kbadm.WireJson;
 import io.labber.kbadm.config.Config;
 import io.labber.kbadm.config.ConfigLoader;
+import io.labber.kbadm.config.ChatSecurity;
 import io.labber.kbadm.config.KnowledgebaseConfig;
 import io.labber.kbadm.config.TextsplitterConfig;
 import io.labber.kbadm.driver.IDriver;
@@ -40,6 +43,10 @@ import io.labber.kbadm.synchronize.DocumentSynchronizer;
 import io.labber.kbadm.store.StoreDriverBuilder;
 import jakarta.annotation.PostConstruct;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Sinks;
+
+
+import io.labber.kbadm.data.DataActionResult;
 
 /**
  * 
@@ -77,18 +84,18 @@ public class ChatService {
 		"Represent this sentence for searching relevant passages: "
 	);
 
-	protected ChatClient chatClient = null;
-	protected VectorStore vectorStore = null;
-
-	protected NeighborRagAdvisor vectorStoreAdvisor = null;
-	protected MessageChatMemoryAdvisor chatMemoryAdvisor = null;
-	protected JdbcChatMemoryRepository chatMemoryRepository = null;
 
 	@Autowired
 	protected StoreDriverBuilder storeDriverBuilder;
 
 	@Autowired
 	protected ConfigLoader configLoader = null;
+
+	@Autowired
+	protected ChatAccessService chatAccessService;
+
+	@Autowired
+	protected ChatDataActionTools chatDataActionTools;
 
 	// protected String kb = "kbzero";
 
@@ -111,32 +118,12 @@ public class ChatService {
 	 */
 	public ChatClient chatClient() {
 
-		if( this.chatClient != null ) {
-			return this.chatClient;
-		}
-
 		try {
-
-			Config config = null;
-
-			config = configLoader.loadConfig();
-
-			ChatClient chatClient = storeDriverBuilder.getDriver(
-				kb, 
-				config
-			).chatClient();
-
-			this.chatClient = chatClient;
-
-			return chatClient;
-
+			return this.driverFor(this.kb).chatClient();
 		} catch( Exception e ) {
-			// 
-		} finally {
-			// 
+			return null;
 		}
 
-		return null;
 	}
 
 	/**
@@ -144,33 +131,9 @@ public class ChatService {
 	 * @return
 	 */
 	public VectorStore vectorStore() {
-
-		if( this.vectorStore != null ) {
-			return this.vectorStore;
-		}
-
-		Config config = null;
-
-		try {
-
-			config = configLoader.loadConfig();
-
-			VectorStore vectorStore = storeDriverBuilder.getDriver(
-				kb, 
-				config
-			).vectorStore();
-
-			this.vectorStore = vectorStore;
-
-			return vectorStore;
-
-		} catch( Exception e ) {
-			// 
-		} finally {
-			// 
-		}
-
-		return null;
+		throw new AccessDeniedException(
+			"Raw vector-store access requires an authenticated chat context."
+		);
 	}
 
 	/**
@@ -178,107 +141,28 @@ public class ChatService {
 	 * @return
 	 */
 	public NeighborRagAdvisor vectorStoreAdvisor() {
-
-		if( this.vectorStoreAdvisor != null ) {
-			return this.vectorStoreAdvisor;
-		}
-
-		VectorStore vectorStore = this.vectorStore();
-
-		NeighborRagAdvisor vectorStoreAdvisor = new NeighborRagAdvisor(
-			new UnwrappingVectorStore(
-				vectorStore, this.queryPrefixFor(this.kb)
-			),
-			vectorStore,
-			KB_SEARCH_TOP_K,
-			this.neighborRadiusFor(this.kb),
-			this.neighborBudgetFor(this.kb)
-		).withOrder(KB_ADVISOR_ORDER);
-
-		this.vectorStoreAdvisor = vectorStoreAdvisor;
-
-		return vectorStoreAdvisor;
+		throw new AccessDeniedException(
+			"RAG retrieval requires an authenticated chat context."
+		);
 	}
 
 	/**
-	 * The JDBC-backed chat memory repository over the chat
-	 * knowledge base's datasource, so conversations persist across
-	 * requests and restarts and a chat resumed by its UUID rebuilds
-	 * its context from the database. Null on backends without a
-	 * JDBC datasource.
-	 *
-	 * @return
+	 * Legacy unscoped memory access is deliberately disabled. Secured chat
+	 * always constructs a repository and advisor from a {@link ChatContext}.
 	 */
-	public JdbcChatMemoryRepository chatMemoryRepository(
-		
-	) {
-
-		if( this.chatMemoryRepository != null ) {
-			return this.chatMemoryRepository;
-		}
-
-		try {
-
-			Config config = configLoader.loadConfig();
-
-			JdbcTemplate jdbcTemplate = storeDriverBuilder.getDriver(
-				kb, 
-				config
-			).jdbcTemplate();
-
-			if( jdbcTemplate != null ) {
-				this.chatMemoryRepository = new JdbcChatMemoryRepository(
-					jdbcTemplate
-				);
-			}
-
-			return this.chatMemoryRepository;
-
-		} catch( Exception e ) {
-			// 
-		}
-
-		return null;
-
+	@Deprecated
+	public JdbcChatMemoryRepository chatMemoryRepository() {
+		throw new AccessDeniedException(
+			"Chat memory requires an authenticated chat context."
+		);
 	}
 
-	/**
-	 * 
-	 * @return
-	 */
-	public MessageChatMemoryAdvisor chatMemoryAdvisor(
-		
-	) {
-
-		if( this.chatMemoryAdvisor != null ) {
-			return this.chatMemoryAdvisor;
-		}
-
-		// The SQL backends persist the conversation history in the
-		// chat_message table; backends without a JDBC datasource
-		// keep the in-memory store.
-		// 
-		// ChatMemoryRepository chatMemoryRepository = new InMemoryChatMemoryRepository();
-		org.springframework.ai.chat.memory.ChatMemoryRepository chatMemoryRepository = this.chatMemoryRepository();
-		if( chatMemoryRepository == null ) {
-			chatMemoryRepository = new ChatMemoryRepository();
-		}
-
-		// 
-		ChatMemory chatMemory = MessageWindowChatMemory.builder()
-			.chatMemoryRepository(chatMemoryRepository)
-			.maxMessages(20)
-			.build();
-
-		MessageChatMemoryAdvisor chatMemoryAdvisor = MessageChatMemoryAdvisor.builder(
-			chatMemory
-		)
-		.order(MEM_ADVISOR_ORDER)
-		.build();
-
-		this.chatMemoryAdvisor = chatMemoryAdvisor;
-
-		return chatMemoryAdvisor;
+	/** Legacy unscoped memory access is deliberately disabled. */
+	@Deprecated
+	public MessageChatMemoryAdvisor chatMemoryAdvisor() {
+		throw new AccessDeniedException(
+			"Chat memory requires an authenticated chat context."
+		);
 	}
 
 	/**
@@ -390,60 +274,21 @@ public class ChatService {
 	}
 
 	/**
-	 * Resolve the conversation id of a chat request: a client-supplied
-	 * UUID resumes that chat, anything else starts a new chat with a
-	 * freshly generated UUID, the same way documents get one.
-	 *
-	 * @param chatId the client-supplied chat id, possibly null
-	 * @return the conversation id to use
-	 */
-	protected String resolveChatId(
-		String chatId
-	) {
-
-		if( StringUtils.hasText(chatId) ) {
-			try {
-				UUID.fromString(chatId);
-				return chatId;
-			} catch( IllegalArgumentException e ) {
-				// Not a UUID; start a new chat instead.
-			}
-		}
-
-		return UUID.randomUUID().toString();
-
-	}
-
-	/**
-	 * Store the finished exchange in the chat history: the user prompt
-	 * and the assistant answer with its reasoning. Failures are logged
-	 * and never break the chat.
-	 *
-	 * @param conversationId the chat UUID
-	 * @param prompt the user prompt
-	 * @param state the accumulated stream state
-	 * @param kb the knowledge base whose chat memory stores the record
+	 * Store the finished exchange through the repository bound to the
+	 * authenticated principal, organization and knowledgebase. No 
+	 * unscoped repository is consulted when the stream ends.
 	 */
 	protected void saveChatHistory(
+		JdbcChatMemoryRepository repository,
 		String conversationId, 
 		String prompt, 
-		StreamState state, 
-		String kb
+		StreamState state
 	) {
-
-		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(kb);
-
-		if( repository == null ) {
-			return;
-		}
 
 		try {
 
 			repository.append(
-				conversationId, 
-				"user", 
-				prompt, 
-				null
+				conversationId, "user", prompt, null
 			);
 
 			String assistantId = repository.append(
@@ -453,14 +298,9 @@ public class ChatService {
 				(state.reasoningAll.length() > 0) ? state.reasoningAll.toString() : null
 			);
 
-			// The chunks the answer was grounded in become citations
-			// of the assistant message, so the chat apps can show
-			// which documents - and which parts of them - it drew on.
 			if( assistantId != null && !state.sources.isEmpty() ) {
 				repository.saveSources(
-					conversationId, 
-					assistantId, 
-					state.sources
+					conversationId, assistantId, state.sources
 				);
 			}
 
@@ -828,106 +668,284 @@ public class ChatService {
 	public static final String SCAN_TAG = "scanned";
 
 	/**
-	 * 
-	 * @param prompt
-	 * @return
+	 * The only client-facing chat entry point. Authentication, organization,
+	 * roles, knowledgebase assignments and action grants come from Spring
+	 * Security; the JSON body can select an assigned knowledgebase but can
+	 * never grant a scope.
+	 *
+	 * @param request the chat, import and confirmation request
+	 * @param authentication the authenticated principal
+	 * @return request-local chat and action events
 	 */
 	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
-		String prompt
-	) {
-		return this.chat(prompt, null, false);
-	}
-
-	/**
-	 * Stream the answer to a prompt with optional image attachments,
-	 * saving the image attachments into the knowledge base when the
-	 * request asks for it (saveToKb). Each saved scan becomes a
-	 * faithful full-text transcription of the image, run through the
-	 * vision model as its own call and synchronized through the full
-	 * document lifecycle.
-	 * 
-	 * @param prompt
-	 * @param attachments
-	 * @param saveToKb
-	 * @return
-	 */
-	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
-		String prompt, 
-		List<ChatAttachment> attachments, 
-		boolean saveToKb
-	) {
-		return this.chat(prompt, attachments, saveToKb, null);
-	}
-
-	/**
-	 * Stream the answer to a prompt in a chat identified by its
-	 * conversation id, saving the image attachments into the
-	 * knowledge base when the request asks for it (saveToKb).
-	 * 
-	 * @param prompt
-	 * @param attachments
-	 * @param saveToKb
-	 * @param chatId the chat UUID to continue, null to start a new chat
-	 * @return
-	 */
-	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
-		String prompt, 
-		List<ChatAttachment> attachments, 
-		boolean saveToKb, 
-		String chatId
-	) {
-		return this.chat(prompt, attachments, saveToKb, chatId, null);
-	}
-
-	/**
-	 * Stream the answer to a prompt in a chat identified by its
-	 * conversation id, answering from the given knowledge base. A
-	 * null or empty kb falls back to the configured default
-	 * (kbadm.chat.kb). Saves the image attachments into the
-	 * knowledge base when the request asks for it (saveToKb).
-	 * 
-	 * @param prompt
-	 * @param attachments
-	 * @param saveToKb
-	 * @param chatId the chat UUID to continue, null to start a new chat
-	 * @param kb the knowledge base to answer from, null for the default
-	 * @return
-	 */
-	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
-		String prompt, 
-		List<ChatAttachment> attachments, 
-		boolean saveToKb, 
-		String chatId, 
-		String kb
+		ChatRequest request,
+		Authentication authentication
 	) {
 
-		if( saveToKb ) {
-			this.saveAttachments(attachments, kb);
+		if( request == null ) {
+			throw new IllegalArgumentException("A chat request is required.");
 		}
 
-		return this.chat(prompt, attachments, chatId, kb);
+		ChatContext context = this.chatAccessService.requireChat(
+			authentication, request.getKb()
+		);
+		if( request.getChatId() != null ) {
+			// A supplied id is a resume request, never a request to create
+			// a replacement conversation. The registry check is essential:
+			// a UUID alone is not an authorization credential.
+			context = this.chatAccessService.requireConversation(
+				authentication, request.getKb(), request.getChatId()
+			);
+		}
+
+		// Check every requested permission before reserving a conversation or
+		// doing any import/model work. A denied request must not leave a new
+		// owner-bound conversation behind.
+		if( request.isSaveToKb() ||
+			(request.getImports() != null && !request.getImports().isEmpty()) ) {
+			this.chatAccessService.requireImport(context);
+		}
+		if( request.getConfirmPlanId() != null ) {
+			// The plan's own action is the authority on which grant
+			// matters; this pre-check only keeps a denied request from
+			// reserving a conversation. The executor re-checks the
+			// plan's exact action grant.
+			this.chatAccessService.requireAnyWriteAction(context);
+		}
+
+		final String conversation;
+		final JdbcChatMemoryRepository repository;
+		if( request.getChatId() != null ) {
+			conversation = request.getChatId().trim();
+			repository = this.chatMemoryRepositoryFor(context);
+			if( !repository.conversationOwned(conversation) ) {
+				throw new AccessDeniedException(
+					"The conversation is not accessible."
+				);
+			}
+		} else {
+			conversation = UUID.randomUUID().toString();
+			repository = this.chatMemoryRepositoryFor(context);
+			repository.reserveConversation(conversation);
+		}
+
+		return this.chatSecured(
+			request, context, conversation, repository
+		);
 
 	}
 
 	/**
-	 * Save the image attachments into the knowledge base as
-	 * documents: each image is transcribed by the vision model in
-	 * its own call and the transcription is synchronized through the
-	 * full document lifecycle (split, embed with the lifecycle chunk
-	 * metadata, validate, register). Failures are logged and never
-	 * break the chat answer.
-	 * 
-	 * @param attachments
-	 * @param kb the knowledge base to save into, null for the default
+	 * Build all mutable stream state for one request. The replaying sink
+	 * also carries import/confirmation outcomes emitted before the model
+	 * stream is subscribed; it is never stored on the singleton service.
+	 */
+	protected Flux<ServerSentEvent<ChatTypeResponse>> chatSecured(
+		ChatRequest request,
+		ChatContext context,
+		String conversation,
+		JdbcChatMemoryRepository repository
+	) {
+
+		Sinks.Many<ChatActionEvent> actionSink = Sinks.many().replay().all();
+		Consumer<ChatActionEvent> events = event -> {
+			if( event != null ) {
+				actionSink.tryEmitNext(event);
+			}
+		};
+		List<ToolCallback> callbacks = this.chatDataActionTools.callbacks(
+			context, conversation, events
+		);
+
+		return Flux.defer(
+			() -> {
+				ServerSentEvent<ChatTypeResponse> chatIdEvent =
+					this.chatIdEvent(conversation);
+				Flux<ServerSentEvent<ChatTypeResponse>> actionStream =
+					actionSink.asFlux().map(this::actionEvent);
+				String failureEvent = "import-error";
+				try {
+					this.importDocuments(request, context, events);
+					failureEvent = "scan-error";
+					if( request.isSaveToKb() ) {
+						this.saveAttachments(
+							request.getAttachments(), context, events
+						);
+					}
+					failureEvent = "data-confirm-error";
+					if( request.getConfirmPlanId() != null ) {
+						DataActionResult result = this.chatDataActionTools.confirm(
+							context, conversation, request.getConfirmPlanId()
+						);
+						events.accept(new ChatActionEvent(
+							"data-confirm", WireJson.toJson(result)
+						));
+					}
+				} catch( Exception e ) {
+					// Do not invoke the model after a failed import or
+					// confirmation. The error contains a type, not values
+					// from the document, SQL or credentials.
+					events.accept(new ChatActionEvent(
+						failureEvent, this.errorJson(e)
+					));
+					actionSink.tryEmitComplete();
+					return Flux.just(chatIdEvent).concatWith(actionStream);
+				}
+
+				final Flux<ServerSentEvent<ChatTypeResponse>> modelStream;
+				if( StringUtils.hasText(request.getPrompt()) ||
+					!toMedia(request.getAttachments()).isEmpty() ) {
+					modelStream = this.streamChat(
+						request, context, conversation, repository,
+						callbacks, actionSink
+					);
+				} else {
+					// Import-only and confirmation-only requests still get
+					// a normal terminal event sequence, without a model call.
+					modelStream = Flux.defer(
+						() -> Flux.fromIterable(
+							this.finishEvents(new StreamState())
+						)
+					).doFinally(
+						signal -> actionSink.tryEmitComplete()
+					);
+				}
+
+				return Flux.just(chatIdEvent).concatWith(
+					Flux.merge(actionStream, modelStream)
+				);
+			}
+		);
+
+	}
+
+	/** The first event of every stream, including action-only requests. */
+	protected ServerSentEvent<ChatTypeResponse> chatIdEvent(
+		String conversation
+	) {
+		return ServerSentEvent.<ChatTypeResponse>builder()
+			.id("chat")
+			.event("chat-id")
+			.data(
+				new ChatTypeResponse(
+					"chat", "chat-1", "chat-id", conversation
+				)
+			)
+			.build();
+	}
+
+	/** Adapt an internal action outcome to the chat SSE envelope. */
+	protected ServerSentEvent<ChatTypeResponse> actionEvent(
+		ChatActionEvent event
+	) {
+		return ServerSentEvent.<ChatTypeResponse>builder()
+			.id("action")
+			.event(event.event())
+			.data(
+				new ChatTypeResponse(
+					"action", "action-1", event.event(), event.content()
+				)
+			)
+			.build();
+	}
+
+	/** A non-sensitive error payload for an action or stream event. */
+	protected String errorJson(
+		Throwable error
+	) {
+		return WireJson.toJson(
+			Map.of("error", error.getClass().getSimpleName())
+		);
+	}
+
+	/** Import text through the existing three-table document lifecycle. */
+	protected void importDocuments(
+		ChatRequest request,
+		ChatContext context,
+		Consumer<ChatActionEvent> events
+	) throws Exception {
+
+		if( request.getImports() == null || request.getImports().isEmpty() ) {
+			return;
+		}
+		DocumentSynchronizer synchronizer = this.getSynchronizer(context.knowledgebase());
+		io.labber.kbadm.synchronize.ImportContext importContext =
+			this.importContext(context);
+		for( ChatImport item : request.getImports() ) {
+			if( item == null || !StringUtils.hasText(item.name()) ||
+				!StringUtils.hasText(item.text()) ||
+				item.name().contains("/") || item.name().contains("\\") ||
+				".".equals(item.name()) || "..".equals(item.name()) ) {
+				throw new IllegalArgumentException(
+					"Each import needs a document name and non-empty text."
+				);
+			}
+			io.labber.kbadm.model.Document document = synchronizer
+				.synchronizeText(
+					item.name().trim(), item.text(), importContext
+				);
+			events.accept(new ChatActionEvent(
+				"import-complete", WireJson.toJson(this.documentResult(document))
+			));
+		}
+
+	}
+
+	/**
+	 * The import metadata for an authenticated chat's document
+	 * saves: the knowledgebase and organization the request is scoped
+	 * to, and whether the knowledgebase's physical vector store is
+	 * shared, which decides whether the lifecycle must stamp scope
+	 * onto every chunk and row or may keep serving legacy unscoped
+	 * rows. The scope comes from the authenticated context and the
+	 * server configuration alone; the request JSON cannot widen it.
+	 *
+	 * @param context the immutable authenticated scope
+	 * @return the import metadata
+	 * @throws Exception when the configuration cannot be loaded
+	 */
+	protected io.labber.kbadm.synchronize.ImportContext importContext(
+		ChatContext context
+	) throws Exception {
+		Config config = this.configLoader.loadConfig();
+		return new io.labber.kbadm.synchronize.ImportContext()
+			.withKnowledgebase(context.knowledgebase())
+			.withOrganization(context.organization())
+			.withSharedStore(config.isVectorStoreShared(context.knowledgebase()));
+	}
+
+	/** The public, content-free result of a document lifecycle operation. */
+	protected Map<String, Object> documentResult(
+		io.labber.kbadm.model.Document document
+	) {
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		result.put("name", document.getName());
+		result.put("id", document.getId());
+		result.put("status", document.getStatus());
+		result.put("reason", document.getReason());
+		result.put("chunks", document.getChunks());
+		return result;
+	}
+
+	/**
+	 * Save image attachments through the full document lifecycle. The
+	 * context and event sink are request-local; no image or transcription
+	 * is written when the principal lacks import permission. Saves run
+	 * under the authenticated organization import scope, so the saved
+	 * chunks and rows carry it.
 	 */
 	protected void saveAttachments(
 		List<ChatAttachment> attachments, 
-		String kb
-	) {
+		ChatContext context,
+		Consumer<ChatActionEvent> events
+	) throws Exception {
 
 		if( (attachments == null) || (attachments.isEmpty()) ) {
 			return;
 		}
+
+		io.labber.kbadm.synchronize.ImportContext importContext =
+			this.importContext(context);
 
 		for( ChatAttachment attachment : attachments ) {
 
@@ -943,17 +961,27 @@ public class ChatService {
 				}
 
 				String document = this.scanDocumentName(attachment);
-				String text = this.transcribe(media);
+				String text = this.transcribe(
+					this.chatClientFor(context.knowledgebase()), media
+				);
 
 				if( !StringUtils.hasText(text) ) {
-					System.out.println(" Scan " + document + " has no transcription, skip save");
-					continue;
+					throw new IllegalStateException(
+						"The vision model returned no transcription."
+					);
 				}
 
-				this.getSynchronizer(kb).synchronizeText(document, text);
+				io.labber.kbadm.model.Document saved = this
+					.getSynchronizer(context.knowledgebase())
+					.synchronizeText(document, text, importContext);
+				events.accept(new ChatActionEvent(
+					"scan-complete", WireJson.toJson(this.documentResult(saved))
+				));
 
 			} catch( Exception e ) {
-				System.out.println(" Failed to save scan attachment: " + e.getMessage());
+				events.accept(new ChatActionEvent(
+					"scan-error", this.errorJson(e)
+				));
 			}
 
 		}
@@ -976,22 +1004,6 @@ public class ChatService {
 		}
 
 		return "scan-" + System.currentTimeMillis() + ".txt";
-
-	}
-
-	/**
-	 * Run a dedicated vision model call that transcribes the image
-	 * text faithfully; the transcription is what gets saved into the
-	 * knowledge base, not the answer to the user's question.
-	 * 
-	 * @param media the image to transcribe
-	 * @return the transcription, null when the model call fails
-	 */
-	protected String transcribe(
-		Media media
-	) {
-
-		return this.transcribe(this.chatClient(), media);
 
 	}
 
@@ -1034,167 +1046,6 @@ public class ChatService {
 	}
 
 	/**
-	 * Scan one image into a knowledge base: the knowledge base's
-	 * vision model transcribes the image in a dedicated call, and
-	 * the transcription is synchronized through the full document
-	 * lifecycle (split, embed, validate, register). This is the
-	 * scan endpoint's core for a single image; the model reads the
-	 * image, it does not answer a question about it.
-	 *
-	 * @param kb the knowledge base to save into, null for the default
-	 * @param name the document name, which doubles as the source
-	 * @param data the image bytes
-	 * @param mimeType the image's mime type
-	 * @return the result map: name, id, status, reason, pages,
-	 * chunks and the transcription's character count
-	 * @throws Exception
-	 */
-	public Map<String, Object> scan(
-		String kb,
-		String name,
-		byte[] data,
-		String mimeType
-	) throws Exception {
-
-		return this.scanPages(
-			kb,
-			name,
-			List.of(data),
-			mimeType
-		);
-
-	}
-
-	/**
-	 * Scan a set of page images into one knowledge-base document:
-	 * the vision model transcribes each image in its own call, the
-	 * transcriptions are stitched into a single text separated by
-	 * page markers, and the result is saved once through the full
-	 * document lifecycle. Tables and figures that span pages stay
-	 * in one document, so retrieval can tie a page's values to
-	 * another's; one page failing transcription fails the whole
-	 * scan rather than saving a silently incomplete document.
-	 *
-	 * @param kb the knowledge base to save into, null for the default
-	 * @param name the document name, which doubles as the source
-	 * @param pages the page images in page order
-	 * @param mimeType the images' mime type
-	 * @return the result map: name, id, status, reason, pages,
-	 * chunks and the stitched transcription's character count
-	 * @throws Exception
-	 */
-	public Map<String, Object> scanPages(
-		String kb,
-		String name,
-		List<byte[]> pages,
-		String mimeType
-	) throws Exception {
-
-		final String targetKb = this.resolveKb(kb);
-
-		if( (pages == null) || pages.isEmpty() ) {
-			throw new IllegalArgumentException("No page images given.");
-		}
-
-		final long started = System.currentTimeMillis();
-		System.out.println(
-			" Scan start: " + targetKb + " / " + name
-				+ " (" + pages.size() + " pages)"
-		);
-
-		ChatClient client = this.chatClientFor(targetKb);
-		org.springframework.util.MimeType type =
-			org.springframework.util.MimeTypeUtils.parseMimeType(
-				StringUtils.hasText(mimeType) ? mimeType : "image/png"
-			);
-
-		StringBuilder text = new StringBuilder();
-
-		for( int i = 0; i < pages.size(); i++ ) {
-
-			byte[] data = pages.get(i);
-
-			if( (data == null) || (data.length == 0) ) {
-				throw new IllegalArgumentException(
-					"Page " + (i + 1) + " of " + pages.size()
-						+ " carries no image data."
-				);
-			}
-
-			Media media = Media.builder()
-				.mimeType(type)
-				.data(data)
-				.name(name + " p" + (i + 1))
-				.build();
-
-			final long pageStarted = System.currentTimeMillis();
-			String pageText = this.transcribe(client, media);
-
-			System.out.println(
-				" Scan transcribed page " + (i + 1) + "/" + pages.size()
-					+ " of " + name + " in "
-					+ ((System.currentTimeMillis() - pageStarted) / 1000)
-					+ "s"
-			);
-
-			if( !StringUtils.hasText(pageText) ) {
-				throw new IllegalStateException(
-					"The vision model returned no transcription for page "
-						+ (i + 1) + " of " + pages.size() + " of " + name
-				);
-			}
-
-			// The marker ties a chunk's text to its page even when
-			// a chunk straddles a page boundary.
-			if( text.length() > 0 ) {
-				text.append("\n\n");
-			}
-			text.append("[page ").append(i + 1)
-				.append(" of ").append(pages.size()).append("]\n\n")
-				.append(pageText);
-
-		}
-
-		String stitched = text.toString();
-
-		io.labber.kbadm.model.Document document = this.getSynchronizer(targetKb)
-			.synchronizeText(name, stitched);
-
-		// Stamp the scan tag so scanned documents show up in the
-		// document listing and the desktop's tag folders; the tags
-		// the document already carries (a re-scan of a previously
-		// tagged document) are kept.
-		IDriver driver = this.driverFor(targetKb);
-		List<String> tags = new ArrayList<String>(driver.getTags(document));
-		if( !tags.contains(SCAN_TAG) ) {
-			tags.add(SCAN_TAG);
-			document.setTags(tags);
-			driver.updateDocument(document);
-			driver.saveTags(document, tags);
-		}
-
-		System.out.println(
-			" Scan saved " + name + ": " + document.getStatus()
-				+ ", " + pages.size() + " pages, " + document.getChunks()
-				+ " chunks in "
-				+ ((System.currentTimeMillis() - started) / 1000) + "s"
-		);
-
-		Map<String, Object> result = new LinkedHashMap<String, Object>();
-		result.put("action", "scanned");
-		result.put("name", document.getName());
-		result.put("id", document.getId());
-		result.put("status", document.getStatus());
-		result.put("reason", document.getReason());
-		result.put("pages", pages.size());
-		result.put("chunks", document.getChunks());
-		result.put("characters", stitched.length());
-
-		return result;
-
-	}
-
-	/**
 	 * Build a DocumentSynchronizer for a knowledge base with
 	 * the knowledge base's textsplitter configuration, the same way
 	 * the document load path builds it.
@@ -1207,13 +1058,13 @@ public class ChatService {
 		String kb
 	) throws Exception {
 
-		final String targetKb = this.resolveKb(kb);
+		final String target = this.resolve(kb);
 
 		Config config = configLoader.loadConfig();
 
-		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(targetKb);
+		KnowledgebaseConfig knowledgebase = config.getKnowledgebaseConfig(target);
 		TextsplitterConfig textsplitter = config.getTextsplitterConfig(
-			targetKb, 
+			target, 
 			knowledgebase
 		);
 		if( textsplitter == null ) {
@@ -1221,7 +1072,7 @@ public class ChatService {
 		}
 
 		IDriver driver = storeDriverBuilder.getDriver(
-			targetKb, 
+			target, 
 			config
 		);
 
@@ -1229,140 +1080,66 @@ public class ChatService {
 			driver.getStore(), 
 			driver, 
 			knowledgebase, 
-			config.getEndpointConfig(targetKb, knowledgebase), 
+			config.getEndpointConfig(target, knowledgebase), 
 			textsplitter
 		);
 
 	}
 
 	/**
-	 * Stream the answer to a prompt with optional image attachments. Text
-	 * only prompts run the full pipeline (vector store RAG, memory, re2,
-	 * suggestions); prompts with image attachments skip the advisors that
-	 * would break the media message or force a RAG refusal on the image
-	 * question, and the images go to the vision model as message media.
-	 * 
-	 * @param prompt
-	 * @param attachments
-	 * @return
+	 * Run the model stream with request-bound memory, retrieval and
+	 * tool callbacks. No callback or event sink is shared with another
+	 * authenticated request.
 	 */
-	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
-		String prompt, 
-		List<ChatAttachment> attachments
-	) {
-		return this.chat(prompt, attachments, null);
-	}
-
-	/**
-	 * Stream the answer to a prompt in a chat identified by its
-	 * conversation id, with optional image attachments. A null or
-	 * invalid chatId starts a new chat with a freshly generated
-	 * UUID, which the first event reports to the client so the chat
-	 * window can keep it and resume the chat later. The chat memory
-	 * advisor builds the prompt context from the conversation's
-	 * stored history, and the finished exchange, reasoning included,
-	 * is stored in the chat history when the stream ends.
-	 * 
-	 * @param prompt
-	 * @param attachments
-	 * @param chatId the chat UUID to continue, null to start a new chat
-	 * @return
-	 */
-	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
-		String prompt, 
-		List<ChatAttachment> attachments, 
-		String chatId
-	) {
-		return this.chat(prompt, attachments, chatId, null);
-	}
-
-	/**
-	 * Stream the answer to a prompt in a chat identified by its
-	 * conversation id, answering from the given knowledge base, with
-	 * optional image attachments. A null or invalid chatId starts a
-	 * new chat with a freshly generated UUID, which the first event
-	 * reports to the client so the chat window can keep it and resume
-	 * the chat later. The chat memory advisor builds the prompt
-	 * context from the conversation's stored history, and the
-	 * finished exchange, reasoning included, is stored in the chat
-	 * history when the stream ends.
-	 * 
-	 * @param prompt
-	 * @param attachments
-	 * @param chatId the chat UUID to continue, null to start a new chat
-	 * @param kb the knowledge base to answer from, null for the default
-	 * @return
-	 */
-	public Flux<ServerSentEvent<ChatTypeResponse>> chat(
-		String prompt, 
-		List<ChatAttachment> attachments, 
-		String chatId, 
-		String kb
+	protected Flux<ServerSentEvent<ChatTypeResponse>> streamChat(
+		ChatRequest request,
+		ChatContext context,
+		String conversation,
+		JdbcChatMemoryRepository repository,
+		List<ToolCallback> callbacks,
+		Sinks.Many<ChatActionEvent> actionSink
 	) {
 
-		// A client-supplied UUID resumes that chat; anything else
-		// starts a new one.
-		final String conversation = this.resolveChatId(chatId);
+		final String prompt = request.getPrompt() == null
+			? "" : request.getPrompt();
+		final List<Media> media = toMedia(request.getAttachments());
+		final String targetKnowledgebase = context.knowledgebase();
 
-		// A client-supplied kb answers from that knowledge base;
-		// anything else falls back to the configured default.
-		final String targetKb = this.resolveKb(kb);
-
-		final List<Media> media = toMedia(attachments);
-
-		// 
-		// The chat service is a singleton, so create the streaming state
-		// per request instead of as instance state, where concurrent
-		// requests would corrupt each other's event sequences.
-		// 
 		return Flux.defer(
 			() -> {
 				StreamState state = new StreamState();
-
-				// Tell the client which chat this stream belongs to,
-				// so a new chat window can keep the id and resume it.
-				ServerSentEvent<ChatTypeResponse> chatIdEvent =
-					ServerSentEvent.<ChatTypeResponse>builder()
-					.id("chat")
-					.event("chat-id")
-					.data(
-						new ChatTypeResponse(
-							"chat", 
-							"chat-1", 
-							"chat-id", 
-							conversation
-						)
-					)
-					.build();
-
-				ChatClient.ChatClientRequestSpec spec = this.chatClientFor(targetKb).prompt();
+				ChatClient client = this.chatClientFor(targetKnowledgebase);
+				if( client == null ) {
+					throw new IllegalStateException(
+						"The knowledge base has no chat client."
+					);
+				}
+				ChatClient.ChatClientRequestSpec spec = client.prompt();
 
 				if( media.isEmpty() ) {
 					spec = spec.advisors(
-						this.vectorStoreAdvisorFor(targetKb, state.sources), 
-						this.chatMemoryAdvisorFor(targetKb), 
+						this.vectorStoreAdvisorFor(context, state.sources), 
+						this.chatMemoryAdvisorFor(repository),
 						new ReReadingAdvisor().withOrder(RE2_ADVISOR_ORDER), 
 						new SuggestionGeneratingAdvisor2().withOrder(SUGG_ADVISOR_ORDER), 
 						new SimpleLoggerAdvisor().withOrder(LOG_ADVISOR_ORDER)
 					);
 				} else {
-					// The answer comes from the image, not the vector store,
-					// so leave out the RAG advisor (its empty
-					// context otherwise forces the "context is empty"
-					// refusal). The ReReading and suggestion advisors are
-					// left out too: they rewrite the user text by rebuilding
-					// the user message, which drops the media.
+					// Media messages must not pass through advisors that
+					// rebuild the user message or require text RAG context.
 					spec = spec.advisors(
-						this.chatMemoryAdvisorFor(targetKb), 
+						this.chatMemoryAdvisorFor(repository),
 						new SimpleLoggerAdvisor().withOrder(LOG_ADVISOR_ORDER)
 					);
+				}
+				if( !callbacks.isEmpty() ) {
+					spec = spec.toolCallbacks(callbacks);
 				}
 
 				Flux<ServerSentEvent<ChatTypeResponse>> stream = spec
 					.advisors(
 						a -> a.param(
-							ChatMemory.CONVERSATION_ID, 
-							conversation
+							ChatMemory.CONVERSATION_ID, conversation
 						)
 					)
 					.user(
@@ -1377,233 +1154,58 @@ public class ChatService {
 					)
 					.stream()
 					.chatResponse()
-					// Record the full reasoning and answer for the
-					// stored chat history as the chunks arrive.
 					.doOnNext(response -> this.accumulate(response, state))
 					.filter(response -> response.getResult() != null)
 					.concatMap(response -> this.flatMap(response, state))
-					// 
-					// llama.cpp ends the stream with the SSE [DONE] sentinel
-					// and the OpenAI client does not surface it as metadata,
-					// so emit the terminal events on stream completion. The
-					// done flag branch in flatMap covers Ollama, which does
-					// report done; finishEvents emits at most once.
-					// 
 					.concatWith(
 						Flux.defer(() -> Flux.fromIterable(this.finishEvents(state)))
 					)
-					// Store the finished exchange, whatever ended the
-					// stream: completion, error, or client disconnect.
 					.doFinally(
-						signal -> this.saveChatHistory(conversation, prompt, state, targetKb)
+						signal -> {
+							this.saveChatHistory(
+								repository, conversation, prompt, state
+							);
+							actionSink.tryEmitComplete();
+						}
+					)
+					.onErrorResume(
+						error -> Flux.just(this.actionEvent(
+							new ChatActionEvent("chat-error", this.errorJson(error))
+						))
 					);
 
-				return Flux.just(chatIdEvent).concatWith(stream);
+				return stream;
 			}
 		);
-	}
-
-	/**
-	 * The stored conversations of a knowledge base, most recent
-	 * first, for the session switcher in the chat apps. A backend
-	 * without a JDBC datasource has no stored conversations.
-	 *
-	 * @param kb the knowledge base name, possibly null
-	 * @return
-	 */
-	public List<ChatConversationSummary> conversationsFor(
-		String kb
-	) {
-		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(
-			this.resolveKb(kb)
-		);
-		if( repository == null ) {
-			return List.of();
-		}
-		return repository.conversationSummaries();
-	}
-
-	/**
-	 * The stored messages of one conversation, in write order, for
-	 * restoring a conversation in the chat apps. An invalid
-	 * conversation id and a backend without a JDBC datasource both
-	 * yield an empty list.
-	 *
-	 * @param kb the knowledge base name, possibly null
-	 * @param conversationId the chat UUID
-	 * @return
-	 */
-	public List<ChatHistoryMessage> messagesFor(
-		String kb,
-		String conversationId
-	) {
-		try {
-			UUID.fromString(conversationId);
-		} catch( IllegalArgumentException e ) {
-			return List.of();
-		}
-		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(
-			this.resolveKb(kb)
-		);
-		if( repository == null ) {
-			return List.of();
-		}
-		return repository.history(conversationId);
-	}
-
-	// The derive prompts: both contract the reply's first line as
-	// "TITLE: <short title>" followed by the derived content, so a
-	// single model call yields the draft's title and text.
-	private static final String DERIVE_TITLE_CONTRACT =
-		"Begin your reply with a single line starting with 'TITLE: '"
-		+ " giving a short descriptive document title (at most 80"
-		+ " characters), then a blank line, then the content as"
-		+ " markdown.";
-
-	private static final String SUMMARIZE_PROMPT =
-		"You distill a conversation between a user and an AI"
-		+ " assistant into a summary for a knowledge base. Write a"
-		+ " concise, faithful recap of what was discussed: the"
-		+ " questions asked, what was concluded, and any decisions"
-		+ " or insights that came out of it. Never invent facts the"
-		+ " conversation does not contain.\n\n"
-		+ DERIVE_TITLE_CONTRACT;
-
-	private static final String NOTE_PROMPT =
-		"You turn a conversation between a user and an AI assistant"
-		+ " into working notes for a knowledge base. Restructure the"
-		+ " conversation into notes: the key points, any decisions,"
-		+ " action items, and open questions. Stay faithful to the"
-		+ " conversation - never invent facts it does not contain.\n\n"
-		+ DERIVE_TITLE_CONTRACT;
-
-	private static final Pattern DERIVE_TITLE = Pattern.compile(
-		"(?im)^TITLE:\\s*(.+)$"
-	);
-
-	/**
-	 * Derive content from a stored conversation: a summary kind
-	 * condenses it into a recap, a note kind restructures it into
-	 * working notes. Nothing is stored - the derived title and text
-	 * are handed back as a draft the editing UI lets the user review
-	 * and, when they save it, store into the knowledge base as
-	 * derived content.
-	 *
-	 * @param kb the knowledge base the conversation belongs to
-	 * @param conversationId the chat UUID
-	 * @param kind "summary" or "note"
-	 * @return the draft: its title, text, kind, kb and conversation
-	 * @throws IllegalArgumentException for an empty conversation or
-	 * unknown kind
-	 * @throws IllegalStateException when the kb has no chat client
-	 */
-	public Map<String, Object> derive(
-		String kb,
-		String conversationId,
-		String kind
-	) {
-		boolean note = "note".equalsIgnoreCase(kind);
-		if( !note && !"summary".equalsIgnoreCase(kind) ) {
-			throw new IllegalArgumentException(
-				"Unknown derive kind: " + kind
-			);
-		}
-
-		List<ChatHistoryMessage> messages = this.messagesFor(
-			kb, 
-			conversationId
-		);
-		if( messages.isEmpty() ) {
-			throw new IllegalArgumentException(
-				"Conversation " + conversationId + " has no stored messages."
-			);
-		}
-
-		String targetKb = this.resolveKb(kb);
-		ChatClient chatClient = this.chatClientFor(targetKb);
-		if( chatClient == null ) {
-			throw new IllegalStateException(
-				"Knowledge base " + targetKb + " has no chat client."
-			);
-		}
-
-		// The transcript the model works from: the stored exchange
-		// in write order, the reasoning left out - the notes derive
-		// from what was said, not how.
-		StringBuilder transcript = new StringBuilder();
-		for( ChatHistoryMessage message : messages ) {
-			String content = message.content();
-			if( !StringUtils.hasText(content) ) {
-				continue;
-			}
-			if( transcript.length() > 0 ) {
-				transcript.append("\n\n");
-			}
-			transcript.append(
-				"assistant".equals(message.role()) ? "Assistant: " : "User: "
-			).append(content.trim());
-		}
-
-		String reply = chatClient.prompt()
-			.user(
-				(note ? NOTE_PROMPT : SUMMARIZE_PROMPT)
-					+ "\n\nConversation:\n\n"
-					+ transcript
-			)
-			.call()
-			.content();
-
-		if( !StringUtils.hasText(reply) ) {
-			throw new IllegalStateException(
-				"The model returned an empty derivation."
-			);
-		}
-
-		// Split the reply's "TITLE:" contract line from the content;
-		// a reply that ignored the contract keeps its first line as
-		// the fallback title.
-		String title = null;
-		String text = reply.trim();
-		Matcher matcher = DERIVE_TITLE.matcher(text);
-		if( matcher.find() ) {
-			title = matcher.group(1).trim();
-			text = text.substring(matcher.end()).trim();
-		}
-		if( !StringUtils.hasText(title) ) {
-			title = (note ? "Note — " : "Summary — ")
-				+ messages.get(0).content();
-			if( title.length() > 80 ) {
-				title = title.substring(0, 79) + "…";
-			}
-			title = title.replaceAll("\\s+", " ").trim();
-		}
-
-		Map<String, Object> draft = new LinkedHashMap<String, Object>();
-		draft.put("title", title);
-		draft.put("text", text);
-		draft.put("kind", note ? "note" : "summary");
-		draft.put("kb", targetKb);
-		draft.put("conversationId", conversationId);
-		return draft;
-
 	}
 
 	/**
 	 * Resolve the knowledge base for a chat request: a
-	 * client-supplied kb names the knowledge base to answer from,
-	 * anything else falls back to the configured default
+	 * client-supplied knowledgebase names the knowledge base to
+	 * answer from, anything else falls back to the configured default
 	 * (kbadm.chat.kb).
 	 * 
 	 * @param kb the client-supplied knowledge base name, possibly null
 	 * @return the knowledge base name to use
 	 */
-	protected String resolveKb(
+	protected String resolve(
 		String kb
 	) {
 		if( StringUtils.hasText(kb) ) {
-			return kb;
+			return ChatSecurity.normalizeKb(kb);
 		}
-		return this.kb;
+		return ChatSecurity.normalizeKb(this.kb);
+	}
+
+	/** Compare knowledgebase names using the same canonical identity as 
+	 * authorization. */
+	protected boolean sameKb(
+		String left,
+		String right
+	) {
+		String normalizedLeft = ChatSecurity.normalizeKb(left);
+		String normalizedRight = ChatSecurity.normalizeKb(right);
+		return normalizedLeft != null && normalizedLeft.equals(normalizedRight);
 	}
 
 	/**
@@ -1618,7 +1220,7 @@ public class ChatService {
 		String kb
 	) throws Exception {
 		return storeDriverBuilder.getDriver(
-			kb, 
+			ChatSecurity.normalizeKb(kb),
 			configLoader.loadConfig()
 		);
 	}
@@ -1634,7 +1236,7 @@ public class ChatService {
 	public ChatClient chatClientFor(
 		String kb
 	) {
-		if( this.kb.equals(kb) ) {
+		if( this.sameKb(this.kb, kb) ) {
 			return this.chatClient();
 		}
 		try {
@@ -1726,213 +1328,145 @@ public class ChatService {
 	}
 
 	/**
-	 * The RAG (vector store) advisor of a knowledge base. The
-	 * configured default keeps the cached instance; any other
-	 * knowledge base is built per request.
-	 * 
+	 * Legacy unscoped RAG access is deliberately disabled. Use the
+	 * {@link ChatContext} overload so organization and knowledgebase
+	 * are enforced by the retrieval wrapper rather than by an HTTP
+	 * route alone.
+	 *
 	 * @param kb the knowledge base name
-	 * @return
+	 * @return never returns
 	 */
 	public NeighborRagAdvisor vectorStoreAdvisorFor(
 		String kb
 	) {
-		if( this.kb.equals(kb) ) {
-			return this.vectorStoreAdvisor();
-		}
-		try {
-			VectorStore vectorStore = this.driverFor(kb).vectorStore();
-			if( vectorStore == null ) {
-				return null;
-			}
-			return new NeighborRagAdvisor(
-				new UnwrappingVectorStore(
-					vectorStore, this.queryPrefixFor(kb)
-				),
-				vectorStore,
-				KB_SEARCH_TOP_K,
-				this.neighborRadiusFor(kb),
-				this.neighborBudgetFor(kb)
-			).withOrder(KB_ADVISOR_ORDER);
-		} catch( Exception e ) {
-			return null;
-		}
+		throw new AccessDeniedException(
+			"RAG retrieval requires an authenticated chat context."
+		);
 	}
 
 	/**
-	 * The RAG (vector store) advisor of a knowledge base whose
-	 * retrieval is recorded: every chunk the search matches is
-	 * added to the sink, which the request stores as the answer's
-	 * citations and emits as the sources event. Built per request -
-	 * the sink is per request, so the cached advisor cannot serve
-	 * it.
+	 * Legacy unscoped, citation-recording RAG access is deliberately
+	 * disabled. Use the {@link ChatContext} overload.
 	 *
 	 * @param kb the knowledge base name
-	 * @param sink the list the retrieved chunks are recorded into
-	 * @return
+	 * @param sink the citation sink
+	 * @return never returns
 	 */
 	public NeighborRagAdvisor vectorStoreAdvisorFor(
 		String kb,
 		List<ChatSource> sink
 	) {
-		try {
-			VectorStore vectorStore = this.kb.equals(kb)
-				? this.vectorStore()
-				: this.driverFor(kb).vectorStore();
-			if( vectorStore == null ) {
-				return null;
-			}
-			return new NeighborRagAdvisor(
-				new RecordingVectorStore(
-					vectorStore,
-					this.queryPrefixFor(kb),
-					sink
-				),
-				vectorStore,
-				KB_SEARCH_TOP_K,
-				this.neighborRadiusFor(kb),
-				this.neighborBudgetFor(kb)
-			).withOrder(KB_ADVISOR_ORDER);
-		} catch( Exception e ) {
-			return null;
-		}
-	}
-
-	/**
-	 * The document chunks the conversation's answers were grounded
-	 * in, oldest first, for showing a restored conversation's
-	 * citations. An invalid conversation id and a backend without a
-	 * JDBC datasource both yield an empty list.
-	 *
-	 * @param kb the knowledge base name, possibly null
-	 * @param conversationId the chat UUID
-	 * @return
-	 */
-	public List<ChatSource> sourcesFor(
-		String kb,
-		String conversationId
-	) {
-		try {
-			UUID.fromString(conversationId);
-		} catch( IllegalArgumentException e ) {
-			return List.of();
-		}
-		JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(
-			this.resolveKb(kb)
+		throw new AccessDeniedException(
+			"RAG retrieval requires an authenticated chat context."
 		);
-		if( repository == null ) {
-			return List.of();
-		}
-		return repository.sourcesFor(conversationId);
 	}
 
 	/**
-	 * The most recent conversations whose answers cited documents,
-	 * newest first: the desktop turns each into a folder icon
-	 * listing the cited documents. Every configured knowledge
-	 * base is asked through its chat memory repository; knowledge
-	 * bases sharing a datasource share their chat history table,
-	 * so a conversation is only reported once, under the first
-	 * knowledge base that surfaces it.
+	 * Build request-scoped RAG retrieval for an authenticated context.
+	 * The same registry-scoped store underlies both the initial search
+	 * and neighbor expansion. Only the initial search is wrapped in the
+	 * citation recorder, so surrounding context never becomes a citation.
 	 *
-	 * @param limit how many conversations to return at most
-	 * @return
+	 * @param context the immutable authenticated scope
+	 * @param sink the request-local citation sink
+	 * @return the RAG advisor, or never returns on a configuration error
 	 */
-	public List<ChatMatch> matches(
-		int limit
+	public NeighborRagAdvisor vectorStoreAdvisorFor(
+		ChatContext context,
+		List<ChatSource> sink
 	) {
-		List<ChatMatch> all = new ArrayList<ChatMatch>();
+		if( context == null || context.knowledgebase() == null ||
+			context.organization() == null || sink == null ) {
+			throw new AccessDeniedException(
+				"An authenticated organization context is required for RAG."
+			);
+		}
 		try {
 			Config config = this.configLoader.loadConfig();
-			for( KnowledgebaseConfig knowledgebase : config.getKnowledgebases() ) {
-				String name = knowledgebase.getName();
-				if( name == null ) {
-					continue;
-				}
-				JdbcChatMemoryRepository repository = this.chatMemoryRepositoryFor(name);
-				if( repository == null ) {
-					continue;
-				}
-				all.addAll(repository.recentMatches(name, limit));
+			boolean sharedStore = config.isVectorStoreShared(context.knowledgebase());
+			IDriver driver = this.storeDriverBuilder.getDriver(
+				context.knowledgebase(), config
+			);
+			VectorStore raw = driver.vectorStore();
+			if( raw == null ) {
+				throw new IllegalStateException(
+					"The knowledge base has no vector store."
+				);
 			}
+			VectorStore scoped = new RegisteredDocumentVectorStore(
+				raw, driver, context.knowledgebase(), context.organization(), sharedStore
+			);
+			VectorStore neighbors = new UnwrappingVectorStore(
+				scoped, this.queryPrefixFor(context.knowledgebase())
+			);
+			return new NeighborRagAdvisor(
+				new RecordingVectorStore(
+					scoped,
+					this.queryPrefixFor(context.knowledgebase()),
+					sink
+				),
+				neighbors,
+				KB_SEARCH_TOP_K,
+				this.neighborRadiusFor(context.knowledgebase()),
+				this.neighborBudgetFor(context.knowledgebase())
+			).withOrder(KB_ADVISOR_ORDER);
+		} catch( AccessDeniedException e ) {
+			throw e;
 		} catch( Exception e ) {
-			// an unreadable config simply yields fewer folders
+			throw new IllegalStateException(
+				"Could not initialize scoped RAG retrieval.", e
+			);
 		}
-		// The ISO timestamps sort lexicographically, which is
-		// chronological order.
-		all.sort((a, b) -> {
-			String left = (a.lastTs() == null) ? "" : a.lastTs();
-			String right = (b.lastTs() == null) ? "" : b.lastTs();
-			return right.compareTo(left);
-		});
-		// Knowledge bases on one datasource share the chat history
-		// table, so the same conversation surfaces once per such
-		// knowledge base; keep the first (newest-sorted) sighting.
-		List<ChatMatch> distinct = new ArrayList<ChatMatch>();
-		java.util.Set<String> seen = new java.util.HashSet<String>();
-		for( ChatMatch match : all ) {
-			if( seen.add(match.conversationId()) ) {
-				distinct.add(match);
-			}
-		}
-		return (distinct.size() <= limit) ? distinct : distinct.subList(0, limit);
 	}
 
 	/**
-	 * The chat memory repository of a knowledge base, over its
-	 * datasource. The configured default keeps the cached instance;
-	 * any other knowledge base is built per request.
-	 * 
-	 * @param kb the knowledge base name
-	 * @return
+	 * Construct a repository bound to one immutable authorization
+	 * context. A missing JDBC datasource is an error, never a reason to
+	 * fall back to the process-wide in-memory conversation store.
 	 */
 	public JdbcChatMemoryRepository chatMemoryRepositoryFor(
-		String kb
+		ChatContext context
 	) {
-		if( this.kb.equals(kb) ) {
-			return this.chatMemoryRepository();
+		if( context == null || context.knowledgebase() == null ) {
+			throw new AccessDeniedException(
+				"An authenticated knowledgebase context is required for chat memory."
+			);
 		}
 		try {
-			JdbcTemplate jdbcTemplate = this.driverFor(kb).jdbcTemplate();
-			if( jdbcTemplate != null ) {
-				return new JdbcChatMemoryRepository(jdbcTemplate);
+			IDriver driver = this.driverFor(context.knowledgebase());
+			JdbcTemplate jdbcTemplate = driver.jdbcTemplate();
+			if( jdbcTemplate == null ) {
+				throw new IllegalStateException(
+					"Secured chat requires a JDBC chat-memory datasource."
+				);
 			}
-			return null;
+			return new JdbcChatMemoryRepository(jdbcTemplate, context, driver);
+		} catch( AccessDeniedException e ) {
+			throw e;
 		} catch( Exception e ) {
-			return null;
+			throw new IllegalStateException(
+				"Could not initialize secured chat memory.", e
+			);
 		}
 	}
 
-	/**
-	 * The chat memory advisor of a knowledge base, backed by its
-	 * chat memory repository. The configured default keeps the
-	 * cached instance; any other knowledge base is built per
-	 * request.
-	 * 
-	 * @param kb the knowledge base name
-	 * @return
-	 */
+	/** Build a fresh memory advisor for one request-bound repository. */
 	public MessageChatMemoryAdvisor chatMemoryAdvisorFor(
-		String kb
+		JdbcChatMemoryRepository repository
 	) {
-		if( this.kb.equals(kb) ) {
-			return this.chatMemoryAdvisor();
+		if( repository == null ) {
+			throw new IllegalArgumentException(
+				"A scoped chat memory repository is required."
+			);
 		}
-
-		org.springframework.ai.chat.memory.ChatMemoryRepository chatMemoryRepository = this.chatMemoryRepositoryFor(kb);
-		if( chatMemoryRepository == null ) {
-			chatMemoryRepository = new ChatMemoryRepository();
-		}
-
 		ChatMemory chatMemory = MessageWindowChatMemory.builder()
-			.chatMemoryRepository(chatMemoryRepository)
+			.chatMemoryRepository(repository)
 			.maxMessages(20)
 			.build();
-
-		return MessageChatMemoryAdvisor.builder(
-			chatMemory
-		)
-		.order(MEM_ADVISOR_ORDER)
-		.build();
+		return MessageChatMemoryAdvisor.builder(chatMemory)
+			.order(MEM_ADVISOR_ORDER)
+			.build();
 	}
+
 
 }

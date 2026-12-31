@@ -20,6 +20,7 @@ import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.core.io.FileSystemResource;
 
 import io.labber.kbadm.KBException;
+import io.labber.kbadm.config.Config;
 import io.labber.kbadm.config.EndpointConfig;
 import io.labber.kbadm.config.KnowledgebaseConfig;
 import io.labber.kbadm.config.TextsplitterConfig;
@@ -112,9 +113,9 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 	 * Build a synchronizer for a knowledge base from its named
 	 * textsplitter configuration, with the knowledge base's own
 	 * config block overriding the splitter values key for key. A
-	 * KB can thus size its chunks to its embedding model - the
-	 * mxbai embedding models stop at 512 tokens - without having
-	 * to name a splitter of its own.
+	 * knowledgebase can thus size its chunks to its embedding model
+	 * - the mxbai embedding models stop at 512 tokens - without
+	 * having to name a splitter of its own.
 	 *
 	 * <p>The chunk size is additionally clamped to the embedding
 	 * model's accepted input size when the configuration declares
@@ -340,10 +341,14 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		String document = (context != null) && (context.getName() != null) ? context.getName() : file.getName();
 
 		// Content-level dedup: the very same content is already
-		// registered Complete under this or any other name.
+		// registered Complete within this import's scope. A shared
+		// store's other organization' rows never satisfy the dedup:
+		// they are not readable by this scope, so skipping would
+		// leave the document missing here.
 		if( (context != null) && (context.getSha256() != null) ) {
 			Document same = this.getDriver().findDocumentBySha256(context.getSha256());
-			if( (same != null) && Status.COMPLETE.getStatus().equals(same.getStatus()) ) {
+			if( (same != null) && Status.COMPLETE.getStatus().equals(same.getStatus())
+				&& this.documentInScope(same, context) ) {
 				System.out.println(" Document " + document + " content hash already registered, skip");
 				return same;
 			}
@@ -353,17 +358,24 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		// not yet registered in the document store; a registered
 		// document is reconciled against the file instead, which
 		// leaves matching documents alone and repairs or re-ingests
-		// the ones that drifted.
-		Collection<Document> documents = this.getDriver().getDocuments(document);
+		// the ones that drifted. Only rows within the import's scope
+		// count as registered: an identically named row of another
+		// organization must never be reconciled against.
+		Collection<Document> documents = this.scopedDocuments(
+			this.getDriver().getDocuments(document), context
+		);
 		if( (documents == null) || (documents.size() == 0) ) {
 			this.ingestDocument(file, context);
 		} else {
 			Document existing = documents.iterator().next();
 
 			// Name and modified-time dedup: the same file version is
-			// already registered Complete, so skip it without repair
-			// (the ToSort re-import case).
-			if( this.matchesComplete(existing, context) ) {
+			// already registered Complete and carries the scope, so
+			// skip it without repair (the ToSort re-import case). A
+			// legacy row that still lacks the scope metadata is not
+			// skipped: the re-import stamps it.
+			if( this.matchesComplete(existing, context)
+				&& !this.scopeDrift(existing, null, context) ) {
 				System.out.println(" Document " + document + " already registered at the same modified time, skip");
 				return existing;
 			}
@@ -417,6 +429,186 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 			document.getModified().getTime() - context.getModified().getTime()
 		) < 1000;
 
+	}
+
+	/**
+	 * The registered documents within an import's scope. An import
+	 * without scope keeps every row (the legacy behavior); a scoped
+	 * import only ever reconciles against rows of its own knowledgebase
+	 * and organization, so identically named rows of a shared store's 
+	 * other organizations are never touched.
+	 *
+	 * @param documents the rows the driver returned for one name
+	 * @param context the import metadata, or null
+	 * @return the in-scope rows
+	 */
+	protected Collection<Document> scopedDocuments(
+		Collection<Document> documents, 
+		ImportContext context
+	) {
+		if( (documents == null) || documents.isEmpty() ) {
+			return documents;
+		}
+		if( (context == null) || !context.isScoped() ) {
+			return documents;
+		}
+		Collection<Document> scoped = new ArrayList<Document>();
+		for( Document document : documents ) {
+			if( this.documentInScope(document, context) ) {
+				scoped.add(document);
+			}
+		}
+		return scoped;
+	}
+
+	/**
+	 * The chunks within an import's scope, by the same policy as
+	 * rows: a scoped import only sees chunks of its own knowledgebase
+	 * and organization; a private store still sees its legacy unscoped
+	 * chunks. An unscoped import keeps every chunk.
+	 *
+	 * @param chunks the chunks the driver returned for one source
+	 * @param context the import metadata, or null
+	 * @return the in-scope chunks
+	 */
+	protected Collection<Chunk> scopedChunks(
+		Collection<Chunk> chunks, 
+		ImportContext context
+	) {
+		if( (chunks == null) || chunks.isEmpty() ) {
+			return chunks;
+		}
+		if( (context == null) || !context.isScoped() ) {
+			return chunks;
+		}
+		Collection<Chunk> scoped = new ArrayList<Chunk>();
+		for( Chunk chunk : chunks ) {
+			if( this.chunkInScope(chunk, context) ) {
+				scoped.add(chunk);
+			}
+		}
+		return scoped;
+	}
+
+	/** Whether a registry row belongs to the import's scope. */
+	protected boolean documentInScope(
+		Document document, 
+		ImportContext context
+	) {
+		if( (document == null) || (context == null) || !context.isScoped() ) {
+			return true;
+		}
+		return scopeMatches(document.getKnowledgebase(), document.getOrganization(), context);
+	}
+
+	/** Whether a vector chunk belongs to the import's scope. */
+	protected boolean chunkInScope(
+		Chunk chunk, 
+		ImportContext context
+	) {
+		if( (chunk == null) || (context == null) || !context.isScoped() ) {
+			return true;
+		}
+		String knowledgebase = null;
+		String organization = null;
+		Map<String, Object> metadata = this.chunkMetadata(chunk);
+		if( metadata != null ) {
+			Object rowKnowledgebase = metadata.get("knowledgebase");
+			Object rowOrganization = metadata.get("organization");
+			knowledgebase = (rowKnowledgebase == null) ? null : rowKnowledgebase.toString();
+			organization = (rowOrganization == null) ? null : rowOrganization.toString();
+		}
+		return scopeMatches(knowledgebase, organization, context);
+	}
+
+	/**
+	 * The shared scope policy for one registry row or chunk: a
+	 * shared physical store requires the exact knowledgebase and
+	 * organization, while a private store also accepts legacy rows
+	 * without scope metadata. Incomplete scope metadata is never a
+	 * legacy row.
+	 *
+	 * @param rowKnowledgebase the row's knowledgebase value, or null
+	 * @param rowOrganization the row's organization value, or null
+	 * @param context the import metadata, scoped
+	 * @return
+	 */
+	protected static boolean scopeMatches(
+		String rowKnowledgebase, 
+		String rowOrganization, 
+		ImportContext context
+	) {
+		boolean hasKnowledgebase = (rowKnowledgebase != null) && !rowKnowledgebase.trim().isEmpty();
+		boolean hasOrganization = (rowOrganization != null) && !rowOrganization.trim().isEmpty();
+		if( !hasKnowledgebase && !hasOrganization ) {
+			// A legacy row without scope is only in scope in a
+			// KB-private store.
+			return !context.isSharedStore();
+		}
+		if( !hasKnowledgebase || !hasOrganization ) {
+			return false;
+		}
+		return Config.normalizeKb(rowKnowledgebase).equals(Config.normalizeKb(context.getKnowledgebase()))
+			&& rowOrganization.trim().equals(context.getOrganization().trim());
+	}
+
+	/**
+	 * Whether re-importing over a stored document must replace its
+	 * chunks: the registry row or any stored chunk lacks the scope
+	 * the import carries (or carries a different one). Unchanged
+	 * legacy documents are therefore never skipped or left alone in
+	 * a scope-aware re-import; they are re-ingested so they gain the
+	 * metadata.
+	 *
+	 * @param document the registered row, possibly null
+	 * @param chunks the document's stored chunks, possibly null
+	 * @param context the import metadata, or null
+	 * @return true when the stored state must be replaced
+	 */
+	protected boolean scopeDrift(
+		Document document, 
+		Collection<Chunk> chunks, 
+		ImportContext context
+	) {
+		if( (context == null) || !context.isScoped() ) {
+			return false;
+		}
+		if( !this.documentInScope(document, context) ) {
+			return true;
+		}
+		if( chunks != null ) {
+			for( Chunk chunk : chunks ) {
+				if( !this.chunkInScope(chunk, context) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Parse a chunk's metadata JSON, or null when unreadable. */
+	@SuppressWarnings("unchecked")
+	protected Map<String, Object> chunkMetadata(
+		Chunk chunk
+	) {
+		if( (chunk == null) || (chunk.getMetadata() == null) ) {
+			return null;
+		}
+		try {
+			return new com.fasterxml.jackson.databind.ObjectMapper()
+				.readValue(chunk.getMetadata(), Map.class);
+		} catch( Exception e ) {
+			return null;
+		}
+	}
+
+	/** The chunk metadata's parent_document_id, or null. */
+	protected String parentDocumentId(
+		Chunk chunk
+	) {
+		Map<String, Object> metadata = this.chunkMetadata(chunk);
+		Object parent = (metadata == null) ? null : metadata.get("parent_document_id");
+		return (parent == null) ? null : parent.toString();
 	}
 
 	/**
@@ -684,6 +876,13 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 			metadata.put("parent_document_id", documentId);
 			metadata.put("chunk_index", i);
 			metadata.put("total_chunks", totalChunks);
+			if( (context != null) && context.isScoped() ) {
+				// The retrieval scope: a shared physical store only
+				// serves chunks whose knowledgebase and organization
+				// match exactly.
+				metadata.put("knowledgebase", Config.normalizeKb(context.getKnowledgebase()));
+				metadata.put("organization", context.getOrganization().trim());
+			}
 			if( (context != null) && (context.getTags() != null) && !context.getTags().isEmpty() ) {
 				metadata.put("tags", new ArrayList<String>(context.getTags()));
 			}
@@ -757,7 +956,11 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 			text = this.extractText(file);
 		}
 
-		Collection<Chunk> chunks = driver.getChunks(name);
+		// Only chunks within the import's scope take part: a shared
+		// store's other organizations' chunks must never be reconciled
+		// against or repaired through this document.
+		Collection<Chunk> storedChunks = driver.getChunks(name);
+		Collection<Chunk> chunks = this.scopedChunks(storedChunks, context);
 		Collection<DocumentChunk> documentChunks = driver.getDocumentChunks(document);
 
 		ValidationStatus validation = new DocumentValidator(
@@ -768,8 +971,9 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 
 		boolean complete = (validation.getStatus() == Status.COMPLETE);
 		boolean same = this.chunksMatch(chunks, text);
+		boolean drift = this.scopeDrift(document, chunks, context);
 
-		if( complete && same ) {
+		if( complete && same && !drift ) {
 			// The document validates Complete and the fresh content
 			// produces the same chunks that are already stored;
 			// leave the document alone.
@@ -785,7 +989,7 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 
 		System.out.println(" Document " + name + " needs repair: " + repair.getStatus().getStatus() + ", " + repair.getReason());
 
-		if( same && repair.isRepaired() ) {
+		if( same && repair.isRepaired() && !drift ) {
 			// The chunks are intact and unchanged; only the document
 			// row and its chunk links are broken. Drop them; the
 			// registration step rebuilds both from the stored chunks.
@@ -804,11 +1008,18 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		// oversized chunk, a downed endpoint) leaves the document
 		// intact instead of destroying it. The stale rows are
 		// named by their ids, not by the source name, because the
-		// fresh rows carry that name too.
+		// fresh rows carry that name too — and a shared store's
+		// identically named chunks of other documents must not go
+		// either: only chunks in this scope or stamped with this
+		// document's own parent id are removed.
 		List<String> staleChunkIds = new ArrayList<String>();
-		if( chunks != null ) {
-			for( Chunk chunk : chunks ) {
-				if( (chunk != null) && (chunk.getId() != null) ) {
+		if( storedChunks != null ) {
+			for( Chunk chunk : storedChunks ) {
+				if( (chunk == null) || (chunk.getId() == null) ) {
+					continue;
+				}
+				if( this.chunkInScope(chunk, context)
+					|| document.getId().equals(this.parentDocumentId(chunk)) ) {
 					staleChunkIds.add(chunk.getId());
 				}
 			}
@@ -903,29 +1114,56 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		String document, 
 		String text
 	) throws KBException {
+		return this.synchronizeText(document, text, null);
+	}
+
+	/**
+	 * Synchronize a text document into the store with an import
+	 * context: the lookup of an already registered document and its
+	 * chunks is restricted to the context's organization scope, so a
+	 * shared store's identically named document of another organization
+	 * is never reconciled against, and the fresh chunks and the document
+	 * row are stamped with the scope. Returns the validated document with
+	 * its status/reason verdict.
+	 *
+	 * @param document the document name, which doubles as the source
+	 * @param text the document text
+	 * @param context the import metadata, or null for the legacy
+	 * behavior
+	 * @return
+	 * @throws KBException
+	 */
+	public Document synchronizeText(
+		String document, 
+		String text, 
+		ImportContext context
+	) throws KBException {
 
 		if( document == null ) {
 			throw new KBException("Document does not exist.");
 		}
 
 		// Ingest the text when the document is not yet registered in
-		// the document store; a registered document is reconciled
-		// against the text instead.
-		Collection<Document> documents = this.getDriver().getDocuments(document);
+		// the document store within this scope; a registered document
+		// is reconciled against the text instead.
+		Collection<Document> documents = this.scopedDocuments(
+			this.getDriver().getDocuments(document), context
+		);
 		if( (documents == null) || (documents.size() == 0) ) {
-			this.ingestText(document, text);
+			this.ingestText(document, text, context);
 		} else {
 			this.reconcileDocument(
 				documents.iterator().next(), 
 				text, 
-				null
+				null, 
+				context
 			);
 		}
 
 		// Validate the document's chunks against the vector store and
 		// register the document, with its chunk links, when it is not
 		// yet in the document store.
-		Document cdocument = this.synchronizeDocument(document);
+		Document cdocument = this.synchronizeDocument(document, context);
 		System.out.println(" Chunk check for document: " + document + ": " + cdocument.getStatus().toString() + ", " + cdocument.getReason().toString());
 
 		return cdocument;
@@ -979,7 +1217,12 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 
 		IDriver driver = this.getDriver();
 
-		Collection<Chunk> chunks = driver.getChunks(document);
+		// A scoped import validates against the chunks of its own
+		// scope only; a shared store's other organization' chunks
+		// never link into this document's registration.
+		Collection<Chunk> chunks = this.scopedChunks(
+			driver.getChunks(document), context
+		);
 
 		String documentId = null;
 		if( (chunks != null) && (chunks.size() > 0) ) {
@@ -995,8 +1238,12 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 		);
 
 		// Register the document and link its chunks when the document
-		// is not yet in the document store.
-		Collection<Document> documents = driver.getDocuments(document);
+		// is not yet in the document store. Only rows within the
+		// import's scope count: a shared store's identically named
+		// row of another organization is neither updated nor skipped.
+		Collection<Document> documents = this.scopedDocuments(
+			driver.getDocuments(document), context
+		);
 		if( (documents != null) && (documents.size() > 0) ) {
 			System.out.println(" Document " + document + " already exists, skip insert");
 			if( context != null ) {
@@ -1023,9 +1270,9 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 
 	/**
 	 * Stamp an import context's metadata onto a document: the
-	 * file's own created/modified timestamps, the content hash, and
-	 * the tags. Values the context does not carry are left as the
-	 * validator set them.
+	 * file's own created/modified timestamps, the content hash, the
+	 * tags, and the organization retrieval scope. Values the context
+	 * does not carry are left as the validator set them.
 	 *
 	 * @param document the document to stamp
 	 * @param context the import metadata, or null
@@ -1038,6 +1285,11 @@ public class DocumentSynchronizer implements IDocumentSynchronizer {
 
 		if( (document == null) || (context == null) ) {
 			return document;
+		}
+
+		if( context.isScoped() ) {
+			document.setKnowledgebase(Config.normalizeKb(context.getKnowledgebase()));
+			document.setOrganization(context.getOrganization().trim());
 		}
 
 		if( context.getCreated() != null ) {

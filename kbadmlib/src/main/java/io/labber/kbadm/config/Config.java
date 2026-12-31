@@ -2,6 +2,7 @@ package io.labber.kbadm.config;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Locale;
 
 public class Config {
 
@@ -10,6 +11,7 @@ public class Config {
 	private Collection<TextsplitterConfig> textsplitters = new ArrayList<TextsplitterConfig>();
 	private Collection<VectorstoreConfig> vectorstores = new ArrayList<VectorstoreConfig>();
 	private Collection<KnowledgebaseConfig> knowledgebases = new ArrayList<KnowledgebaseConfig>();
+	private Collection<DataActionConfig> dataActions = new ArrayList<DataActionConfig>();
 
 	/**
 	 * 
@@ -92,6 +94,38 @@ public class Config {
 	}
 
 	/**
+	 * Fixed data actions over existing tables. This collection is empty
+	 * for configurations that do not use the data-action API.
+	 *
+	 * @return the registered data actions
+	 */
+	public Collection<DataActionConfig> getDataActions() {
+		return dataActions;
+	}
+
+	/**
+	 *
+	 * @param dataActions the registered data actions
+	 */
+	public void setDataActions(Collection<DataActionConfig> dataActions) {
+		this.dataActions = dataActions;
+	}
+
+	/**
+	 * Canonical knowledge-base identity. Configuration lookup has always
+	 * been case-insensitive; authorization must use the same identity so
+	 * a case variant cannot select a different security scope.
+	 *
+	 * @param kb the configured or requested knowledge-base name
+	 * @return trimmed lowercase name, or null for a null input
+	 */
+	public static String normalizeKb(
+		String kb
+	) {
+		return kb == null ? null : kb.trim().toLowerCase(Locale.ROOT);
+	}
+
+	/**
 	 * 
 	 * @param kb
 	 * @return
@@ -99,17 +133,24 @@ public class Config {
 	public KnowledgebaseConfig getKnowledgebaseConfig(
 		String kb
 	) {
-		Config config = this;
-		for( KnowledgebaseConfig knowledgebase : config.getKnowledgebases() ) {
-			if( knowledgebase != null ) {
-				if( knowledgebase.getName() != null ) {
-					if( knowledgebase.getName().equalsIgnoreCase(kb) ) {
-						return knowledgebase;
-					}
+		String normalizedKb = normalizeKb(kb);
+		if( normalizedKb == null || normalizedKb.isEmpty() ) {
+			return null;
+		}
+		KnowledgebaseConfig match = null;
+		for( KnowledgebaseConfig knowledgebase : this.getKnowledgebases() ) {
+			if( knowledgebase != null &&
+				normalizeKb(knowledgebase.getName()) != null &&
+				normalizeKb(knowledgebase.getName()).equals(normalizedKb) ) {
+				if( match != null ) {
+					throw new IllegalStateException(
+						"Duplicate knowledge base name: " + kb
+					);
 				}
+				match = knowledgebase;
 			}
 		}
-		return null;
+		return match;
 	}
 
 	/**
@@ -258,6 +299,118 @@ public class Config {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Whether another configured knowledge base can resolve to the same
+	 * physical vector store. The comparison includes the datasource and
+	 * the schema/table (or backend equivalent), not just the vectorstore
+	 * name: two names can still point at one physical table.
+	 *
+	 * <p>An unresolved configuration is treated as shared rather than
+	 * private. That is the fail-closed choice: without a complete chain we
+	 * cannot prove that legacy unscoped rows are safe to read.</p>
+	 *
+	 * @param kb the knowledge base to inspect
+	 * @return true when sharing is possible
+	 * @throws IllegalStateException when the selected KB chain is incomplete
+	 */
+	public boolean isVectorStoreShared(
+		String kb
+	) {
+		KnowledgebaseConfig knowledgebase = this.getKnowledgebaseConfig(kb);
+		if( knowledgebase == null ) {
+			throw new IllegalStateException(
+				"Unknown knowledge base: " + kb
+			);
+		}
+		VectorstoreConfig vectorstore = this.getVectorstoreConfig(
+			kb, knowledgebase
+		);
+		DatasourceConfig datasource = this.getDatasourceConfig(
+			kb, vectorstore
+		);
+		if( vectorstore == null || datasource == null ) {
+			throw new IllegalStateException(
+				"Incomplete vector-store configuration for knowledge base: " + kb
+			);
+		}
+
+		String selected = this.physicalStoreKey(vectorstore, datasource);
+		int matches = 0;
+		if( this.getKnowledgebases() != null ) {
+			for( KnowledgebaseConfig candidate : this.getKnowledgebases() ) {
+				if( candidate == null ) {
+					continue;
+				}
+				VectorstoreConfig candidateStore = this.getVectorstoreConfig(
+					candidate.getName(), candidate
+				);
+				DatasourceConfig candidateDatasource = this.getDatasourceConfig(
+					candidate.getName(), candidateStore
+				);
+				if( candidateStore == null || candidateDatasource == null ) {
+					return true;
+				}
+				if( selected.equals(
+					this.physicalStoreKey(candidateStore, candidateDatasource)
+				) ) {
+					matches++;
+				}
+			}
+		}
+		return matches > 1;
+	}
+
+	/** A non-secret physical-location key for sharing detection. */
+	private String physicalStoreKey(
+		VectorstoreConfig vectorstore,
+		DatasourceConfig datasource
+	) {
+		java.util.Map<String, Object> datasourceConfig =
+			(datasource.getConfig() == null)
+				? java.util.Map.of() : datasource.getConfig();
+		java.util.Map<String, Object> storeConfig =
+			(vectorstore.getConfig() == null)
+				? java.util.Map.of() : vectorstore.getConfig();
+
+		String location = stringValue(datasourceConfig, "url");
+		if( location == null ) {
+			location = stringValue(datasourceConfig, "uri");
+		}
+		if( location == null ) {
+			location = "datasource:" + datasource.getName();
+		}
+		String schema = stringValue(storeConfig, "schemaName");
+		if( schema == null ) {
+			schema = stringValue(storeConfig, "database");
+		}
+		if( schema == null ) {
+			schema = "public";
+		}
+		String table = stringValue(storeConfig, "vectorTableName");
+		if( table == null ) {
+			table = stringValue(storeConfig, "collectionName");
+		}
+		if( table == null ) {
+			table = stringValue(storeConfig, "indexName");
+		}
+		if( table == null ) {
+			table = vectorstore.getName();
+		}
+		return location + "\n" + schema + "\n" + table;
+	}
+
+	/** Read a config value without turning a missing value into "null". */
+	private static String stringValue(
+		java.util.Map<String, Object> values,
+		String key
+	) {
+		Object value = values.get(key);
+		if( value == null || value.toString().trim().isEmpty() ) {
+			return null;
+		}
+		return value.toString().trim();
 	}
 
 }

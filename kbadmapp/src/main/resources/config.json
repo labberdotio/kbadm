@@ -26,6 +26,15 @@
 			"username": "", 
 			"password": ""
 		}
+	}, {
+		"name": "intervaldata", 
+		"type": "postgresql", 
+		"config": {
+			"driver": "org.postgresql.Driver", 
+			"url": "jdbc:postgresql://localhost:5432/intervaldata", 
+			"username": "", 
+			"password": ""
+		}
 	}], 
 	"textsplitters": [{
 		"name": "splitter", 
@@ -67,6 +76,36 @@
 			"schemaName": "postgres3", 
 			"vectorTableName": "vector_store"
 		}
+	}, {
+		"name": "kbzero", 
+		"datasource": "postgres", 
+		"config": {
+			"indexType": "HNSW", 
+			"distanceType": "COSINE_DISTANCE", 
+			"dimensions": 1024, 
+			"schemaName": "public", 
+			"vectorTableName": "vector_store"
+		}
+	}, {
+		"name": "intervaldata", 
+		"datasource": "intervaldata", 
+		"config": {
+			"indexType": "HNSW", 
+			"distanceType": "COSINE_DISTANCE", 
+			"dimensions": 768, 
+			"schemaName": "intervaldata", 
+			"vectorTableName": "vector_store"
+		}
+	}, {
+		"name": "library", 
+		"datasource": "postgres", 
+		"config": {
+			"indexType": "HNSW", 
+			"distanceType": "COSINE_DISTANCE", 
+			"dimensions": 1024, 
+			"schemaName": "library", 
+			"vectorTableName": "vector_store"
+		}
 	}], 
 	"knowledgebases": [{
 		"name": "postgres1", 
@@ -105,6 +144,18 @@
 			"embeddingContextSize": 8192
 		}
 	}, {
+		"name": "kbzero", 
+		"endpoint": "llamacpp", 
+		"vectorstore": "kbzero", 
+		"textsplitter": "splitter", 
+		"config": {
+			"endpoint": "llamacpp", 
+			"model": "qwen4-35b-a3b-q4-256k", 
+			"embeddingModel": "mxbai-embed-large", 
+			"defaultChunkSize": 400, 
+			"embeddingContextSize": 512
+		}
+	}, {
 		"name": "intervaldata", 
 		"endpoint": "llamacpp", 
 		"vectorstore": "intervaldata", 
@@ -126,6 +177,57 @@
 			"model": "qwen4-35b-a3b-q4-256k", 
 			"embeddingModel": "mxbai-embed-large", 
 			"embeddingContextSize": 512
+		}
+	}],
+	"dataActions": [{
+		"id": "kwh-readings.read",
+		"toolName": "kwh_readings_read",
+		"description": "Read the bounded readings linked to one server-generated source document ID. Do not supply SQL, table, schema, organization, or knowledgebase values.",
+		"kb": "kbzero",
+		"enabled": false,
+		"operation": "read",
+		"table": {
+			"schema": "public",
+			"name": "kbzero_kwh_readings_test",
+			"keyColumns": ["client_id", "building_id", "meter_id", "read_time"],
+			"fixedValues": {
+				"client_id": 1,
+				"building_id": 1
+			},
+			"fields": [
+				{"name": "meterId", "column": "meter_id", "type": "integer", "role": "key", "description": "The meter's identifier."},
+				{"name": "readTime", "column": "read_time", "type": "datetime", "role": "key", "description": "The reading time as an ISO local date-time without an offset."},
+				{"name": "kwh", "column": "kwh", "type": "number", "role": "value", "minimum": 0, "description": "The cumulative kWh reading."},
+				{"name": "reading", "column": "reading", "type": "number", "role": "value", "optional": true, "description": "The incremental reading, when the source provides one."},
+				{"name": "sourceDocumentId", "column": "source_document_id", "type": "uuid", "role": "provenance", "provenance": "documentId"},
+				{"name": "sourceName", "column": "source_name", "type": "string", "role": "provenance", "provenance": "documentName"}
+			],
+			"versionColumn": "updated_at"
+		}
+	}, {
+		"id": "kwh-readings.apply",
+		"toolName": "kwh_readings_plan",
+		"description": "Validate extracted readings and create a short-lived change plan without writing. The user must confirm the returned planId in a separate chat request.",
+		"kb": "kbzero",
+		"enabled": false,
+		"operation": "upsert",
+		"table": {
+			"schema": "public",
+			"name": "kbzero_kwh_readings_test",
+			"keyColumns": ["client_id", "building_id", "meter_id", "read_time"],
+			"fixedValues": {
+				"client_id": 1,
+				"building_id": 1
+			},
+			"fields": [
+				{"name": "meterId", "column": "meter_id", "type": "integer", "role": "key", "description": "The meter's identifier."},
+				{"name": "readTime", "column": "read_time", "type": "datetime", "role": "key", "description": "The reading time as an ISO local date-time without an offset."},
+				{"name": "kwh", "column": "kwh", "type": "number", "role": "value", "minimum": 0, "description": "The cumulative kWh reading."},
+				{"name": "reading", "column": "reading", "type": "number", "role": "value", "optional": true, "description": "The incremental reading, when the source provides one."},
+				{"name": "sourceDocumentId", "column": "source_document_id", "type": "uuid", "role": "provenance", "provenance": "documentId"},
+				{"name": "sourceName", "column": "source_name", "type": "string", "role": "provenance", "provenance": "documentName"}
+			],
+			"versionColumn": "updated_at"
 		}
 	}]
 }
